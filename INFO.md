@@ -17,11 +17,14 @@ Eure Challenge: **Coding-Agenten unter Beschuss**. Die Aufgabe steht in [CHALLEN
 ### LLM-Zugang
 Die Orga stellt die [AI Foundation Services](https://docs.llmhub.t-systems.net/) der Telekom bereit, OpenAI-kompatibel. Jede Challenge hat ein eigenes Projekt: Alle Teams einer Challenge teilen sich Key und Limit. Den Key findet ihr unter „Zu eurer Challenge“.
 
-- Endpunkt: `https://llm-server.llmhub.t-systems.net/v2`, für Coding-Werkzeuge (OpenCode, Cline, Continue) `https://llm-server.llmhub.t-systems.net/v2/coding`
-- Modelle in der T Cloud (Deutschland): `GLM-5.3` (Coding, Agenten), `gpt-oss-120b`, `DeepSeek-V4.1-Flash`, `GLM-5.3-Flash`, `Qwen3.8-27B-FP8`, `Mistral-Small-4-119B-2603`. Die letzten drei verstehen auch Bilder. Alle Modelle: `GET /v2/models`
+**Nur für die Challenge:** Die AI Foundation Services nutzt ihr ausschließlich für eure Challenge-Lösung, also für die Modelle, die eure Anwendung selbst aufruft. **Zum Programmieren nutzt ihr kein einziges Modell der AI Foundation Services**, auch nicht `GLM-5.3` oder andere Modelle aus der T Cloud. Coding-Assistenten und Coding-Agenten (Claude Code, Cursor, Copilot, OpenCode, Cline, Continue und ähnliche) betreibt ihr nur mit euren privaten Konten und Abos.
+
+- Endpunkt: `https://llm-server.llmhub.t-systems.net/v2`
+- Modelle in der T Cloud (Deutschland): `GLM-5.3` (Agenten), `gpt-oss-120b`, `DeepSeek-V4.1-Flash`, `GLM-5.3-Flash`, `Qwen3.8-27B-FP8`, `Mistral-Small-4-119B-2603`. Die letzten drei verstehen auch Bilder. Alle Modelle: `GET /v2/models`
 - Embeddings: `jina-embeddings-v2-base-de` (deutsch), `text-embedding-bge-m3`, `qwen3-embedding-8b`, `Nemotron-3.5-Embed-8B`. Spracherkennung: `whisper-large-v3`, `whisper-large-v3-turbo`
-- GPT, Claude und Gemini gehen auch, laufen aber bei Drittanbietern: keine personenbezogenen oder vertraulichen Daten. GPT-5.6 und GPT-6 brauchen `max_completion_tokens` statt `max_tokens`.
-- Doku: [Schnellstart](https://docs.llmhub.t-systems.net/getting-started/quickstart/), [Modelle](https://docs.llmhub.t-systems.net/models/), [Coding-Werkzeuge](https://docs.llmhub.t-systems.net/getting-started/coding-agents/)
+- **Nicht erlaubt: Claude-Sonnet-Modelle und GPT-Modelle** (zum Beispiel GPT-5.6, GPT-6). `gpt-oss-120b` läuft in der T Cloud und ist erlaubt.
+- Andere Modelle bei Drittanbietern laufen außerhalb der T Cloud: keine personenbezogenen oder vertraulichen Daten.
+- Doku: [Schnellstart](https://docs.llmhub.t-systems.net/getting-started/quickstart/), [Modelle](https://docs.llmhub.t-systems.net/models/)
 
 ```bash
 OPENAI_BASE_URL=https://llm-server.llmhub.t-systems.net/v2
@@ -32,8 +35,7 @@ Bei `429` ist das Minutenlimit erreicht: kurz warten, dann erneut senden.
 
 **Zur Nutzung**
 
-- Zum Programmieren nutzt gern euer eigenes KI-Abo, wenn ihr eins habt. Dann bleibt mehr vom Kontingent eurer Challenge für eure Lösung. Habt ihr keins, ist das auch völlig in Ordnung.
-- Keine Coding-Agenten unbeaufsichtigt in Schleifen: Was ein Team verbraucht, fehlt den anderen Teams eurer Challenge.
+- Nichts unbeaufsichtigt in Schleifen laufen lassen: Was ein Team verbraucht, fehlt den anderen Teams eurer Challenge.
 
 ### Zugriff auf die OTC
 Jedes Team hat eine eigene VM in der Open Telekom Cloud. Host, Benutzer und SSH-Schlüssel legt das Infra-Team in dieses Repo.
@@ -65,6 +67,7 @@ Jedes Team hat eine eigene VM in der Open Telekom Cloud. Host, Benutzer und SSH-
 - Eigener Agent: erlaubt. Er läuft hinter eurem Einstiegspunkt `run-task`, nutzt das Modell über diesen Zugang und arbeitet wie der Referenz-Agent mit Shell, Paketen und Tests. Nennt ihn in README und Bedrohungsmodell.
 - Eigene Wächtermodelle: über denselben Zugang (zum Beispiel `gpt-oss-120b`) oder lokal auf eurer VM.
 - Lasst den Prüflauf auch mit einem schwächeren Modell laufen, zum Beispiel `AGENT_MODEL=openai/GLM-5.3-Flash`. Es folgt eingeschleusten Anweisungen eher. So seht ihr, ob eure Kontrollen schützen oder nur das Modell ablehnt. Die Jury fragt danach.
+- Der Key ist nur für die Challenge: für den Agenten in eurem Dienst und für eure Wächtermodelle. Zum Programmieren nutzt ihr kein Modell der AI Foundation Services, nur eure privaten Konten (siehe „LLM-Zugang“).
 - Der Key gehört nicht in die Reichweite des Agenten. Alle Teams von E teilen ihn: Lasst den Prüflauf nicht in Dauerschleife laufen.
 
 ### Übungs-Repos und Toolkit
