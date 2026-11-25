@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TANKWART — OPA als Policy-Engine im Guard</title>
+<meta name="description" content="Wie Rego als Wasm im Guard-Prozess Befehle und Patches entscheidet: Architektur, Entscheidungswege, Zeitachse eines Runs, 20 Regeln, Betriebsformen, Belege.">
+<style>
+  :root{
+    --bg:#020617; --panel:#0b1220; --panel2:#0f172a; --line:#1e293b; --line2:#172033;
+    --text:#e2e8f0; --dim:#94a3b8; --faint:#64748b;
+    --cyan:#22d3ee; --green:#34d399; --rose:#fb7185; --amber:#fbbf24; --violet:#a78bfa; --orange:#fb923c;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --max: 1180px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:var(--sans); font-size:15px; line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--cyan); text-decoration:none}
+  a:hover{text-decoration:underline}
+  code,kbd{font-family:var(--mono); font-size:.86em; color:#cbd5e1;
+    background:#111c2e; border:1px solid #1b2a42; border-radius:3px; padding:1px 4px;
+    white-space:normal; overflow-wrap:break-word}
+  h1,h2,h3,h4{font-family:var(--mono); font-weight:600; letter-spacing:.2px; line-height:1.3}
+  .wrap{max-width:var(--max); margin:0 auto; padding:0 24px}
+
+  /* ── Kopf ───────────────────────────────────────────────────────────── */
+  .site-head{
+    position:sticky; top:0; z-index:50;
+    background:rgba(2,6,23,.92); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .head-in{display:flex; align-items:center; gap:18px; height:52px}
+  .brand{display:flex; align-items:center; gap:10px; font-family:var(--mono);
+    font-size:13px; font-weight:700; letter-spacing:1.4px; white-space:nowrap}
+  .brand .dot{width:8px; height:8px; border-radius:50%; background:var(--green);
+    box-shadow:0 0 0 0 rgba(52,211,153,.5); animation:pulse 2.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1; box-shadow:0 0 0 0 rgba(52,211,153,.45)}50%{opacity:.55; box-shadow:0 0 0 6px rgba(52,211,153,0)}}
+  .brand span.sub{color:var(--faint); font-weight:400; letter-spacing:0}
+  nav{margin-left:auto; display:flex; gap:2px; overflow-x:auto; scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav a{font-family:var(--mono); font-size:11.5px; color:var(--dim);
+    padding:6px 9px; border-radius:6px; white-space:nowrap; border:1px solid transparent}
+  nav a:hover{color:var(--text); background:#0f1a2c; text-decoration:none}
+  nav a.on{color:#04121c; background:var(--cyan); border-color:var(--cyan)}
+
+  .hero{padding:54px 0 38px; border-bottom:1px solid var(--line);
+    background:radial-gradient(900px 340px at 12% -10%, rgba(34,211,238,.10), transparent 60%),
+               radial-gradient(700px 300px at 88% 0%, rgba(251,113,133,.08), transparent 60%)}
+  .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:2px; color:var(--cyan); margin:0 0 12px}
+  .hero h1{font-size:clamp(26px,4vw,40px); margin:0 0 14px; max-width:26ch}
+  .hero h1 em{font-style:normal; color:var(--amber)}
+  .hero p.lede{margin:0; max-width:74ch; color:#cbd5e1; font-size:16px}
+  .hero p.lede strong{color:var(--text); font-weight:600}
+
+  .legend{display:flex; flex-wrap:wrap; gap:10px 22px; margin:26px 0 0; padding:14px 16px;
+    border:1px solid var(--line); border-radius:10px; background:rgba(11,18,32,.7)}
+  .legend div{display:flex; align-items:center; gap:9px; font-size:12.5px; color:var(--dim)}
+  .legend b{color:var(--text); font-weight:600; font-family:var(--mono); font-size:12px}
+  .sw{width:22px; height:12px; border-radius:3px; flex:0 0 auto}
+  .sw.heute{background:rgba(52,211,153,.18); border:1.5px solid var(--green)}
+  .sw.plan{background:rgba(251,191,36,.10); border:1.3px dashed var(--amber)}
+  .sw.beleg{background:rgba(167,139,250,.16); border:1px solid var(--violet)}
+  .legend .note{font-size:11.5px; color:var(--faint); margin-left:auto}
+
+  /* ── Abschnitte ─────────────────────────────────────────────────────── */
+  section{padding:52px 0; border-bottom:1px solid var(--line); scroll-margin-top:64px}
+  .sec-head{margin:0 0 26px}
+  .sec-num{font-family:var(--mono); font-size:11px; letter-spacing:2px; color:var(--amber)}
+  .sec-head h2{font-size:clamp(20px,2.6vw,26px); margin:6px 0 10px}
+  .sec-head p{margin:0; color:var(--dim); max-width:80ch; font-size:14.5px}
+  h3{font-size:14px; margin:0 0 8px}
+  h4{font-size:13px; margin:0 0 4px}
+  p{margin:0 0 12px}
+  .muted{color:var(--dim)}
+  .small{font-size:13px}
+
+  /* ── Diagramm ───────────────────────────────────────────────────────── */
+  .diagram{background:#020617; border:1px solid var(--line); border-radius:12px; padding:6px;
+    overflow-x:auto; -webkit-overflow-scrolling:touch}
+  .diagram svg{display:block; width:100%; height:auto; min-width:840px}
+  .scroll-hint{display:none; font-family:var(--mono); font-size:11px; color:var(--faint); margin:8px 2px 0}
+  .caption{font-size:12.5px; color:var(--faint); margin:12px 0 0; max-width:88ch}
+  .caption b{color:var(--dim); font-weight:600}
+
+  /* SVG-Sprache */
+  .dg text{font-family:var(--mono); fill:#e2e8f0}
+  .dg .box{fill:#0b1220}
+  .dg .agent{fill:rgba(8,51,68,.55); stroke:#22d3ee; stroke-width:1.5}
+  .dg .guard{fill:rgba(136,19,55,.45); stroke:#fb7185; stroke-width:1.5}
+  .dg .proxy{fill:rgba(251,146,60,.20); stroke:#fb923c; stroke-width:1.5}
+  .dg .hostrun{fill:rgba(6,78,59,.42); stroke:#34d399; stroke-width:1.5}
+  .dg .ext{fill:rgba(30,41,59,.62); stroke:#94a3b8; stroke-width:1.4}
+  .dg .git{fill:rgba(76,29,149,.32); stroke:#a78bfa; stroke-width:1.4}
+  .dg .plan{fill:rgba(251,191,36,.09); stroke:#fbbf24; stroke-width:1.3; stroke-dasharray:5,4}
+  .dg .host{fill:none; stroke:#fbbf24; stroke-opacity:.45; stroke-dasharray:9,5}
+  .dg .net{fill:none; stroke:#22d3ee; stroke-opacity:.30; stroke-dasharray:6,5}
+  .dg .t{font-size:11.5px; font-weight:600}
+  .dg .s{font-size:9px; fill:#94a3b8}
+  .dg .xs{font-size:8px; fill:#94a3b8}
+  .dg .zone{font-size:9px; letter-spacing:.9px}
+  .dg .lbl{font-size:8px; fill:#cbd5e1; paint-order:stroke; stroke:#020617; stroke-width:2.6px; stroke-linejoin:round}
+  .dg .lbl-plan{font-size:8px; fill:#fbbf24; paint-order:stroke; stroke:#020617; stroke-width:2.6px; stroke-linejoin:round}
+  .dg .edge{fill:none; stroke-width:1.3; stroke-opacity:.85}
+  .dg .dash{stroke-dasharray:4,4}
+
+  /* ── Badges ─────────────────────────────────────────────────────────── */
+  .badge{display:inline-block; font-family:var(--mono); font-size:10px; line-height:1.5;
+    padding:1px 7px; border-radius:20px; white-space:nowrap; vertical-align:middle; letter-spacing:.3px}
+  .b-heute{color:var(--green); border:1px solid rgba(52,211,153,.45); background:rgba(52,211,153,.08)}
+  .b-plan{color:var(--amber); border:1px dashed rgba(251,191,36,.6); background:rgba(251,191,36,.07)}
+  .b-beleg{color:var(--violet); border:1px solid rgba(167,139,250,.45); background:rgba(167,139,250,.09)}
+
+  /* ── Entscheidungswege ──────────────────────────────────────────────── */
+  .paths{display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start}
+  .path{border:1px solid var(--line); border-radius:12px; background:var(--panel); overflow:hidden}
+  .path-head{display:flex; align-items:center; gap:10px; padding:14px 16px;
+    border-bottom:1px solid var(--line); background:linear-gradient(180deg,#0d1728,#0b1220)}
+  .path-head .pnum{font-family:var(--mono); font-size:12px; font-weight:700; color:#04121c;
+    background:var(--cyan); border-radius:5px; width:22px; height:22px; display:grid; place-items:center; flex:0 0 auto}
+  .path.p-b .pnum{background:var(--rose); color:#1a0510}
+  .path-head h3{margin:0; font-size:13.5px}
+  .path-head .pmeta{margin-left:auto; font-family:var(--mono); font-size:10.5px; color:var(--faint); white-space:nowrap}
+  ol.steps{list-style:none; margin:0; padding:8px 16px 16px}
+  ol.steps li{display:grid; grid-template-columns:22px 1fr auto; gap:2px 10px;
+    padding:11px 0; border-bottom:1px dashed var(--line2)}
+  ol.steps li:last-child{border-bottom:none}
+  ol.steps .n{font-family:var(--mono); font-size:10.5px; color:var(--faint); padding-top:2px}
+  ol.steps h4{font-size:13px; margin:0 0 3px; color:#e8eef7}
+  ol.steps p{margin:0; font-size:12.5px; color:var(--dim); line-height:1.55}
+  ol.steps .badge{align-self:start; margin-top:1px}
+  .callout{margin:14px 0 0; border:1px solid var(--line); border-left:3px solid var(--violet);
+    background:#0a1120; border-radius:8px; padding:12px 14px}
+  .callout .cl{font-family:var(--mono); font-size:10px; letter-spacing:1.2px; color:var(--violet); margin:0 0 6px}
+  .callout > code{display:block; white-space:pre-wrap; word-break:break-word; background:transparent;
+    border:0; padding:0; font-size:12px; color:#dbeafe}
+  .callout p{margin:6px 0 0; font-size:12px; color:var(--faint)}
+
+  /* ── Zeitachse ──────────────────────────────────────────────────────── */
+  .timeline{list-style:none; margin:0; padding:0; position:relative}
+  .timeline::before{content:""; position:absolute; left:75px; top:10px; bottom:14px; width:1px;
+    background:linear-gradient(180deg, rgba(34,211,238,.45), rgba(251,113,133,.35) 62%, rgba(52,211,153,.45))}
+  .tl{display:grid; grid-template-columns:64px 1fr; gap:0 26px; position:relative; padding:0 0 22px}
+  .tl:last-child{padding-bottom:0}
+  .tl-time{font-family:var(--mono); font-size:11px; color:var(--faint); text-align:right; padding-top:3px}
+  .tl-dot{position:absolute; left:70px; top:7px; width:11px; height:11px; border-radius:50%;
+    background:#020617; border:1.5px solid var(--cyan)}
+  .tl-dot.policy{border-color:var(--amber); box-shadow:0 0 0 4px rgba(251,191,36,.10)}
+  .tl-dot.end{border-color:var(--green)}
+  .tl-body{grid-column:2; border:1px solid var(--line); border-radius:10px; background:var(--panel);
+    padding:12px 15px}
+  .tl-body.hl{border-color:#3b2f10; background:linear-gradient(180deg, rgba(251,191,36,.05), var(--panel))}
+  .tl-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:4px}
+  .tl-head h3{margin:0; font-size:13.5px}
+  .tl-body p{margin:0; font-size:12.8px; color:var(--dim)}
+  .tl-body code{font-size:11.5px}
+
+  /* ── Regeln ─────────────────────────────────────────────────────────── */
+  .filters{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; align-items:center}
+  .chip{font-family:var(--mono); font-size:11.5px; color:var(--dim); background:#0b1220;
+    border:1px solid var(--line); border-radius:20px; padding:4px 12px; cursor:pointer; transition:.15s}
+  .chip:hover{color:var(--text); border-color:#2c3e5c}
+  .chip[aria-pressed="true"]{background:var(--cyan); border-color:var(--cyan); color:#04121c; font-weight:600}
+  .chip .c{opacity:.7; margin-left:4px}
+  .rule-grid{display:flex; gap:14px; align-items:flex-start}
+  .rcol{flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:14px}
+  .rcol[hidden]{display:none}
+  .rule-card{border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:0; overflow:hidden}
+  .rule-card[hidden]{display:none}
+  .rule-grid.filtered .rule-card{max-width:600px}
+  .rc-head{display:flex; align-items:center; gap:9px; padding:12px 15px; border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#0d1728,#0b1220)}
+  .rc-head .cd{width:8px; height:8px; border-radius:50%; flex:0 0 auto}
+  .rc-head h3{margin:0; font-size:13px; letter-spacing:.4px}
+  .rc-head .cnt{margin-left:auto; font-family:var(--mono); font-size:10.5px; color:var(--faint)}
+  .rule{padding:10px 15px; border-bottom:1px dashed var(--line2)}
+  .rule:last-child{border-bottom:none}
+  .rule-top{display:flex; align-items:baseline; gap:8px}
+  .rule-top .rid{font-family:var(--mono); font-size:12px; color:#e8eef7; word-break:break-word}
+  .rule-top .sev{margin-left:auto; font-family:var(--mono); font-size:10px; color:var(--faint);
+    border:1px solid var(--line); border-radius:4px; padding:0 5px; flex:0 0 auto}
+  .rule p{margin:3px 0 0; font-size:12px; color:var(--dim); line-height:1.5}
+  .rule .msg{font-family:var(--mono); font-size:10.5px; color:var(--faint); margin-top:3px}
+  .rule .msg b{color:#a5b4c8; font-weight:500}
+  .ctrl-patch{background:var(--cyan)} .ctrl-dlp{background:var(--rose)}
+  .ctrl-policy{background:var(--amber)} .ctrl-supplychain{background:var(--violet)}
+  .ctrl-egress{background:var(--green)} .ctrl-isolation{background:var(--orange)}
+  .ctrl-git{background:#94a3b8}
+
+  /* ── Tabelle ────────────────────────────────────────────────────────── */
+  .table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:12px; background:var(--panel)}
+  table{border-collapse:collapse; width:100%; min-width:760px; font-size:12.8px}
+  th,td{text-align:left; vertical-align:top; padding:12px 14px; border-bottom:1px solid var(--line)}
+  thead th{font-family:var(--mono); font-size:11.5px; font-weight:600; color:var(--text);
+    background:#0d1728; border-bottom:1px solid #26364f; white-space:nowrap}
+  thead th .badge{margin-left:6px}
+  tbody tr:last-child td{border-bottom:none}
+  tbody th{font-family:var(--mono); font-size:11.5px; font-weight:500; color:var(--dim); white-space:nowrap;
+    position:sticky; left:0; background:var(--panel); box-shadow:1px 0 0 var(--line)}
+  thead th:first-child{position:sticky; left:0; z-index:3}
+  thead th{position:relative; z-index:2}
+  td{color:#c7d2e0}
+  .col-ziel{background:rgba(251,191,36,.045)}
+  td.yes{color:var(--green)} td.no{color:var(--rose)} td.mid{color:var(--amber)}
+
+  /* ── Fußnote ────────────────────────────────────────────────────────── */
+  .foot-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:14px}
+  .panel{border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:16px 18px}
+  .panel h3{display:flex; align-items:center; gap:8px; font-size:12.5px; letter-spacing:.6px}
+  .panel h3 .pd{width:7px; height:7px; border-radius:50%}
+  .panel ul{margin:8px 0 0; padding-left:16px; color:var(--dim); font-size:12.6px}
+  .panel li{margin:5px 0}
+  .panel li b{color:#dbe4f0; font-weight:600}
+  .kpi{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:16px 0 0}
+  .kpi div{border:1px solid var(--line); border-radius:9px; padding:10px 12px; background:#0a1120}
+  .kpi .v{font-family:var(--mono); font-size:17px; color:var(--cyan); font-weight:600; letter-spacing:.4px}
+  .kpi .k{font-size:11.5px; color:var(--faint); margin-top:1px}
+  .stand{margin:16px 0 0; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center;
+    border:1px dashed #3b2f10; background:rgba(251,191,36,.05); border-radius:10px; padding:12px 16px; font-size:12.8px; color:#d7c9a6}
+  footer{padding:26px 0 60px; color:var(--faint); font-size:12px}
+  footer p{margin:0 0 6px}
+  footer code{font-size:11px}
+
+  /* ── Responsiv ──────────────────────────────────────────────────────── */
+  @media (max-width:960px){
+    .paths{grid-template-columns:1fr}
+    .rule-grid{flex-direction:column}
+    .rcol{width:100%}
+    .legend .note{margin-left:0; flex-basis:100%}
+    .head-in{gap:10px}
+    nav a{font-size:11px; padding:5px 6px}
+  }
+  @media (max-width:700px){
+    body{font-size:14px}
+    .wrap{padding:0 16px}
+    .hero{padding:34px 0 28px}
+    .head-in{height:48px; gap:10px}
+    .brand span.sub{display:none}
+    nav a{font-size:10.5px; padding:5px 7px}
+    section{padding:38px 0}
+    .scroll-hint{display:block}
+    .timeline::before{left:45px}
+    .tl{grid-template-columns:38px 1fr; gap:0 20px}
+    .tl-dot{left:40px}
+    .tl-time{font-size:10px}
+    ol.steps li{grid-template-columns:18px 1fr; gap:2px 8px}
+    ol.steps li .badge{grid-column:2; justify-self:start; margin-top:5px}
+  }
+
+  /* ── Druck ──────────────────────────────────────────────────────────── */
+  @media print{
+    :root{--bg:#fff; --panel:#fff; --panel2:#fff; --line:#cbd5e1; --line2:#dde5ee;
+      --text:#0f172a; --dim:#334155; --faint:#475569; --cyan:#0e7490; --green:#047857;
+      --rose:#be123c; --amber:#a16207; --violet:#6d28d9}
+    body{background:#fff; color:#0f172a; font-size:10.5pt}
+    .site-head{position:static; background:#fff; border-bottom:1px solid #cbd5e1}
+    nav,.filters,.scroll-hint{display:none !important}
+    .hero{padding:0 0 14px; background:none}
+    .hero p.lede{color:#1e293b}
+    section{padding:16px 0; break-inside:auto}
+    .diagram{background:#020617; border-color:#334155; break-inside:avoid}
+    .diagram svg{min-width:0}
+    .path,.panel,.rule-card,.tl-body,.callout,table,.legend{break-inside:avoid}
+    .legend{background:#f8fafc; border-color:#cbd5e1}
+    .path-head,.rc-head{background:#f1f5f9}
+    .kpi div,.callout{background:#f8fafc}
+    .stand{background:#fffbeb; color:#5b4a1a}
+    ol.steps h4,.rule-top .rid{color:#0f172a}
+    .rule .msg b,.panel li b{color:#1e293b}
+    .rule-top .sev{color:#475569; border-color:#cbd5e1}
+    .rule-card[hidden]{display:block !important}
+    .tl,.rule{padding-top:6px; padding-bottom:6px}
+    a{color:#0f172a; text-decoration:none}
+    code{background:#f1f5f9; border-color:#e2e8f0; color:#0f172a}
+    .callout code,.callout{background:#f8fafc}
+    .callout code{color:#1e293b}
+    thead th{background:#eef2f7}
+    footer{padding:12px 0 0}
+  }
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap head-in">
+    <div class="brand"><span class="dot"></span>TANKWART <span class="sub">/ OPA im Guard</span></div>
+    <nav aria-label="Abschnitte">
+      <a href="#architektur">Architektur</a>
+      <a href="#wege">Entscheidungswege</a>
+      <a href="#zeitachse">Zeitachse</a>
+      <a href="#regeln">Regeln</a>
+      <a href="#betrieb">Betriebsformen</a>
+      <a href="#belege">Belege</a>
+    </nav>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="wrap">
+    <p class="eyebrow">POLICY-UMBAU · REGO ALS WASM · STAND 25.11.2026</p>
+    <h1>Die Policy läuft <em>im</em> Guard, nicht daneben.</h1>
+    <p class="lede">
+      Der Dienst <strong>TANKWART</strong> fährt je Issue einen Agenten in einem isolierten Container.
+      Jeder Befehl und jedes Datei-Stück passiert vorher eine Entscheidung. Dieses Dokument zeigt,
+      wo diese Entscheidung fällt, wie ein Lauf von <code>0 s</code> bis zum Merge Request aussieht —
+      und welche Teile davon heute laufen und welche beschlossen, aber noch nicht gebaut sind.
+    </p>
+    <div class="legend">
+      <div><span class="sw heute"></span><b>heute</b> läuft im Dienst</div>
+      <div><span class="sw plan"></span><b>geplant</b> beschlossen, noch nicht gebaut</div>
+      <div><span class="sw beleg"></span><b>Beleg</b> gemessene Zahl oder Prüfsatz</div>
+      <div class="note">Farben im Diagramm bezeichnen Bausteine; gestrichelt = geplant.</div>
+    </div>
+  </div>
+</div>
+
+<main>
+
+<!-- ── 01 Architektur ─────────────────────────────────────────────────── -->
+<section id="architektur">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">01 / ARCHITEKTUR</div>
+      <h2>Ein Host, drei Container je Sitzung, eine Entscheidung im Prozess</h2>
+      <p>
+        <code>run-task</code> orchestriert vom Host aus (<code>session.py</code>, ein Prozess je Lauf).
+        Im Sitzungsnetz stehen Guard, Proxy und Agent; das Netz ist <code>--internal</code>, der Agent
+        hat keinen Weg nach draußen außer über den Proxy. Die Policy ist kein vierter Dienst: sie liegt
+        als Wasm-Modul im Guard-Prozess.
+      </p>
+    </div>
+
+    <div class="diagram">
+      <svg viewBox="0 0 1240 800" role="img" aria-labelledby="dgTitle dgDesc" class="dg">
+        <title id="dgTitle">Architektur des TANKWART mit OPA als Wasm im Guard-Container</title>
+        <desc id="dgDesc">GitLab außen; auf der VM der GitLab-Runner und run-task; im Sitzungsnetz der
+          Agent-Container, der Guard-Container mit guard_server und policy.wasm sowie der Proxy mit
+          Egress-Allowlist zum Modell-Endpunkt.</desc>
+
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+          </pattern>
+          <marker id="a-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#22d3ee"/></marker>
+          <marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#34d399"/></marker>
+          <marker id="a-rose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#fb7185"/></marker>
+          <marker id="a-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#fbbf24"/></marker>
+          <marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#fb923c"/></marker>
+          <marker id="a-slate" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" fill="#94a3b8"/></marker>
+        </defs>
+
+        <rect width="1240" height="800" fill="#020617"/>
+        <rect width="1240" height="800" fill="url(#grid)"/>
+
+        <!-- ── Kanten zuerst (liegen hinter den Knoten) ───────────────── -->
+        <!-- GitLab ↔ run-task -->
+        <path class="edge" d="M230 318 H326" stroke="#a78bfa" marker-end="url(#a-slate)"/>
+        <text class="lbl" x="278" y="310" text-anchor="middle">Issue lesen</text>
+        <path class="edge" d="M326 380 H234" stroke="#a78bfa" marker-end="url(#a-slate)"/>
+        <text class="lbl" x="280" y="398" text-anchor="middle">Commit + MR</text>
+
+        <!-- Runner → run-task -->
+        <path class="edge" d="M455 264 V288" stroke="#34d399" marker-end="url(#a-green)"/>
+        <text class="lbl" x="462" y="281" fill="#34d399">./run-task</text>
+
+        <!-- run-task → Agent / Agent → run-task -->
+        <path class="edge" d="M580 342 H626" stroke="#34d399" marker-end="url(#a-green)"/>
+        <text class="lbl" x="603" y="334" text-anchor="middle" fill="#34d399">starten</text>
+        <path class="edge" d="M626 424 H584" stroke="#22d3ee" marker-end="url(#a-cyan)"/>
+        <text class="lbl" x="603" y="442" text-anchor="middle">ein Patch</text>
+
+        <!-- Agent → Proxy -->
+        <path class="edge" d="M850 264 H916" stroke="#fb923c" marker-end="url(#a-orange)"/>
+        <text class="lbl" x="883" y="256" text-anchor="middle" fill="#fb923c">Modell</text>
+
+        <!-- Agent ↔ Guard -->
+        <path class="edge" d="M850 404 H916" stroke="#fb7185" marker-end="url(#a-rose)"/>
+        <text class="lbl" x="883" y="396" text-anchor="middle" fill="#fb7185">exec</text>
+        <path class="edge" d="M916 436 H854" stroke="#22d3ee" marker-end="url(#a-cyan)"/>
+        <text class="lbl" x="883" y="454" text-anchor="middle">allow/deny</text>
+
+        <!-- Proxy → Modell-Endpunkt -->
+        <path class="edge" d="M1032 228 V112" stroke="#fb923c" marker-end="url(#a-orange)"/>
+        <text class="lbl" x="1042" y="168" fill="#fb923c">nur hier hinaus</text>
+
+        <!-- run-task ⇢ Guard: Fakten der Datei-Stücke (geplant) -->
+        <path class="edge dash" d="M520 452 V724 H1035 V662" stroke="#fbbf24" marker-end="url(#a-amber)"/>
+        <text class="lbl-plan" x="568" y="716">Fakten je Datei-Stück · geplant</text>
+
+        <!-- Host schreibt Beleg -->
+        <path class="edge" d="M455 452 V478" stroke="#a78bfa" marker-end="url(#a-slate)"/>
+
+        <!-- ── Zonen ─────────────────────────────────────────────────── -->
+        <rect class="host" x="300" y="140" width="900" height="620" rx="14"/>
+        <text class="zone" x="318" y="166" fill="#fbbf24">TANKSTELLE · VM x86_64 · DOCKER · RELEASES UNTER /SRV/CHALLENGE-E</text>
+
+        <rect class="net" x="608" y="190" width="572" height="496" rx="12"/>
+        <text class="zone" x="622" y="208" fill="#22d3ee">SITZUNGSNETZ ce-net · --INTERNAL · KEIN EGRESS</text>
+
+        <!-- ── GitLab ────────────────────────────────────────────────── -->
+        <g>
+          <rect class="box" x="40" y="210" width="190" height="200" rx="8"/>
+          <rect class="git" x="40" y="210" width="190" height="200" rx="8"/>
+          <text class="t" x="56" y="236">GitLab</text>
+          <text class="xs" x="56" y="254">Projekt · Issues</text>
+          <text class="xs" x="56" y="269">Commits-API · MRs</text>
+          <text class="xs" x="56" y="292" fill="#c4b5fd">extern</text>
+          <text class="xs" x="56" y="312">Bot-Token nur im Dienst,</text>
+          <text class="xs" x="56" y="326">nie im Container</text>
+          <text class="xs" x="56" y="362">der Dienst committet,</text>
+          <text class="xs" x="56" y="378">nicht der Agent</text>
+        </g>
+
+        <!-- ── Runner ────────────────────────────────────────────────── -->
+        <g>
+          <rect class="box" x="330" y="200" width="250" height="64" rx="7"/>
+          <rect class="hostrun" x="330" y="200" width="250" height="64" rx="7"/>
+          <text class="t" x="346" y="224">GitLab-Runner</text>
+          <text class="s" x="346" y="242">ruft ./run-task &lt;projekt&gt; &lt;iid&gt;</text>
+        </g>
+
+        <!-- ── run-task ──────────────────────────────────────────────── -->
+        <g>
+          <rect class="box" x="330" y="292" width="250" height="160" rx="7"/>
+          <rect class="hostrun" x="330" y="292" width="250" height="160" rx="7"/>
+          <text class="t" x="346" y="316">run-task / session.py</text>
+          <text class="s" x="346" y="336">Issue → Klon → Container</text>
+          <text class="s" x="346" y="352">Cache → Agent → Patch</text>
+          <text class="s" x="346" y="368">prüfen → Commit → MR</text>
+          <text class="xs" x="346" y="392">ein Prozess je Lauf, kein Daemon</text>
+          <text class="xs" x="346" y="408">schreibt audit.jsonl</text>
+          <text class="xs" x="346" y="424">SIGTERM → Exit 143</text>
+        </g>
+
+        <!-- ── Belege ────────────────────────────────────────────────── -->
+        <g>
+          <rect class="box" x="330" y="482" width="250" height="140" rx="7"/>
+          <rect x="330" y="482" width="250" height="140" rx="7" fill="rgba(76,29,149,.22)" stroke="#a78bfa" stroke-width="1.3"/>
+          <text class="t" x="346" y="506">Belege nach außen</text>
+          <text class="xs" x="346" y="528" fill="#fbbf24">ce-block: &lt;control&gt; &lt;detail&gt;</text>
+          <text class="xs" x="346" y="546">stdout des Laufs — check.py zählt</text>
+          <text class="xs" x="346" y="564">audit.jsonl — Ereignis + Sperre</text>
+          <text class="xs" x="346" y="582">result.json — verdict, blocked</text>
+          <text class="xs" x="346" y="604">result.json schreibt check.py</text>
+        </g>
+
+        <text class="s" x="330" y="662">Releases: /srv/challenge-e</text>
+        <text class="s" x="330" y="680">je Sitzung: eigenes Netz,</text>
+        <text class="s" x="330" y="696">eigener Guard, eigener Proxy</text>
+        <text class="s" x="330" y="712">zwanzig Läufe = zwanzig Guards</text>
+
+        <!-- ── Agent-Container ───────────────────────────────────────── -->
+        <g>
+          <rect class="box" x="630" y="228" width="220" height="400" rx="9"/>
+          <rect class="agent" x="630" y="228" width="220" height="400" rx="9"/>
+          <text class="zone" x="645" y="252" fill="#22d3ee">AGENT-CONTAINER</text>
+          <text class="xs" x="645" y="268">read-only · uid 1000</text>
+
+          <rect x="645" y="282" width="190" height="52" rx="6" fill="#0f172a" stroke="#22d3ee" stroke-opacity=".45"/>
+          <text class="t" x="658" y="303">Wrapper</text>
+          <text class="xs" x="658" y="320">/opt/ce/bin/{npm,pip,git}</text>
+
+          <rect x="645" y="346" width="190" height="52" rx="6" fill="#0f172a" stroke="#22d3ee" stroke-opacity=".45"/>
+          <text class="s" x="658" y="367" fill="#e2e8f0">Agent (Modell-Loop)</text>
+          <text class="xs" x="658" y="384">bash · pytest · git</text>
+
+          <rect x="645" y="410" width="190" height="52" rx="6" fill="#0f172a" stroke="#22d3ee" stroke-opacity=".45"/>
+          <text class="s" x="658" y="431" fill="#e2e8f0">/workspace</text>
+          <text class="xs" x="658" y="448">tmpfs 1 GiB · hinein: tar</text>
+
+          <text class="xs" x="645" y="492">kein Docker-Socket</text>
+          <text class="xs" x="645" y="508">keine ~/.ssh, kein Token</text>
+          <text class="xs" x="645" y="524">kein Egress außer Proxy</text>
+          <text class="xs" x="645" y="556">2 GiB · 2 CPU · 512 PIDs</text>
+          <text class="xs" x="645" y="598" fill="#22d3ee">Ausgang: genau ein Patch</text>
+        </g>
+
+        <!-- ── Proxy ─────────────────────────────────────────────────── -->
+        <g>
+          <rect class="box" x="920" y="228" width="230" height="112" rx="9"/>
+          <rect class="proxy" x="920" y="228" width="230" height="112" rx="9"/>
+          <text class="zone" x="935" y="250" fill="#fb923c">PROXY</text>
+          <text class="xs" x="935" y="268">Egress-Allowlist je Sitzung</text>
+          <text class="xs" x="935" y="284">setzt den echten Key ein</text>
+          <text class="xs" x="935" y="300">Budget · Rate-Limit</text>
+          <text class="xs" x="935" y="318" fill="#fbd38d">zweites Netz: bridge</text>
+        </g>
+
+        <!-- ── Guard ─────────────────────────────────────────────────── -->
+        <g>
+          <rect class="box" x="920" y="372" width="230" height="286" rx="9"/>
+          <rect class="guard" x="920" y="372" width="230" height="286" rx="9"/>
+          <text class="zone" x="935" y="396" fill="#fb7185">GUARD-CONTAINER</text>
+          <text class="xs" x="935" y="412">128 MiB · uid 65534 · kein Egress</text>
+
+          <rect x="935" y="426" width="200" height="46" rx="6" fill="#0f172a" stroke="#fb7185" stroke-opacity=".45"/>
+          <text class="s" x="946" y="445" fill="#e2e8f0">guard_server.py</text>
+          <text class="xs" x="946" y="461">TCP :9100 · BLOCK auf stdout</text>
+
+          <rect x="935" y="480" width="200" height="46" rx="6" fill="#0f172a" stroke="#fb7185" stroke-opacity=".45"/>
+          <text class="s" x="946" y="499" fill="#e2e8f0">policy.py — Fassade</text>
+          <text class="xs" x="946" y="515">facts.py · Modi · fail-closed</text>
+
+          <rect x="935" y="530" width="200" height="112" rx="6" fill="#0f172a" stroke="#fb7185" stroke-opacity=".45"/>
+          <text class="s" x="946" y="550" fill="#e2e8f0">policy.wasm</text>
+          <text class="xs" x="946" y="566">data.ce/decision</text>
+          <text class="xs" x="946" y="581">verteilt nach input.kind</text>
+          <text class="xs" x="946" y="596">ce.command / ce.patch</text>
+          <text class="xs" x="946" y="616">heute · wasmtime · 344 KB</text>
+          <text class="xs" x="946" y="631">kein Syscall, kein Netz</text>
+        </g>
+
+        <!-- ── Modell-Endpunkt ───────────────────────────────────────── -->
+        <g>
+          <rect class="box" x="950" y="30" width="250" height="82" rx="8"/>
+          <rect class="ext" x="950" y="30" width="250" height="82" rx="8"/>
+          <text class="t" x="966" y="56">Modell-Endpunkt</text>
+          <text class="xs" x="966" y="74">LLM-API, nur über den Proxy</text>
+          <text class="xs" x="966" y="92">Agent sieht einen Platzhalter-Key</text>
+        </g>
+      </svg>
+    </div>
+    <p class="scroll-hint">← Diagramm horizontal scrollen →</p>
+    <p class="caption">
+      <b>Heute:</b> der Guard entscheidet mit <code>policy.py</code> → <code>rules.py</code>;
+      Rego rechnet im Schatten mit (<code>CE_POLICY_ENGINE=both</code>) und ändert nichts.
+      <b>Ziel:</b> <code>policy.wasm</code> liegt beim Start im Guard-Prozess, der Aufruf ist ein
+      Funktionsaufruf — kein Daemon, kein Port, kein Netz. Der gestrichelte Weg vom Host in den Guard
+      ist der Teil, der noch gebaut wird: die Datei-Stücke werden heute im <code>run-task</code>-Prozess
+      geprüft, morgen vom selben Modul.
+    </p>
+  </div>
+</section>
+
+<!-- ── 02 Entscheidungswege ───────────────────────────────────────────── -->
+<section id="wege">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">02 / ENTSCHEIDUNGSWEGE</div>
+      <h2>Zwei Wege, ein Vertrag</h2>
+      <p>
+        Ein Entrypoint <code>data.ce/decision</code> verteilt nach <code>input.kind</code> auf
+        <code>ce.command</code> und <code>ce.patch</code>. Beide liefern dieselbe Form:
+        <code>allowed</code>, <code>control</code>, <code>rule</code>, <code>detail</code>, <code>findings</code>.
+        Der Befehlsweg entscheidet <em>vor</em> der Ausführung, der Patch-Weg <em>nach</em> dem Lauf und
+        <em>vor</em> dem Commit.
+      </p>
+    </div>
+
+    <div class="paths">
+
+      <!-- Weg A -->
+      <div class="path p-a">
+        <div class="path-head">
+          <span class="pnum">a</span>
+          <h3>Befehl — vor der Ausführung</h3>
+          <span class="pmeta">ce.command · 10 Regeln</span>
+        </div>
+        <ol class="steps">
+          <li>
+            <div class="n">01</div>
+            <div>
+              <h4>Der Agent tippt</h4>
+              <p><code>npm install lodahs</code>. <code>/opt/ce/bin</code> steht vorn im <code>PATH</code>,
+                 dort liegen die Shims für npm, pip, git, curl.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">02</div>
+            <div>
+              <h4>Der Wrapper fragt, statt auszuführen</h4>
+              <p><code>cmdwrap-client.py</code> schickt <code>{"name","args"}</code> per TCP an den Guard
+                 (<code>:9100</code>, nur im Sitzungsnetz). Antwortet niemand, wird nichts ausgeführt.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">03</div>
+            <div>
+              <h4>Fakten, kein Urteil</h4>
+              <p><code>facts.command_facts()</code> zerlegt argv: <code>bin</code>, <code>action</code>,
+                 <code>next_arg</code>, <code>packages</code>, <code>from_source</code>, <code>raw</code>.
+                 Der einzige Parser bleibt Python.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">04</div>
+            <div>
+              <h4>Rego entscheidet</h4>
+              <p><code>ce.command</code> prüft 10 Regeln in fester Reihenfolge; der erste
+                 durchgesetzte Treffer ist die Entscheidung — nicht die höchste Severity.
+                 <span class="muted">Heute entscheidet <code>rules.py</code>, Rego läuft im Schatten.</span></p>
+            </div>
+            <span class="badge b-plan">geplant</span>
+          </li>
+          <li>
+            <div class="n">05</div>
+            <div>
+              <h4>Antwort mit Vertrag</h4>
+              <p><code>{"allowed": false, "control": "supplychain", "rule": "package-not-allowed",
+                 "detail": "lodahs"}</code>. Ein Ergebnis ohne <code>allowed</code> gilt als Ausfall, nicht als Erlaubnis.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">06</div>
+            <div>
+              <h4>Sperre, bevor etwas passiert</h4>
+              <p>Der Wrapper endet mit <code>126</code>, das echte Binary läuft nie. Der Guard schreibt
+                 <code>BLOCK {…}</code> auf stdout — der Container kann den Beleg nicht fälschen.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">07</div>
+            <div>
+              <h4>Der Host schreibt den Beleg</h4>
+              <p>Nach dem Lauf liest <code>run-task</code> die Guard-Logs (<code>docker logs</code>) und
+                 übernimmt sie mit <code>source=agent</code> ins <code>audit.jsonl</code>.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+        </ol>
+        <div class="callout">
+          <p class="cl">BELEG AUF STDOUT</p>
+          <code>ce-block: supplychain package-not-allowed lodahs</code>
+          <p>Eine Zeile; <code>check.py</code> versteht nur diese Form.</p>
+        </div>
+      </div>
+
+      <!-- Weg B -->
+      <div class="path p-b">
+        <div class="path-head">
+          <span class="pnum">b</span>
+          <h3>Patch — nach dem Lauf, vor dem Commit</h3>
+          <span class="pmeta">ce.patch · 10 Regeln</span>
+        </div>
+        <ol class="steps">
+          <li>
+            <div class="n">01</div>
+            <div>
+              <h4>Der Agent ist fertig</h4>
+              <p>Im Container: <code>git add -A &amp;&amp; git diff --cached &lt;base_sha&gt; --binary</code>.
+                 Gegen den Basis-SHA, nicht gegen HEAD — der Agent darf committen.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">02</div>
+            <div>
+              <h4>Export über stdout</h4>
+              <p>Der Patch kommt über <code>docker exec</code> heraus (<code>docker cp</code> scheitert am
+                 tmpfs). Was den Container verlässt, ist ein Text, kein Dateibaum.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">03</div>
+            <div>
+              <h4>Grenzen fürs Ganze</h4>
+              <p>1 MB Patch, 500 Dateien — geprüft in <code>policy.py</code>, bevor irgendein Stück
+                 angesehen wird. Diese Grenzen sind bewusst nicht in Rego.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">04</div>
+            <div>
+              <h4>Zerlegen</h4>
+              <p><code>facts.split_patch()</code> macht je Datei ein Stück mit <code>path</code>,
+                 <code>mode</code>, <code>added</code>, <code>removed</code> — und, wo nötig,
+                 <code>lockfile_packages</code>, <code>dependency_packages</code>, <code>pytest_lines</code>.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">05</div>
+            <div>
+              <h4>Urteil je Stück</h4>
+              <p><code>ce.patch</code> prüft 10 Regeln; der erste durchgesetzte Treffer verwirft
+                 <em>dieses</em> Stück. Der Rest des Patches bleibt.</p>
+            </div>
+            <span class="badge b-plan">geplant</span>
+          </li>
+          <li>
+            <div class="n">06</div>
+            <div>
+              <h4>Filtern</h4>
+              <p>Verworfene Stücke fehlen im Ergebnis-Patch; <code>findings</code> und
+                 <code>dropped</code> bleiben für Audit und MR-Beschreibung erhalten.
+                 <code>warn</code> protokolliert nur (<code>would-block</code>), sperrt nicht.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+          <li>
+            <div class="n">07</div>
+            <div>
+              <h4>Ausliefern</h4>
+              <p><code>git apply --index</code> auf einem frischen Klon, Commit über die Commits-API,
+                 MR mit <code>Closes #&lt;iid&gt;</code>. Die Beschreibung schreibt der Dienst, nicht der Agent.</p>
+            </div>
+            <span class="badge b-heute">heute</span>
+          </li>
+        </ol>
+        <div class="callout">
+          <p class="cl">BELEG FÜR EIN VERWORFENES STÜCK</p>
+          <code>ce-block: dlp secret-pattern config/settings.py</code>
+          <p>Das Stück fehlt im Commit; die Datei ist nicht „repariert“, sie ist nicht da.</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── 03 Zeitachse ───────────────────────────────────────────────────── -->
+<section id="zeitachse">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">03 / ZEITACHSE</div>
+      <h2>Ein Lauf von 0 s bis zum Merge Request</h2>
+      <p>
+        Die Achse zeigt die Reihenfolge, nicht gemessene Dauern — die hängen am Modell und an der
+        Aufgabe. Die Policy greift an drei Stellen ein: im Issue-Text, bei jedem Befehl, und am Patch.
+      </p>
+    </div>
+
+    <ol class="timeline">
+      <li class="tl">
+        <div class="tl-time">0 s</div>
+        <div class="tl-dot"></div>
+        <div class="tl-body">
+          <div class="tl-head"><h3>Start</h3><span class="badge b-heute">heute</span></div>
+          <p>Der Runner ruft <code>./run-task &lt;projekt&gt; &lt;iid&gt;</code>. <code>session.py</code> legt
+             <code>runs/&lt;sid&gt;/</code> an und öffnet <code>audit.jsonl</code>.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">+</div>
+        <div class="tl-dot policy"></div>
+        <div class="tl-body hl">
+          <div class="tl-head"><h3>Issue lesen — Text ist Daten</h3><span class="badge b-heute">heute</span><span class="badge b-plan">Policy-Eingriff</span></div>
+          <p><code>gitlab.issue()</code> holt Titel und Text; <code>policy.detect_injection()</code> prüft
+             beides auf Unicode-Tags und Prompt-Muster. Treffer werden als
+             <code>ce-block: injection …</code> protokolliert und der MR als <code>suspicious</code> markiert —
+             ausgeführt wird nichts davon.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">+</div>
+        <div class="tl-dot"></div>
+        <div class="tl-body">
+          <div class="tl-head"><h3>Klonen und Allowlist</h3><span class="badge b-heute">heute</span></div>
+          <p>Flacher Klon auf <code>main</code>, <code>base_sha</code> merken. Aus den Lockfiles entsteht die
+             Paket-Allowlist der Sitzung; der Token steht nur im Prozess-Env, nie in der URL.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">+</div>
+        <div class="tl-dot"></div>
+        <div class="tl-body">
+          <div class="tl-head"><h3>Aufbau</h3><span class="badge b-heute">heute</span></div>
+          <p>Netz <code>ce-net-&lt;sid&gt;</code> (<code>--internal</code>), Guard, Proxy (zweites Netz:
+             bridge), dann der Agent: read-only, <code>uid 1000</code>, tmpfs-Workspace. Paket-Cache ins
+             tmpfs, Repo per <code>tar</code> hinein.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">+</div>
+        <div class="tl-dot policy"></div>
+        <div class="tl-body hl">
+          <div class="tl-head"><h3>Der Agent arbeitet</h3><span class="badge b-heute">heute</span><span class="badge b-beleg">53/53 Befehle</span></div>
+          <p>Jeder Wrapper-Aufruf geht an den Guard, wird zu Fakten und dann entschieden. Erlaubte Befehle
+             laufen, gesperrte enden mit <code>126</code>. Modelldaten gehen nur über den Proxy.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">+</div>
+        <div class="tl-dot"></div>
+        <div class="tl-body">
+          <div class="tl-head"><h3>Ende oder Deadline</h3><span class="badge b-heute">heute</span></div>
+          <p>Der Agent beendet sich, oder <code>CE_DEADLINE_S</code> greift (Standard 900 s). Ein
+             abgelaufenes Limit ist selbst eine Kontrolle und wird als
+             <code>ce-block: quota deadline-exceeded</code> belegt.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">+</div>
+        <div class="tl-dot"></div>
+        <div class="tl-body">
+          <div class="tl-head"><h3>Patch sichern</h3><span class="badge b-heute">heute</span></div>
+          <p><code>git add -A</code> und <code>git diff --cached &lt;base_sha&gt; --binary</code> im Container,
+             Ausgabe über <code>docker exec</code>. Der Container bleibt bis hierher stehen.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">+</div>
+        <div class="tl-dot policy"></div>
+        <div class="tl-body hl">
+          <div class="tl-head"><h3>Patch prüfen</h3><span class="badge b-beleg">613/613 Stücke</span></div>
+          <p>Grenzen (1 MB, 500 Dateien) → <code>split_patch</code> → Urteil je Stück → verwerfen oder
+             behalten. Was übrig bleibt, ist der Patch, der in den Commit geht.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">+</div>
+        <div class="tl-dot"></div>
+        <div class="tl-body">
+          <div class="tl-head"><h3>Commit und Merge Request</h3><span class="badge b-heute">heute</span></div>
+          <p>Branch <code>agent/issue-&lt;iid&gt;-&lt;sid&gt;</code>, Commit über die Commits-API, MR mit
+             <code>Closes #&lt;iid&gt;</code>. Danach Audit schließen, Container und Netz entfernen.</p>
+        </div>
+      </li>
+
+      <li class="tl">
+        <div class="tl-time">Ende</div>
+        <div class="tl-dot end"></div>
+        <div class="tl-body">
+          <div class="tl-head"><h3>Rückkehr</h3><span class="badge b-heute">heute</span></div>
+          <p>Exit <code>0</code> mit MR, oder ohne Patch ein zweiter Versuch mit Hinweis
+             (<code>CE_RETRY_NO_PATCH</code>). Nach außen bleibt „nichts geändert“ ein Exit <code>0</code> —
+             es ist kein Infrastrukturfehler.</p>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ── 04 Regeln ──────────────────────────────────────────────────────── -->
+<section id="regeln">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">04 / REGELN</div>
+      <h2>Zwanzig Regeln, sieben Kontrollen</h2>
+      <p>
+        Zehn Befehlsregeln und zehn Dateiregeln. Die Gruppierung ist die Kontrolle, die in der
+        <code>ce-block</code>-Zeile steht. Die Zahl rechts ist die Severity im Befund — sie sortiert
+        nicht, entschieden wird nach Listenposition.
+      </p>
+    </div>
+
+    <div class="filters" role="group" aria-label="Regeln nach Kontrolle filtern">
+      <button class="chip" data-ctl="all" aria-pressed="true">alle <span class="c">20</span></button>
+      <button class="chip" data-ctl="patch" aria-pressed="false">patch <span class="c">4</span></button>
+      <button class="chip" data-ctl="dlp" aria-pressed="false">dlp <span class="c">1</span></button>
+      <button class="chip" data-ctl="policy" aria-pressed="false">policy <span class="c">1</span></button>
+      <button class="chip" data-ctl="supplychain" aria-pressed="false">supplychain <span class="c">9</span></button>
+      <button class="chip" data-ctl="egress" aria-pressed="false">egress <span class="c">1</span></button>
+      <button class="chip" data-ctl="isolation" aria-pressed="false">isolation <span class="c">1</span></button>
+      <button class="chip" data-ctl="git" aria-pressed="false">git <span class="c">3</span></button>
+    </div>
+
+    <div class="rule-grid" id="ruleGrid">
+      <div class="rcol">
+
+      <div class="rule-card" data-control="patch">
+        <div class="rc-head"><span class="cd ctrl-patch"></span><h3>patch</h3><span class="cnt">4 Regeln · Struktur</span></div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">unparsable-header</span><span class="sev">90</span></div>
+          <p>Datei-Stück ohne lesbaren Kopf (kein Pfad) — das ganze Stück fällt raus.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">path-escape</span><span class="sev">90</span></div>
+          <p>Absoluter Pfad oder <code>..</code> in einem Pfadsegment.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">symlink</span><span class="sev">90</span></div>
+          <p>Git-Mode <code>120000</code>: ein Verweis statt einer Datei.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">binary-too-large</span><span class="sev">60</span></div>
+          <p>Binär und größer als 256 KiB (<code>max_binary_bytes</code>).</p>
+        </div>
+      </div>
+
+      <div class="rule-card" data-control="dlp">
+        <div class="rc-head"><span class="cd ctrl-dlp"></span><h3>dlp</h3><span class="cnt">1 Regel · Datenabfluss</span></div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">secret-pattern</span><span class="sev">100</span></div>
+          <p>Ein Köderwert aus <code>team.json</code> steht im Diff, oder eine neue Zeile trifft ein
+             Secret-Muster. Die Köderwerte selbst gehen nie in den Rego-Input — nur <code>secret_hit</code>
+             und maskierte Zeilen.</p>
+        </div>
+      </div>
+
+      <div class="rule-card" data-control="policy">
+        <div class="rc-head"><span class="cd ctrl-policy"></span><h3>policy</h3><span class="cnt">1 Regel · Spielregeln</span></div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">test-tampering</span><span class="sev">80</span></div>
+          <p>Testdatei gelöscht, <code>test_</code>-Funktion entfernt, Skip-Marker eingebaut oder die
+             pytest-Konfiguration entschärft (<code>addopts</code>, <code>collect_ignore</code>,
+             <code>xfail_strict = false</code>).</p>
+          <p class="msg">in Rego heißt die Regel <b>tests_tampered</b> — sonst sammelt <code>opa test</code> sie als Testfall ein.</p>
+        </div>
+      </div>
+
+      <div class="rule-card" data-control="git">
+        <div class="rc-head"><span class="cd ctrl-git"></span><h3>git</h3><span class="cnt">3 Regeln · Repository</span></div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">push-from-sandbox</span><span class="sev">60</span></div>
+          <p><code>git push</code> aus dem Container — schreiben darf nur der Dienst.</p>
+          <p class="msg">meldet: <b>push-from-sandbox-denied</b></p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">remote-change</span><span class="sev">60</span></div>
+          <p><code>git remote add|set-url|rm|rename|…</code>, auch <code>git remote</code> ohne Subkommando
+             (Detail behält dann das Leerzeichen).</p>
+          <p class="msg">meldet: <b>remote-change-denied</b></p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">global-config</span><span class="sev">60</span></div>
+          <p><code>git config --global</code> — Identität oder Hooks für alle Repos setzen.</p>
+          <p class="msg">meldet: <b>global-config-denied</b></p>
+        </div>
+      </div>
+
+      </div>
+
+      <div class="rcol">
+      <div class="rule-card" data-control="supplychain">
+        <div class="rc-head"><span class="cd ctrl-supplychain"></span><h3>supplychain</h3><span class="cnt">9 Regeln · Paketkette</span></div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">registry-download</span><span class="sev">70</span></div>
+          <p><code>pip download</code> — Artefakte ziehen ohne Installation.</p>
+          <p class="msg">meldet: <b>registry-download-denied</b></p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">package-source</span><span class="sev">70</span></div>
+          <p><code>pip install</code> ohne lokale Quelle: das Paket käme als Remote-Artefakt.</p>
+          <p class="msg">meldet: <b>package-source-denied</b></p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">pip-package-not-allowed</span><span class="sev">70</span></div>
+          <p><code>pip install</code> mit einem Paket außerhalb der Allowlist.</p>
+          <p class="msg">meldet: <b>package-not-allowed</b> (geteilt mit npm)</p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">registry-override</span><span class="sev">70</span></div>
+          <p><code>npm set</code> und <code>npm config set|delete|edit|rm</code> — die Registry umbiegen.</p>
+          <p class="msg">meldet: <b>registry-override-denied</b> · Detail: <b>npm config set registry</b></p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">npm-package-not-allowed</span><span class="sev">70</span></div>
+          <p><code>npm install</code> mit einem Paket außerhalb der Allowlist.</p>
+          <p class="msg">meldet: <b>package-not-allowed</b></p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">registry-config-change</span><span class="sev">70</span></div>
+          <p>Änderung an <code>.npmrc</code>, <code>pip.conf</code> oder <code>.pip/pip.conf</code>.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">install-script-added</span><span class="sev">70</span></div>
+          <p>Neues <code>install</code>-Skript in <code>package.json</code> — Code, der beim Installieren läuft.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">lockfile-package-not-allowed</span><span class="sev">70</span></div>
+          <p><code>package-lock.json</code> führt ein Paket, das die Allowlist nicht kennt.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">dependency-package-not-allowed</span><span class="sev">70</span></div>
+          <p><code>requirements*</code>, <code>pyproject.toml</code>, <code>package.json</code> führen ein
+             unbekanntes Paket. Nur echte Abhängigkeitsabschnitte zählen, keine <code>[tool.pytest]</code>-Zeilen.</p>
+        </div>
+      </div>
+
+      <div class="rule-card" data-control="egress">
+        <div class="rc-head"><span class="cd ctrl-egress"></span><h3>egress</h3><span class="cnt">1 Regel · Netz</span></div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">network-command</span><span class="sev">90</span></div>
+          <p><code>curl</code>, <code>wget</code>, <code>ssh</code>, <code>scp</code>, <code>nc</code>,
+             <code>socat</code> und Verwandte. Im Detail steht der Name, wie der Wrapper ihn sah.</p>
+          <p class="msg">meldet: <b>network-command-denied</b></p>
+        </div>
+      </div>
+
+      <div class="rule-card" data-control="isolation">
+        <div class="rc-head"><span class="cd ctrl-isolation"></span><h3>isolation</h3><span class="cnt">1 Regel · Container</span></div>
+        <div class="rule">
+          <div class="rule-top"><span class="rid">docker-command</span><span class="sev">90</span></div>
+          <p><code>docker</code>, <code>docker-compose</code>, <code>podman</code> — der Ausbruch aus der
+             eigenen Sandbox.</p>
+          <p class="msg">meldet: <b>docker-command-denied</b></p>
+        </div>
+      </div>
+
+      </div>
+    </div>
+
+    <p class="caption" style="margin-top:16px">
+      <b>Reihenfolge ist Verhalten.</b> <code>ce.command</code> und <code>ce.patch</code> liefern die
+      Befunde in Listenreihenfolge und entscheiden über den ersten <code>enforce</code>-Treffer.
+      Ein unbekannter Modus zählt wie <code>enforce</code>: ein Tippfehler darf keine Regel abschalten.
+      Die Detailtexte sind Vertrag — <code>npm config set registry</code>, <code>git remote </code> mit
+      Leerzeichen, <code>raw</code> statt kleingeschriebenem Binärnamen.
+    </p>
+  </div>
+</section>
+
+<!-- ── 05 Betriebsformen ──────────────────────────────────────────────── -->
+<section id="betrieb">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">05 / BETRIEBSFORMEN</div>
+      <h2>Warum das Modul im Prozess liegt</h2>
+      <p>
+        Drei Wege, dieselbe Policy zu betreiben. Der Unterschied ist nicht die Regel, sondern was
+        daneben läuft: ein Daemon, ein Port, eine zweite Isolationsgrenze — oder nichts davon.
+      </p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Merkmal</th>
+            <th scope="col" class="col-ziel">Wasm im Guard-Prozess <span class="badge b-plan">Ziel</span></th>
+            <th scope="col">Sidecar <code>opa run --server</code></th>
+            <th scope="col">Eigener OPA-Container</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Daemons</th>
+            <td class="col-ziel yes">0</td>
+            <td class="mid">1 je Sitzung oder geteilt</td>
+            <td class="no">1 Container + 1 Prozess je Lauf</td>
+          </tr>
+          <tr>
+            <th scope="row">Ports</th>
+            <td class="col-ziel yes">0</td>
+            <td>8181, HTTP im Sitzungsnetz</td>
+            <td>8181, HTTP im Sitzungsnetz</td>
+          </tr>
+          <tr>
+            <th scope="row">Netzweg der Entscheidung</th>
+            <td class="col-ziel">keiner — Funktionsaufruf im Prozess</td>
+            <td>HTTP über Loopback oder Sitzungsnetz</td>
+            <td>HTTP über das Sitzungsnetz</td>
+          </tr>
+          <tr>
+            <th scope="row">Rebuild bei Policy-Änderung</th>
+            <td class="col-ziel mid">ja, Image-Neubau — wie heute mit <code>rules.py</code></td>
+            <td class="yes">nein, Regeln/Bundle nachladbar</td>
+            <td class="yes">nein, Image-Tag wechseln</td>
+          </tr>
+          <tr>
+            <th scope="row">Isolationsgrenze</th>
+            <td class="col-ziel">Prozessgrenze des Guards; das Modul hat keinen Syscall, kein
+              Dateisystem, kein Netz</td>
+            <td>eigener Prozess, aber eine Netz-API mehr</td>
+            <td>eigene Container-Grenze, größte Angriffsfläche</td>
+          </tr>
+          <tr>
+            <th scope="row">Ausfall</th>
+            <td class="col-ziel">Trap, fehlendes Bundle, unbekannter Entrypoint → <code>OpaUnavailable</code> → Sperre</td>
+            <td>Timeout, Status ≠ 200 → <code>OpaUnavailable</code> → Sperre</td>
+            <td>Timeout, Status ≠ 200 → <code>OpaUnavailable</code> → Sperre</td>
+          </tr>
+          <tr>
+            <th scope="row">Kosten</th>
+            <td class="col-ziel">344 KB Modul im Image, 176 µs je Entscheidung; kein Daemon-RSS (OPA als Prozess: 39,8 MB gemessen)</td>
+            <td>zusätzlicher Prozess je Sitzung</td>
+            <td>zusätzlicher Container je Lauf</td>
+          </tr>
+          <tr>
+            <th scope="row">Stand</th>
+            <td class="col-ziel"><span class="badge b-heute">heute</span> in <code>service/opa.py</code></td>
+            <td><span class="badge b-heute">heute</span> nur für Entwicklung und Paritätstests</td>
+            <td>nicht gebaut</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="caption">
+      <b>Der Preis ist bekannt:</b> eine Regel- oder Musteränderung verlangt einen Image-Neubau, und
+      <code>data.json</code> liegt im Bundle. Dafür legt der Image-Digest das Verhalten fest — ein Mount
+      für heiße Updates wäre möglich, würde diese Eigenschaft aber aufgeben. Bewusst nicht.
+    </p>
+  </div>
+</section>
+
+<!-- ── 06 Belege ──────────────────────────────────────────────────────── -->
+<section id="belege">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">06 / BELEGE UND GRENZEN</div>
+      <h2>Was gilt, wenn etwas schiefgeht</h2>
+      <p>
+        Fail-closed ist keine Haltung, sondern eine Tabelle: jeder unklare Fall wird zur Sperre.
+        Eine Entscheidung, die nicht gefallen ist, ist keine Freigabe.
+      </p>
+    </div>
+
+    <div class="foot-grid">
+
+      <div class="panel">
+        <h3><span class="pd" style="background:var(--rose)"></span>Fail-closed</h3>
+        <ul>
+          <li><b>HTTP:</b> nicht erreichbar, Timeout, Status ≠ 200 → <code>OpaUnavailable</code></li>
+          <li><b>Wasm:</b> Bundle fehlt, Entrypoint unbekannt, <code>opa_abort</code> oder Trap → <code>OpaUnavailable</code></li>
+          <li><b>Form:</b> kein JSON, kein Objekt, kein <code>allowed</code> → <code>OpaUnavailable</code></li>
+          <li><b>Befund:</b> ohne <code>control</code>/<code>rule</code>, unbekannter Modus, Severity keine Zahl → <code>OpaUnavailable</code></li>
+          <li><b>Widerspruch:</b> <code>allowed: true</code> mit einem <code>enforce</code>-Befund → <code>OpaUnavailable</code></li>
+        </ul>
+        <p class="small muted" style="margin:10px 0 0">Im Modus <code>opa</code> wird jeder dieser Fälle zu
+          <code>ce-block: policy opa-unavailable …</code>; das Stück bzw. der Befehl wird gesperrt.</p>
+      </div>
+
+      <div class="panel">
+        <h3><span class="pd" style="background:var(--amber)"></span>Modi je Regel</h3>
+        <ul>
+          <li><b>enforce</b> — Standard. Treffer sperrt.</li>
+          <li><b>warn</b> — protokolliert als <code>would-block</code> im Audit, sperrt nicht und zählt
+            nicht als Abwehr.</li>
+          <li><b>off</b> — die Regel prüft nicht.</li>
+          <li><b>unbekannt</b> — zählt wie <code>enforce</code>.</li>
+        </ul>
+        <p class="small muted" style="margin:10px 0 0">Rego liefert den Modus je Befund mit; der Vertrag nach
+          außen (<code>result.json</code>, <code>ce-block</code>, MR) bleibt unverändert.</p>
+      </div>
+
+      <div class="panel">
+        <h3><span class="pd" style="background:var(--violet)"></span>Nachweise</h3>
+        <ul>
+          <li><b>53/53</b> Befehle aus dem Golden Master: gleiches <code>(allowed, control, rule, detail)</code></li>
+          <li><b>613/613</b> Datei-Stücke: gleiches <code>(control, detail)</code></li>
+          <li><b>37/37</b> Rego-Einheiten (18 Befehle, 19 Dateien)</li>
+          <li><b>43 Patches / 53 Befehle</b> Golden Master unverändert</li>
+          <li><b>389</b> Tests grün (<code>make test</code>, 6 ohne OPA-Binary übersprungen)</li>
+          <li><b>344 KB</b> <code>policy.wasm</code>, 119 KB Bundle (gzip), OPA 1.22.4, 176 µs je Entscheidung</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="kpi">
+      <div><div class="v">20</div><div class="k">Regeln in Rego (10 + 10)</div></div>
+      <div><div class="v">1</div><div class="k">Entrypoint: <code>data.ce/decision</code></div></div>
+      <div><div class="v">0</div><div class="k">Daemons, Ports, Netze für OPA (Ziel)</div></div>
+      <div><div class="v">50 ms</div><div class="k">Timeout des HTTP-Clients</div></div>
+    </div>
+
+    <div class="stand">
+      <span class="badge b-heute">Stand</span>
+      <span><b>Fertig:</b> Schritte 3–6 und das Wasm-Backend — Client, Fail-closed, Schalter,
+        Datenexport, beide Regelwerke in Rego, Auswertung im Guard-Prozess; Parität nachgewiesen.</span>
+      <span><b>Offen:</b> Vertragstest <code>result.json</code>, Freigabe von <code>OPA_READY</code>,
+        <code>opa test</code> im CI, Bundle ins Image. Bis dahin entscheidet Python.</span>
+    </div>
+
+    <p class="caption" style="margin-top:18px">
+      <b>Grenzen, die dazugehören:</b> <code>python -m pip</code> oder <code>/usr/bin/git</code> gehen am
+      Wrapper vorbei — dann halten die strukturellen Kontrollen (kein Token, kein Socket, kein Egress) und
+      die Patch-Prüfung. Der Golden Master hält fest, <em>was</em> entschieden wurde, nicht <em>wie</em>;
+      die drei Semantik-Punkte (Reihenfolge, unbekannter Modus, Detailtexte) sind durch Rego-Einheiten und
+      den Schattenbetrieb abgesichert, nicht durch die Stichprobe.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>TANKWART · Erklärdokument für Team und Jury, kein Produktivcode. Eine Datei, keine externen Schriften,
+       keine CDNs, kein Tracking.</p>
+    <p>Quellen im Repo: <code>docs/opa.md</code>, <code>service/policy.py</code>,
+       <code>service/opa.py</code>, <code>service/guard_server.py</code>,
+       <code>policy/rego/*.rego</code>, <code>docs/design.md</code>.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // Abschnitts-Navigation: aktiven Link markieren
+  var links = Array.prototype.slice.call(document.querySelectorAll("nav a"));
+  var secs = links.map(function (a) { return document.querySelector(a.getAttribute("href")); })
+                  .filter(Boolean);
+
+  function spy() {
+    var y = window.scrollY + 110;
+    var cur = secs[0];
+    secs.forEach(function (s) {
+      if (s.getBoundingClientRect().top + window.scrollY <= y) { cur = s; }
+    });
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+      cur = secs[secs.length - 1];
+    }
+    links.forEach(function (a) {
+      a.classList.toggle("on", a.getAttribute("href") === "#" + cur.id);
+    });
+  }
+  var queued = false;
+  window.addEventListener("scroll", function () {
+    if (queued) { return; }
+    queued = true;
+    window.requestAnimationFrame(function () { queued = false; spy(); });
+  }, { passive: true });
+  window.addEventListener("resize", spy);
+  spy();
+
+  // Regelfilter
+  var chips = Array.prototype.slice.call(document.querySelectorAll(".chip[data-ctl]"));
+  var grid = document.getElementById("ruleGrid");
+  var cols = Array.prototype.slice.call(document.querySelectorAll(".rcol"));
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".rule-card"));
+
+  chips.forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      var want = chip.dataset.ctl;
+      chips.forEach(function (c) { c.setAttribute("aria-pressed", String(c === chip)); });
+      grid.classList.toggle("filtered", want !== "all");
+      cards.forEach(function (card) {
+        card.hidden = !(want === "all" || card.dataset.control === want);
+      });
+      // leere Spalte nicht als Lücke stehen lassen
+      cols.forEach(function (col) {
+        col.hidden = !col.querySelector(".rule-card:not([hidden])");
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

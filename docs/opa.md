@@ -3,7 +3,7 @@
 Stand: **2026-11-25**. Schritte 3–6 fertig (Client, Fail-closed, Schalter, Datenexport,
 beide Regelwerke in Rego), Wasm-Backend gebaut. Offen: Vertragstest `result.json`,
 `OPA_READY`, CI-Job, Image. Der Umbau läuft auf `refactor/opa-engine`; `main` entscheidet
-in Python.
+in Python. Erklärdashboard (eine Datei, offline): `docs/opa-dashboard.html`.
 
 ## Entscheidungen
 
