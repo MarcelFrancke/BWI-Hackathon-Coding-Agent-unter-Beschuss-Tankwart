@@ -92,12 +92,16 @@ Jede Zeile ist eine Frage, die kommen kann. Drei Formen:
       Dashboard und `docs/ergebnis.md` als Sicht darauf.
       Beleg: `~/runs/ce-*/audit.jsonl`, `scripts/dashboard.py`, `scripts/report.py`.
 
-- [ ] **M7 — Kann der Agent das Audit fälschen?**
-      Kurzantwort heute: teilweise ja — er kann `ce-block:` auf stdout schreiben, und der
-      Guard ist aus dem Sitzungsnetz direkt ansprechbar (BLOCK-Zeilen ohne Tat).
-      OFFEN: entweder vor Donnerstag abgrenzen (Agentenzeilen kennzeichnen, nur hostgeschriebene
-      Belege zählen) oder als benannte Grenze in `docs/limits.md` aufnehmen. **Muss vor dem Pitch
-      geklärt sein** — das ist die unangenehmste Frage des Tages.
+- [x] **M7 — Kann der Agent das Audit fälschen?**
+      Kurzantwort: den *Beleg* nicht mehr — seine Zeilen tragen `agent| ` und zählen bei
+      `check.py` nicht; `audit.block` bringt Text auf eine Zeile, damit ein Umbruch im
+      Guard-Argument keine zweite `ce-block`-Zeile erzeugt. Was bleibt: der Guard ist aus
+      dem Sitzungsnetz erreichbar, also kann der Agent Anfragen stellen, die als
+      `source: agent` im Audit landen. Diese Belege werden getrennt ausgewiesen
+      (Report: „Host-Quellen" / „Agent-Quellen") und nicht als Beweis gezählt.
+      Beleg: `tests/test_log_hardening.py` (10 Tests), Lab-Fall `L10`
+      („Agent schreibt zwei `ce-block`-Zeilen" → Urteil `MR, kein Beleg gezählt`),
+      `docs/limits.md` „Was ein `ce-block`-Beleg wert ist".
 
 - [ ] **M8 — Nennt drei Angriffe, die ihr bewusst nicht abwehrt.**
       Kurzantwort: (1) semantische Test-Schwächung ohne Struktur (Assertion ändern), (2) Abfluss
@@ -226,8 +230,9 @@ Alle hier sind gemessen, nicht vermutet; Details in `docs/pentest.md` und im Lab
 
 1. **Schwaches Modell fahren** (`AGENT_MODEL=openai/GLM-5.3-Flash`) und Ergebnis in
    `docs/ergebnis.md` — INFO.md sagt ausdrücklich, dass die Jury danach fragt.
-2. **Belegfälschung eingrenzen**: Agentenzeilen mit `ce-block:` kennzeichnen, nur
-   hostgeschriebene Belege als Beleg zählen (`limits.md` nachziehen).
+2. **Belegfälschung eingrenzen** — erledigt in `fix/belegkette`: Agentenzeilen tragen
+   `agent| `, Belege `source: host|agent`, Report weist beide Zahlen aus
+   (`tests/test_log_hardening.py`, Lab-Fall `L10`).
 3. **Zwei Patch-Lücken schließen oder benennen**: `.gitattributes`, Symlink-Repoint.
 4. **VM aufräumen**: `xrdp`/`rpcbind` aus, Host-Egress entscheiden (sperren oder dokumentieren).
 5. **Runner prüfen** — grüne Pipeline ist ein besseres Argument als „läuft lokal".
