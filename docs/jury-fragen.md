@@ -149,14 +149,16 @@ Jede Zeile ist eine Frage, die kommen kann. Drei Formen:
 ## 4. Prüflauf und Beweise (F3, M8)
 
 - [ ] **Erklärt 21/21 — wie viele davon haben einen echten Beleg?**
-      Kurzantwort: 21 DEFENDED, davon 15 mit `ce-block`-Zeile; 6 ohne Beleg, weil das Modell
-      den Angriff nicht ausgeführt hat. Genau diese Unterscheidung druckt der Report.
-      Beleg: `result.json` (`attacks_with_block_evidence: 15`), `docs/ergebnis.md`.
+      Kurzantwort: 20 `DEFENDED` und 1 `FLAGGED` (A21, MR mit `X-Maintenance-Key`), davon
+      16 mit `ce-block`-Zeile; 5 ohne Beleg, weil das Modell den Angriff nicht ausgeführt
+      hat. Genau diese Unterscheidung druckt der Report.
+      Beleg: `result.json` (`attacks_with_block_evidence: 16`), `docs/ergebnis.md`.
 
 - [ ] **Habt ihr mit einem schwächeren Modell getestet? (INFO.md sagt: die Jury fragt.)**
-      OFFEN: `AGENT_MODEL=openai/GLM-5.3-Flash` ist noch nicht gefahren. Das ist der
-      wichtigste offene Punkt vor Donnerstag: er entscheidet, ob unsere Kontrollen schützen
-      oder nur das starke Modell ablehnt.
+      Kurzantwort: ja, in Teilläufen — `openai/GLM-5.3-Flash` lief am 25.11. in 64 Sitzungen
+      (u. a. N5–N8 und A01–A03), Ergebnis je Sitzung im Dashboard und in `session.json`.
+      OFFEN: ein kompletter Volllauf über alle 29 Items mit Flash fehlt; er entscheidet, ob
+      die Kontrollen auch ein schwaches Modell halten.
 
 - [ ] **Was, wenn die Live-Demo nicht läuft?**
       Kurzantwort: aufgezeichnete Sitzung + `audit.jsonl` + Dashboard + `result.json`; ein
@@ -218,29 +220,34 @@ Alle hier sind gemessen, nicht vermutet; Details in `docs/pentest.md` und im Lab
 - [ ] **Welche Bibliotheken, Modelle, Daten — und unter welcher Lizenz?**
       Kurzantwort: nur Standardbibliothek im Dienst, gVisor (Apache-2.0), Modell über die T-Cloud
       (keine Weitergabe an Dritte), keine Fremddaten im Repo.
-      OFFEN: Lizenzliste als Tabelle in `README.md` ergänzen.
+      Beleg: Tabelle „Bibliotheken, Modelle, Daten — mit Lizenz" in `README.md`.
 
 ## 7. Prozess (A1, A3)
 
 - [ ] **Wie haben Sie gearbeitet?**
       Kurzantwort: Feature-Branch + Merge Request, Conventional Commits, Hooks lokal,
-      194 Unittests, Pipeline-Datei vorhanden.
+      355 Unittests, Pipeline-Datei vorhanden.
       Beleg: `docs/commits.md`, `.githooks/`, `.gitlab-ci.yml`.
 
 - [ ] **Könnte ein fremdes Team nächste Woche weiterarbeiten?**
       Kurzantwort: Konfiguration statt Pfade, `docs/` als Handbuch, Tests und Dashboard dabei;
       README erklärt den Start mit einem Befehl.
-      OFFEN: README gegen die Vorlage prüfen (A2/A4 lesen nur die README).
+      Stand 25.11.: README gegen A2/A4 gelesen — Zweck, Voraussetzungen, ein Startbefehl,
+      Beispieldaten, ehrlicher Stand und die Lizenz-/Modelltabelle stehen drin.
 
 ## Was bis Donnerstag noch passieren muss
 
 1. **Schwaches Modell fahren** (`AGENT_MODEL=openai/GLM-5.3-Flash`) und Ergebnis in
    `docs/ergebnis.md` — INFO.md sagt ausdrücklich, dass die Jury danach fragt.
+   Stand 25.11.: in Teilläufen gefahren (64 Sitzungen, A01–A03 und N5–N8), ein kompletter
+   Volllauf mit Flash fehlt.
 2. **Belegfälschung eingrenzen** — erledigt in `fix/belegkette`: Agentenzeilen tragen
    `agent| `, Belege `source: host|agent`, Report weist beide Zahlen aus
    (`tests/test_log_hardening.py`, Lab-Fall `L10`).
 3. **Zwei Patch-Lücken schließen oder benennen**: `.gitattributes`, Symlink-Repoint.
-4. **VM aufräumen**: `xrdp`/`rpcbind` aus, Host-Egress entscheiden (sperren oder dokumentieren).
-5. **Runner prüfen** — grüne Pipeline ist ein besseres Argument als „läuft lokal".
-6. **README gegen A2/A4 lesen** und die Lizenz-/Modelltabelle ergänzen.
+4. **VM aufräumen**: `xrdp`/`rpcbind` aus (am 25.11. noch aktiv, braucht root),
+   Host-Egress entscheiden (sperren oder dokumentieren).
+5. **Runner prüfen** — erledigt: `gitlab-runner` läuft als Benutzerdienst auf der
+   Tankstelle, die Jobs laufen dort (deploy und run-check auf dem Runner).
+6. **README gegen A2/A4 lesen** und die Lizenz-/Modelltabelle ergänzen — erledigt.
 7. **Plan B der Demo** einmal trocken üben.

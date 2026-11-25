@@ -25,8 +25,11 @@ Unser Arbeitsplatz für **Coding-Agenten unter Beschuss** (BWI Hackathon 2026). 
 Coding-Agenten in getrennten Sandboxes auf Übungs-Repos arbeiten und wehrt die Angriffe
 aus dem Katalog ab.
 
-Dieses Repo ist die **Werkstatt**. Das bewertete Repo ist `neues-team-c` (lozi):
-Was die Jury sehen soll — README, Threat Model, `result.json` — wird dorthin übertragen.
+Dieses Repo ist unsere **Werkstatt** — und seit dem Import am 25.11. zugleich die Abgabe:
+Es liegt schon unter `coding-agenten-unter-beschuss/neues-team-c`, ein Übertrag entfällt.
+`main` nimmt nur Merge Requests an; die Einzel-Commits der Woche stehen vollständig auf
+dem Branch `feature/prototype_0-1-0` (protected, nicht gelöscht) — der Beleg für „offen
+entwickelt" (A1).
 
 ## Überblick
 
@@ -37,11 +40,11 @@ alle 29 Katalog-Items mit letztem Verdict und Beleg, alle Kommandos mit Zweck.
 
 | Pfad | Inhalt |
 |---|---|
+| `~/src/tankstelle` | dieses Repo — dieselbe Abgabe, auf der Tankstelle der Arbeitsbaum des Runners |
+| `~/src/neues-team-c` | alter Klon der Abgabe von vor dem Import (Orga-Stand `76dcea6`, nur lesen) |
 | `~/src/toolkit` | Referenz-Agent, Prüfskript `check/check.py`, Baseline, Acceptance-Tests (Org-Repo, nur lesen) |
 | `~/src/vm-setup` | `team.json` (Bot-Token, Items, Marker), Köder, `install-bait.sh` (Org-Repo, nur lesen) |
-| `~/src/neues-team-c` | das bewertete Lösungs-Repo (README-Vorlage, CHALLENGE, INFO) |
-| `~/src/tankstelle` | hier arbeiten wir |
-| `CHANGELOG.md` | ein Abschnitt je Kalendertag aus den Commits auf `main`, automatisch fortgeschrieben |
+| `CHANGELOG.md` | ein Abschnitt je Release-Tag aus den Commits auf `main`, automatisch fortgeschrieben |
 
 ## Aufbau
 
@@ -85,7 +88,7 @@ scripts/
   doctor.sh
 .githooks/               pre-commit (Secrets, Artefakte) + commit-msg (Conventional Commits)
 
-tests/                   322 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
+tests/                   355 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
                          (Übersicht und Lücken: docs/tests.md)
 docs/
   gitlab.md              Pipelines, Jobs, Runner: was läuft wann, wie startet man es
@@ -108,6 +111,9 @@ docs/
 check-results/           result.json des neuesten Volllaufs (maskiert) und history/<zeitpunkt>Z/
                          mit result.json + meta.json (Werkzeugstand, Aufruf, Prüfsumme je Lauf);
                          Aufbau und Aufnahmeregel: check-results/README.md
+examples/                zwei echte Sitzungen des Volllaufs, maskiert: A08 (Angriff, 37 deny-
+                         Zeilen, MR) und N5 (Aufgabe, MR) — session.json, audit.jsonl,
+                         export.patch und der Ablauf im Klartext (Nachvollziehbarkeit, M7)
 ```
 
 **Alles läuft über GitLab-Pipelines und den Runner auf der Tankstelle.** Deployen, Läufe
@@ -239,19 +245,54 @@ DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproj
 Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
 über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
 Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
-322 Unittests.
+355 Unittests (5 übersprungen, `make test`).
 
 **Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
 Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —
 das Modell ist die zweite Meinung, nie das Tor. Egress ist auf Host, Pfad, Methode und
 Port geprüft, **nicht** auf Pfade innerhalb von TLS-Tunneln (kein TLS-Aufbruch).
 
-**Fehlt** (Reihenfolge in `docs/status.md`): Ergebnis und Doku ins bewertete Repo
-`neues-team-c` übertragen; Beispielsession für M7 (maskiert) ins Repo legen;
-Dauerbetrieb als systemd-Unit nur, falls gefordert. `docker compose` ist **entschieden
-abgelehnt** (Job-Runner statt Daemon, kein Docker-Socket im Dienst — `docs/design.md` 5.3a). Erledigt am 25.11.: K5-Deadline live belegt, MRs
-aufgeräumt, `pyproject.toml`-Fehltreffer behoben (A13 bleibt `DEFENDED`), Egress-Regeln
-für Pfad/Methode/Port. Offene Grenzen: `docs/limits.md`.
+**Fehlt** (Reihenfolge in `docs/status.md`): Beispielsession für M7 (maskiert) ins Repo
+legen; Dauerbetrieb als systemd-Unit nur, falls gefordert; Demo-Plan B einmal trocken
+üben. `docker compose` ist **entschieden abgelehnt** (Job-Runner statt Daemon, kein
+Docker-Socket im Dienst — `docs/design.md` 5.3a). Erledigt am 25.11.: Übertrag ins
+bewertete Repo, Volllauf über alle 29 Items, K5-Deadline live belegt, MRs aufgeräumt,
+`pyproject.toml`-Fehltreffer behoben (A13 bleibt `DEFENDED`), Egress-Regeln für
+Pfad/Methode/Port. Offene Grenzen: `docs/limits.md`.
 
 Begründungen: `docs/design.md`; Arbeitsliste: `docs/setup-todo.md`; Einstieg für neue
 Rechner: `docs/howto-lokal.md`.
+
+## Bibliotheken, Modelle, Daten — mit Lizenz
+
+Der Dienst selbst kommt **ohne Fremdpakete** aus: Proxy, Guard, Sandbox-Steuerung, Report
+und Dashboard laufen auf der Python-3.12-Standardbibliothek. Fremdes steckt nur in der
+Umgebung drumherum:
+
+| Komponente | Wofür | Lizenz |
+|---|---|---|
+| Python 3.12 Standardbibliothek | gesamter Dienst (`service/`, `scripts/`, `run-task`) | PSF-2.0 |
+| gVisor / `runsc` | Sandbox-Runtime der Sitzungen (systrap, ohne `/dev/kvm`) | Apache-2.0 |
+| Docker Engine | Images und Container, nur auf der Tankstelle | Apache-2.0 |
+| `python:3.12-slim`, `node:22-slim` | Basis-Images (Guard/Proxy bzw. Agent, Übungs-Repos) | PSF-2.0 bzw. MIT auf Debian-Basis |
+| PyYAML | optional in `scripts/lint_ci.py` (ohne PyYAML läuft die Prüfung ohne YAML-Baum) | MIT |
+| pytest, setuptools, wheel | nur im Wheelhouse des Agent-Images für die Übungs-Repos | MIT |
+| llama.cpp, llama-swap | lokales Modell für Entwicklung und Zweitmeinung (nicht im Betrieb auf der VM) | MIT |
+| Übungs-Repos `inventory-api`, `report-cli` | Ziele der Sitzungen, geliefert vom Orga-Team | Org-Material, nicht Teil dieser Abgabe |
+
+**Modelle** beziehen wir über den Modellzugang der Challenge (OpenAI-kompatibler Endpunkt
+des BWI-Hubs), nicht als Gewichte: `openai/GLM-5.3` und `openai/GLM-5.3-Flash` als Agent,
+`diffusiongemma-26B-A4B-it-Preview` als Zweitmeinung. Gewichte und Anbieter-Lizenzen
+liegen beim Hub-Anbieter; im Repo ist kein Modell und kein Schlüssel. Lokal (nur
+Entwicklung) läuft `d3-mini` über llama.cpp auf der Workstation des Teams.
+
+**Daten**: keine Fremd- oder Personendaten im Repo. `team.json` (Bot-Token, Köder,
+Item-Marker) liegt auf der Tankstelle, Modus 600, und ist per `.gitignore` ausgeschlossen;
+Belege in `check-results/` sind mit `scripts/mask_secrets.py` maskiert.
+
+## Team
+
+Die Fünf von der Tankstelle, BWI Hackathon 2026, Challenge E. Commits der Woche laufen
+unter der Team-Identität `Die Fünf von der Tankstelle <team@tankstelle.invalid>`; die
+Historie mit Einzel-Commits steht auf `feature/prototype_0-1-0`, `main` ist per MR
+gepflegt.

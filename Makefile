@@ -2,7 +2,7 @@
 #
 # make doctor        Umgebungs- und Parity-Check (Runtime, gVisor, Images, team.json)
 # make images        Agent- und Proxy-Images bauen, Acceptance-Images ziehen
-# make test          Unittests des Dienstes (286 Tests)
+# make test          Unittests des Dienstes (355 Tests)
 # make policy-check  Golden Master der Policy gegen den aktuellen Code
 # make unit          Tests des Prüfskripts laufen lassen
 # make smoke         Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR

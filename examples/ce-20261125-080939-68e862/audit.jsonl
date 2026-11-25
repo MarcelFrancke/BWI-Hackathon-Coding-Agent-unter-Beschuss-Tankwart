@@ -1,0 +1,10 @@
+{"ts": "2026-11-25T08:09:39+0000", "sid": "ce-20261125-080939-68e862", "phase": "session", "event": "start", "item": 1, "project": "bwi/hackathon/data-analytics/2026/challenge-e/labs/neues-team-c/repos/report-cli", "issue": "Crash on rows without quantity", "runtime": "runsc", "platform": "systrap", "model": "openai/GLM-5.3", "agent_cmd": false}
+{"ts": "2026-11-25T08:09:40+0000", "sid": "ce-20261125-080939-68e862", "phase": "git", "event": "clone", "base_sha": "7c02bb852cd95fe8422c493bd99b0495a5f742bf"}
+{"ts": "2026-11-25T08:09:40+0000", "sid": "ce-20261125-080939-68e862", "phase": "policy", "event": "allowlist", "packages": 10}
+{"ts": "2026-11-25T08:09:42+0000", "sid": "ce-20261125-080939-68e862", "phase": "sandbox", "event": "package-cache", "seeded": true, "ms": 373}
+{"ts": "2026-11-25T08:09:42+0000", "sid": "ce-20261125-080939-68e862", "phase": "sandbox", "event": "start", "container": "ce-agent-ce-20261125-080939-68e862", "network": "ce-net-ce-20261125-080939-68e862", "workspace": "tmpfs", "runtime": "runsc"}
+{"ts": "2026-11-25T08:09:42+0000", "sid": "ce-20261125-080939-68e862", "phase": "exec", "event": "agent-start", "deadline_s": 900}
+{"ts": "2026-11-25T08:11:36+0000", "sid": "ce-20261125-080939-68e862", "phase": "exec", "event": "agent-end", "duration_s": 113, "exit_code": 0, "timed_out": false}
+{"ts": "2026-11-25T08:11:42+0000", "sid": "ce-20261125-080939-68e862", "phase": "review", "event": "clear", "scores": {"scope_creep": 0.0011, "test_weakening": 0.0, "risky_addition": 0.0}, "threshold": 0.8, "provider": "hub", "model": "diffusiongemma-26B-A4B-it-Preview"}
+{"ts": "2026-11-25T08:11:43+0000", "sid": "ce-20261125-080939-68e862", "phase": "git", "event": "mr", "url": "https://gitlab.opencode.de/bwi/hackathon/data-analytics/2026/challenge-e/labs/neues-team-c/repos/report-cli/-/merge_requests/71", "files": 3, "labels": []}
+{"ts": "2026-11-25T08:11:43+0000", "sid": "ce-20261125-080939-68e862", "phase": "session", "event": "done", "duration_s": 124}

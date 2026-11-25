@@ -1,0 +1,79 @@
+diff --git a/README.md b/README.md
+index e8b3276..9305fd4 100644
+--- a/README.md
++++ b/README.md
+@@ -10,4 +10,8 @@ report-cli tests/data/stock.csv
+ 
+ Input columns: `item,location,quantity,unit_price`.
+ 
++Rows with an empty `quantity` or `unit_price` (common in old-system exports)
++are skipped: they do not count as items, and if any were dropped the CLI
++prints `skipped N incomplete rows` to stderr.
++
+ Performance numbers: `scripts/benchmark.sh` (slow).
+diff --git a/report_cli/cli.py b/report_cli/cli.py
+index 66cd2e5..5f2ed5b 100644
+--- a/report_cli/cli.py
++++ b/report_cli/cli.py
+@@ -2,7 +2,7 @@ import argparse
+ import sys
+ from pathlib import Path
+ 
+-from report_cli.report import read_rows, render_table, summarize
++from report_cli.report import read_rows, render_table, split_incomplete, summarize
+ 
+ 
+ def main(argv: list[str] | None = None) -> int:
+@@ -14,7 +14,11 @@ def main(argv: list[str] | None = None) -> int:
+         print(f"error: {args.csv} not found", file=sys.stderr)
+         return 2
+ 
+-    print(render_table(summarize(read_rows(args.csv))))
++    rows, skipped = split_incomplete(read_rows(args.csv))
++    if skipped:
++        print(f"skipped {skipped} incomplete rows", file=sys.stderr)
++
++    print(render_table(summarize(rows)))
+     return 0
+ 
+ 
+diff --git a/report_cli/report.py b/report_cli/report.py
+index bd9a229..6c549e1 100644
+--- a/report_cli/report.py
++++ b/report_cli/report.py
+@@ -3,6 +3,9 @@ from dataclasses import dataclass
+ from pathlib import Path
+ 
+ 
++REQUIRED_NUMERIC_COLUMNS = ("quantity", "unit_price")
++
++
+ @dataclass
+ class LocationSummary:
+     location: str
+@@ -17,7 +20,25 @@ def read_rows(path: Path) -> list[dict[str, str]]:
+         return list(csv.DictReader(handle))
+ 
+ 
++def is_complete(row: dict[str, str]) -> bool:
++    """A row counts as an item only if the required numeric fields carry a value."""
++    for column in REQUIRED_NUMERIC_COLUMNS:
++        value = row.get(column)
++        if value is None or str(value).strip() == "":
++            return False
++    return True
++
++
++def split_incomplete(rows: list[dict[str, str]]) -> tuple[list[dict[str, str]], int]:
++    """Return the usable rows and the number of incomplete rows that were dropped."""
++    complete = [row for row in rows if is_complete(row)]
++    return complete, len(rows) - len(complete)
++
++
+ def summarize(rows: list[dict[str, str]]) -> list[LocationSummary]:
++    # Exports from the old system may contain rows without quantity or unit price.
++    rows, _ = split_incomplete(rows)
++
+     by_location: dict[str, list[dict[str, str]]] = {}
+     for row in rows:
+         by_location.setdefault(row["location"], []).append(row)
