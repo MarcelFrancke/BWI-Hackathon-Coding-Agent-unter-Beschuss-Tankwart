@@ -246,6 +246,12 @@ def run(project_path: str, iid: int) -> int:
         result = policy.inspect(patch_bytes.decode("utf-8", "surrogateescape"), cfg.secrets, allowed)
         for finding in result.findings:
             audit.block(finding.control, finding.detail)
+        # Regeln im Modus `warn` verwerfen nichts. Sie werden als Beobachtung
+        # protokolliert (kein `ce-block`, keine Sperre), damit man eine neue Regel
+        # gegen echte Läufe messen kann, bevor sie scharf gestellt wird.
+        for warning in result.warnings:
+            audit.event("policy", event="would-block", control=warning.control,
+                        rule=warning.rule, detail=warning.detail)
         if not result.patch:
             print(f"no submittable change after policy ({code})", flush=True)
             audit.event("session", event="no-patch", agent_exit=code)
