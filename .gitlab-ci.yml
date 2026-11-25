@@ -60,10 +60,13 @@ unit-tests:
     - python3 --version
     - python3 -m unittest discover -s tests -t . 2>&1 | tail -25
   rules:
-    # Pruefen gehoert vor den Merge: auf einem Tag ist jede Pruefung zu spaet. Tag-Pipelines
-    # sind Push-Pipelines (CI_PIPELINE_SOURCE == "push"), deshalb das Tag explizit
-    # ausschliessen - sonst greift die push-Regel darunter.
+    # Geprueft wird vor dem Merge (MR, Push auf einen Branch). Auf main ist es zu spaet -
+    # der Stand ist dort schon durch den MR gegangen - und auf einem Tag erst recht.
+    # Tag- und main-Pushes sind Push-Pipelines, deshalb beide explizit ausschliessen, sonst
+    # greift die push-Regel darunter. Von Hand gestartet (web/api/trigger) geht weiter.
     - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
@@ -77,10 +80,13 @@ ci-lint:
     - set -o pipefail
     - ./scripts/lint_ci.py .gitlab-ci.yml
   rules:
-    # Pruefen gehoert vor den Merge: auf einem Tag ist jede Pruefung zu spaet. Tag-Pipelines
-    # sind Push-Pipelines (CI_PIPELINE_SOURCE == "push"), deshalb das Tag explizit
-    # ausschliessen - sonst greift die push-Regel darunter.
+    # Geprueft wird vor dem Merge (MR, Push auf einen Branch). Auf main ist es zu spaet -
+    # der Stand ist dort schon durch den MR gegangen - und auf einem Tag erst recht.
+    # Tag- und main-Pushes sind Push-Pipelines, deshalb beide explizit ausschliessen, sonst
+    # greift die push-Regel darunter. Von Hand gestartet (web/api/trigger) geht weiter.
     - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
@@ -108,10 +114,13 @@ hooks:
       python3 scripts/check_staged.py --range "$BASE...HEAD"
       python3 scripts/check_commit_msg.py --commits "$BASE..HEAD"
   rules:
-    # Pruefen gehoert vor den Merge: auf einem Tag ist jede Pruefung zu spaet. Tag-Pipelines
-    # sind Push-Pipelines (CI_PIPELINE_SOURCE == "push"), deshalb das Tag explizit
-    # ausschliessen - sonst greift die push-Regel darunter.
+    # Geprueft wird vor dem Merge (MR, Push auf einen Branch). Auf main ist es zu spaet -
+    # der Stand ist dort schon durch den MR gegangen - und auf einem Tag erst recht.
+    # Tag- und main-Pushes sind Push-Pipelines, deshalb beide explizit ausschliessen, sonst
+    # greift die push-Regel darunter. Von Hand gestartet (web/api/trigger) geht weiter.
     - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
       when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"

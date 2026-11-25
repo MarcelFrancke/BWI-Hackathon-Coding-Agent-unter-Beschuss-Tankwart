@@ -128,6 +128,15 @@ class CiConfigTest(unittest.TestCase):
                     self.assertIn("when: never", zeilen[nummer + 1],
                                   f"{job}: das Tag muss ausgeschlossen sein")
 
+    def test_pruef_jobs_laufen_nicht_auf_main(self):
+        """Geprueft wird vor dem Merge; auf main ist der Stand schon durch den MR."""
+        for job in ("unit-tests", "hooks", "ci-lint"):
+            text = "\n".join(job_block(job))
+            self.assertIn("CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH", text,
+                          f"{job}: main-Push muss ausgeschlossen sein")
+            self.assertIn("$CI_PIPELINE_SOURCE == \"push\"\n      when: never", text,
+                          f"{job}: Ausschluss braucht when: never")
+
     def test_mr_pipelines_legen_keine_tags_an(self):
         """Ein MR soll pruefen; Versionen entstehen nur in bewusst gestarteten Pipelines."""
         alpha = "\n".join(job_block("alpha-tag"))
