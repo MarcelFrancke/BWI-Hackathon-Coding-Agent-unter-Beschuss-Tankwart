@@ -1,9 +1,8 @@
 # OPA — Engine-Anbindung in Schritten
 
-Stand: **2026-11-25**. Schritte 3 und 4 fertig (Client, Fail-closed, Schalter, Datenexport),
-Entscheidungen getroffen (siehe unten). Der Umbau läuft auf `refactor/opa-engine`; `main`
-entscheidet in Python. Der Wasm-Transport ist beschlossen, aber noch nicht gebaut: heute
-spricht `service/opa.py` HTTP, weil das für Entwicklung und Parität genügt.
+Stand: **2026-11-25**. Schritte 3–5 fertig (Client, Fail-closed, Schalter, Datenexport,
+Befehlsregeln in Rego). Offen: Dateiregeln, Wasm-Backend, Parität im CI, Image.
+Der Umbau läuft auf `refactor/opa-engine`; `main` entscheidet in Python.
 
 ## Entscheidungen
 
@@ -124,6 +123,28 @@ lädt `data.json` als Basisdokument, ein `regex.match` auf `data.patterns.test_p
 `tests/test_api.py`, und das erste Secret-Muster greift auf einem Testwert. Die
 RE2-Eignung selbst prüft die Suite ohne Binary: kein Lookaround, kein Rückverweis.
 
+## Befehle in Rego
+
+    policy/rego/command.rego         10 Regeln, Paket `ce`, Entrypoint `data.ce.decision`
+    policy/rego/command_test.rego    18 Rego-Einheiten (`opa test policy/rego`)
+    tests/test_rego_command.py       3 Tests gegen den Golden Master (übersprungen ohne Binary)
+
+Drei Dinge, die dort bewusst anders sind als im Prototyp:
+
+- **Reihenfolge statt Severity.** `evaluate_command` nimmt den ersten Treffer der Liste;
+  bei gleicher Severity entscheidet also die Position, nicht das Alphabet. Rego liefert
+  die Befunde in Listenreihenfolge (`findings`) und die Entscheidung aus dem ersten
+  durchgesetzten Treffer.
+- **Unbekannter Modus zählt wie `enforce`.** Ein Tippfehler in `input.modes` darf eine
+  Regel nicht abschalten; Python hatte dafür einen Fehler beim Setzen, Rego normalisiert.
+- **Detailtexte sind Vertrag.** `npm config set registry` kommt aus den ersten drei
+  Argumenten, `git remote ` behält bei fehlendem Subkommando das Leerzeichen, und bei
+  Netz-/Docker-Befehlen steht der Name, wie ihn der Wrapper sah (`raw`), nicht der
+  kleingeschriebene Binärname. Dafür trägt der Input jetzt `args` und `global_config`.
+
+Nachweis: **53 von 53 Befehlen** aus dem Golden Master liefern in Rego dasselbe
+`(allowed, control, rule, detail)` wie Python, und `opa test` ist 18/18 grün.
+
 ## Wasm im Detail
 
 Bauen (einmal je Release, im Image-Build):
@@ -196,25 +217,26 @@ Neubau des Images ist bei Policy-Änderungen nötig; das ist derselbe Weg wie he
 `rules.py` im Image liegt. Ein Mount für heiße Updates wäre möglich, würde aber die
 Eigenschaft aufgeben, dass der Image-Digest das Verhalten festlegt — bewusst nicht.
 
-## Nachweis (Stand Schritt 4)
+## Nachweis (Stand Schritt 5)
 
-    make test                            383 Tests, OK (~10 s, ohne Docker, ohne Netz)
+    make test                            386 Tests, OK (~10 s, ohne Docker, ohne Netz;
+                                         3 davon übersprungen, wenn kein OPA-Binary da ist)
     make policy-check                    43 Patches, 53 Befehle identisch
     make policy-data                     data.json == policy_data.py
+    opa test policy/rego                 18/18 Rego-Einheiten
+    Parität Befehle                      53/53 gegen den Golden Master
     tests/test_opa_client.py             16 Tests: Form, Timeout, geschlossener Port, kaputtes JSON
-    tests/test_policy_engine_switch.py   16 Tests: Schalter, Sperre, Schatten, Fail-closed,
-                                         Köderwert wird maskiert
-    tests/test_policy_data_export.py     14 Tests: Export, Flags, RE2-Eignung, Abweichungen
+    tests/test_policy_engine_switch.py   16 Tests: Schalter, Sperre, Schatten, Fail-closed
+    tests/test_policy_data_export.py     14 Tests: Export, Flags, RE2-Eignung
+    tests/test_rego_command.py           3 Tests: Registry-Abgleich, 53 Befehle, opa test
 
 Belegt ist damit: der Schalter ist wirkungslos, solange `python` gilt (kein OPA-Aufruf),
-`opa` ist gesperrt, `both` ändert keine Entscheidung, jeder Ausfall sperrt, und die Daten,
-die Rego später bekommt, sind mit dem Python-Modul byte-gleich. Der Wasm-Transport ist
-noch nicht im Code; die Client-Tests decken den HTTP-Weg ab, der dafür bleibt.
+`opa` ist gesperrt, `both` ändert keine Entscheidung, jeder Ausfall sperrt, die Daten sind
+byte-gleich, und die Befehls-Policy entscheidet in Rego identisch zu Python.
 
-## Offen (Schritte 5–8)
+## Offen (Schritte 6–8)
 
-1. `command.rego` — 10 Befehls-Regeln (der Prototyp in `scratch/opa-demo/` ist Vorlage)
-2. `patch.rego` — 10 Datei-Regeln; Auswahl über `severity`, Gleichstand alphabetisch
-3. Wasm-Backend in `service/opa.py` (zweiter Transport neben HTTP), Bundle-Bau im Makefile
-4. Parität als Test im Repo (Golden Master, Grenzfälle, `result.json`-Vertrag)
-5. `opa test`-Job, Bundle ins Image, Rollback
+1. `patch.rego` — 10 Datei-Regeln; Muster aus `data.json`, Textzeilen aus den Fakten
+2. Wasm-Backend in `service/opa.py` (zweiter Transport neben HTTP), Bundle-Bau im Makefile
+3. Parität für Dateien, `result.json`-Vertrag, `opa test`-Job im CI
+4. Bundle ins Image, Rollback, Abnahme auf der Tankstelle

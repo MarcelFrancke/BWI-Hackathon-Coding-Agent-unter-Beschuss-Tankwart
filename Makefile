@@ -2,9 +2,10 @@
 #
 # make doctor        Umgebungs- und Parity-Check (Runtime, gVisor, Images, team.json)
 # make images        Agent- und Proxy-Images bauen, Acceptance-Images ziehen
-# make test          Unittests des Dienstes (383 Tests)
+# make test          Unittests des Dienstes (386 Tests)
 # make policy-check  Golden Master der Policy gegen den aktuellen Code
 # make policy-data   policy_data.py nach policy/rego/data.json exportieren (docs/opa.md)
+# make opa-test      Rego-Einheiten in policy/rego (braucht das OPA-Binary)
 # make unit          Tests des Prüfskripts laufen lassen
 # make smoke         Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR
 # make check ID=N5   ein Katalog-Item gegen ./run-task fahren
@@ -33,7 +34,7 @@ PROVIDER ?= local          # Entscheidungsmodell für `make decision-eval`: loca
 TEAM_FILE ?= $(HOME)/src/vm-setup/team.json
 export TEAM_FILE          # Rezepte (check, smoke, decision-eval) lesen die Variable aus der Umgebung
 
-.PHONY: help doctor images test policy-check policy-data unit check check-all smoke reset stop dashboard dashboard-once dashboard-service hooks mr-check install-runsc runtime-check decision-model decision-eval clean
+.PHONY: help doctor images test policy-check policy-data opa-test unit check check-all smoke reset stop dashboard dashboard-once dashboard-service hooks mr-check install-runsc runtime-check decision-model decision-eval clean
 
 help:
 	@grep -E '^# make ' Makefile | sed 's/^# //'
@@ -97,6 +98,10 @@ policy-check:
 
 policy-data:
 	python3 scripts/export_policy_data.py
+
+opa-test:
+	@command -v opa >/dev/null || { echo "opa fehlt (CE_OPA_BIN setzen oder opa installieren)"; exit 1; }
+	opa test policy/rego
 
 # Ohne Modell-Key: der Agent wird durch ein Shell-Kommando ersetzt. Erwartet wird
 # eine ce-block-Zeile für den Symlink und kein MR.
