@@ -162,6 +162,26 @@ class CiConfigTest(unittest.TestCase):
         self.assertIn("job: deploy", run_check)
         self.assertIn("optional: true", run_check, "Branch-Pipelines haben keinen deploy-Job")
 
+    def test_run_check_pinnt_seine_version(self):
+        """Tag-Pipelines pruefen die Images ihres Releases, nicht :latest.
+
+        Ohne --release liefe ein Alpha-Lauf gegen die zuletzt deployte Version — der Test
+        waere wertlos, sobald sich etwas in proxy/guard/agent-Image aendert.
+        """
+        run_check = "\n".join(job_block("run-check"))
+        self.assertIn('export RELEASE="${CI_COMMIT_TAG:-}"', run_check)
+        self.assertIn("releases/$RELEASE", run_check,
+                      "fehlendes Release soll früh und deutlich auffallen")
+
+    def test_run_check_ist_nicht_serialisiert(self):
+        """Teilmengen derselben Alpha duerfen parallel laufen — Deploys nicht."""
+        run_check = "\n".join(job_block("run-check"))
+        deploy = "\n".join(job_block("deploy"))
+        self.assertNotIn("resource_group", run_check,
+                         "geteilte resource_group wuerde parallele Pipelines serialisieren")
+        self.assertIn("resource_group: tankstelle-schwer", deploy,
+                      "Deploys muessen weiter serialisiert bleiben")
+
     def test_lauf_variablen_stehen_im_run_pipeline_formular(self):
         """Nur `value`/`description` im globalen variables-Block erzeugt Formularfelder."""
         text = CI_FILE.read_text(encoding="utf-8")

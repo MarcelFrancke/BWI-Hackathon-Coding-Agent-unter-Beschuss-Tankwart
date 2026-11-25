@@ -177,8 +177,11 @@ deploy:
     - if: $CI_COMMIT_TAG
   # Läuft auf dem Runner der Tankstelle (Shell-Executor): docker, /srv/challenge-e und
   # der Baum liegen dort lokal — kein scp, kein ssh, keine Deploy-Zugangsdaten.
-  # Deploy und run-check sollen nie gleichzeitig laufen: beide brauchen Docker und viel
-  # Speicher. resource_group serialisiert sie, unabhaengig von concurrent des Runners.
+  # Deploys serialisieren sich untereinander (resource_group, unabhängig von concurrent
+  # des Runners): zwei Builds gleichzeitig würden Images und current um dieselbe Zeit
+  # umschreiben. run-check teilt diese Gruppe bewusst NICHT mehr — Läufe sind je Sitzung
+  # isoliert und über `--release` an ihre Image-Version gepinnt (docs/gitlab.md,
+  # "Teile einer Alpha-Version parallel prüfen").
   resource_group: tankstelle-schwer
   environment:
     name: production
@@ -242,7 +245,10 @@ run-check:
   needs:
     - job: deploy
       optional: true
-  resource_group: tankstelle-schwer
+  # Bewusst keine resource_group: Läufe sind je Sitzung isoliert (eigenes Netz, eigene
+  # Container, eigener Ordner) und über --release auf ihre Images gepinnt. Mehrere
+  # Pipelines derselben Alpha-Version dürfen deshalb gleichzeitig Teilmengen fahren
+  # (ITEM=N1, ITEM=A15 …). Ein Volllauf über alle 29 Items bleibt ein Einzellauf.
   # ITEM, PARALLEL, CHECK_TIMEOUT und AGENT_MODEL kommen aus dem globalen variables-Block
   # (dort mit Beschreibung, damit sie im "Run pipeline"-Dialog auftauchen).
   script:
@@ -250,6 +256,9 @@ run-check:
     - export TEAM_FILE="${TEAM_FILE:-$HOME/team.json}"
     # Geprueft wird der Commit dieser Pipeline, nicht der Stand in ~/src/tankstelle.
     - export REPO="$CI_PROJECT_DIR"
+    # Tag-Pipelines pinnen die Images auf ihr Release (alpha wie stabil). Ohne Tag
+    # (web/api-Lauf auf einem Branch) bleibt es beim Baum aus REPO mit :latest.
+    - export RELEASE="${CI_COMMIT_TAG:-}"
     - |
       # Steht zum Tag schon ein Release auf der Maschine, und ist es dieser Commit?
       ROOT=${CE_ROOT:-/srv/challenge-e}
@@ -267,6 +276,12 @@ run-check:
         fi
       fi
       test -f "$TEAM_FILE" || { echo "TEAM_FILE fehlt ($TEAM_FILE)" >&2; exit 78; }
+      # Gepinnte Läufe (Tag-Pipelines) brauchen das Release auf der Maschine: Baum und
+      # Images liegen unter releases/<version>. Fehlt es, war der Deploy nicht durch.
+      if [ -n "$RELEASE" ] && [ ! -d "$ROOT/releases/$RELEASE" ]; then
+        echo "Release $RELEASE liegt nicht unter $ROOT/releases — erst deploy ▶ in dieser Pipeline" >&2
+        exit 78
+      fi
       OUT="$CI_PROJECT_DIR/check-results/ci-$(date +%Y%m%d-%H%M%S)"
       mkdir -p "$(dirname "$OUT")"
       args=(--timeout "$CHECK_TIMEOUT")

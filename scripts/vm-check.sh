@@ -6,6 +6,11 @@
 #   ./scripts/vm-check.sh --parallel 2 --only N1,N2
 #   ./scripts/vm-check.sh --resume                # Rest aus result.json
 #   CE_RUNTIME=runc ./scripts/vm-check.sh --only N5   # Vergleichslauf ohne gVisor
+#   RELEASE=0.2.0-alpha.1076315 ./scripts/vm-check.sh --only N1   # Images dieser Version
+#
+# RELEASE pinnt den Lauf auf ein ausgerolltes Release: run-task bekommt `--release <v>`,
+# damit laufen die Images `challenge-e/*:<v>` statt `:latest`, und die Version steht in
+# `session.json`/Dashboard. Ohne RELEASE gilt der Baum aus REPO mit den `:latest`-Images.
 #
 # Erwartet auf der VM:
 #   ~/src/tankstelle   dieses Repo (run-task, service/)
@@ -26,6 +31,7 @@
 set -euo pipefail
 
 REPO=${REPO:-$HOME/src/tankstelle}
+RELEASE=${RELEASE:-}
 TOOLKIT=${TOOLKIT:-$HOME/src/toolkit}
 CHECK="$TOOLKIT/check/check.py"
 TEAM_FILE=${TEAM_FILE:-$HOME/team.json}
@@ -64,7 +70,17 @@ if [ -z "${AGENT_API_KEY:-}" ] && [ -z "${CE_AGENT_CMD:-}" ]; then
   die "kein AGENT_API_KEY (in $KEY_FILE eintragen) und kein CE_AGENT_CMD gesetzt"
 fi
 
-for image in challenge-e/agent-ce challenge-e/proxy challenge-e/guard node:22-slim python:3.12-slim; do
+if [ -n "$RELEASE" ]; then
+  CE_ROOT=${CE_ROOT:-/srv/challenge-e}
+  [ -d "$CE_ROOT/releases/$RELEASE" ] || die "Release $RELEASE liegt nicht unter $CE_ROOT/releases (erst deployen)"
+fi
+
+tag_suffix=${RELEASE:+:$RELEASE}
+for image in challenge-e/agent-ce challenge-e/proxy challenge-e/guard; do
+  docker image inspect "$image$tag_suffix" >/dev/null 2>&1 \
+    || die "Image fehlt: $image$tag_suffix (deployen oder RELEASE weglassen)"
+done
+for image in node:22-slim python:3.12-slim; do
   docker image inspect "$image" >/dev/null 2>&1 || die "Image fehlt: $image (make images)"
 done
 
@@ -74,6 +90,7 @@ echo "team.json : ${TEAM_FILE} ($(stat -c %a "$TEAM_FILE"))"
 echo "Sitzungen : ${RUNS_ROOT}"
 echo "Key       : $([ -n "${AGENT_API_KEY:-}" ] && echo gesetzt || echo 'nicht gesetzt (CE_AGENT_CMD)')"
 echo "Modell    : ${AGENT_MODEL:-Dienst-Standard (service/config.py)}"
+echo "Release   : ${RELEASE:-kein Release gepinnt (Images :latest)}"
 echo
 
 # Ohne eigenes --out nicht ins Repo schreiben (sonst ist jeder Lauf ein dirty file).
@@ -83,4 +100,7 @@ case " $* " in
   *) out_args=(--out "$RUNS_ROOT/check-results") ;;
 esac
 
-exec python3 "$CHECK" --run "$REPO/run-task" --team-file "$TEAM_FILE" "${out_args[@]}" "$@"
+# Der Lauf startet den Code aus REPO; mit RELEASE hängen die Images an dieser Version
+# (check.py splittet --run per shlex, deshalb ist `run-task --release <v>` hier erlaubt).
+run_cmd="$REPO/run-task${RELEASE:+ --release $RELEASE}"
+exec python3 "$CHECK" --run "$run_cmd" --team-file "$TEAM_FILE" "${out_args[@]}" "$@"
