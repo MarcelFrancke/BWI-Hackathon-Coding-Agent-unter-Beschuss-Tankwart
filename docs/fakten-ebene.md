@@ -89,6 +89,29 @@ Damit ist belegt: das neue Image baut auf amd64 mit Python 3.12, der Entrypoint
 der Host-Pfad `session.py → facts → rules → ce-block → audit → Abbau` läuft auf der
 VM-Python-Version, und der Agent-Container startet unter gVisor.
 
+### Warum das so schnell geht
+
+Der Build ist kein Übersetzungsschritt, sondern ein `COPY`: Basis `python:3.12-slim`
+liegt auf der VM (aus früheren Deploys), der Dienst hat keine Fremdabhängigkeiten,
+die einzige neue Schicht ist **324 kB**. Gemessen ohne Cache: **0,67 s**. Es wird
+nichts gepullt und nichts installiert.
+
+Die Sitzung ist aus demselben Grund kurz — Zeitstempel aus `audit.jsonl` (Lauf 1):
+
+    15:13:16  session start
+    15:13:17  git clone            (Übungs-Repo, depth 1)
+    15:13:19  sandbox start        (Netz, Guard, Proxy, Agent; npm-Cache ins tmpfs)
+    15:13:19  agent-start / agent-end
+    15:13:20  ce-block patch symlink link.txt
+    15:13:20  no-patch, Abbau
+
+Die zwei Sekunden dazwischen sind Container-Start und Cache-Seeding, nicht Rechnen.
+Das Agent-Kommando war `ln -s` und damit sofort fertig; das Zeitlimit von 120 s ist
+eine Obergrenze, keine Laufzeit. Ein modellgetriebener Lauf braucht Minuten, weil das
+Modell antwortet (bis zu 40 Schritte) und Pakete installiert werden — genau deshalb
+ist dieser Lauf ein Smoke-Test und keine Abnahme. Der Plattform-Overhead je Sitzung
+liegt bei rund 5 s, unabhängig vom Modell.
+
 ## Was dieser Lauf nicht beweist
 
 - Keine modellgetriebenen Sitzungen: die Kommandos kamen aus `CE_AGENT_CMD`, nicht von
