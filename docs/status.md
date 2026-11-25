@@ -243,18 +243,22 @@ lassen (siehe `setup-todo.md` für die Aufräumarbeit an den alten Listen).
 - [ ] Quota-Plan: wie viele volle Prüfläufe? Ein Volllauf ist ~77 min Modellzeit.
 - [ ] Key-Verteilung intern: wer bekommt den Challenge-Key, wo liegt er (nicht im Repo)?
 
-### CI über GitLab (Stand 25.11.: Pipeline steht, Runner offen)
+### CI über GitLab (Stand 25.11.: grün, belegt)
 
 - [x] **Prüfung bei jedem Merge Request** — `.gitlab-ci.yml` mit zwei Jobs: `Unittests`
       (`python3 -m unittest discover -s tests -t .`, 205 Tests, ~9 s, kein Docker, kein Netz)
       und `hooks` (`check_staged.py --range`, `check_commit_msg.py --commits` — dieselben
       Regeln wie die lokalen Hooks, aber gegen den MR-Diff). Lokal identisch: `make mr-check`.
-      GitLab legt die Pipelines an (Beleg: `refs/pipelines/1076320` am Branch).
-- [ ] **Runner für das Projekt** — ohne Runner bleiben die Jobs `pending`, dann blockiert
-      auch „Pipelines must succeed" nichts. Entweder Shared Runner freischalten
-      (Settings → CI/CD → Runners) oder die Tankstelle als Shell-Runner registrieren;
-      Python ≥ 3.11 genügt, `git` muss da sein.
-- [ ] **Merge-Regel scharf stellen** — Settings → Merge requests → „Pipelines must succeed".
+      Am 25.11. grün gelaufen (Pipelines 1076726/1076727 zu `acb1e31`).
+- [x] **Runner für das Projekt** — es gibt einen; die Jobs laufen in `python:3.12` und waren
+      am 25.11. grün (Pipelines 1076726/1076727 zu `acb1e31`, MR !7). Keine Tankstelle als
+      Runner nötig.
+- [ ] **Merge-Regel scharf stellen** — Settings → Merge requests → „Pipelines must succeed"
+      (Einmalarbeit im UI; ohne die Regel blockiert eine rote Pipeline den MR nicht).
+- [x] **Versionen und Tags** — `scripts/next_version.py` rechnet aus den Conventional
+      Commits seit dem letzten Tag (`feat` → MINOR, `!` → MAJOR, sonst PATCH, im 0.x
+      MINOR). Der Job `release-tag` läuft nur auf main und legt Tag + Release-Seite an.
+      Feature-Branches tragen `<version>-alpha.<Pipeline-IID>`, ohne Tag.
 - [ ] **Prüfen, ob der eingehängte Runner die Tankstelle erreicht** — falls ja:
       `deploy`-Job per SSH: `push-to-vm.sh`, `make images`, `make doctor`, `make smoke`
       (+ `make test`), ggf. `only: main` und manueller Trigger. **Kein Compose**

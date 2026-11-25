@@ -8,6 +8,16 @@
 # Ohne Runner bleiben die Jobs „pending" — dann greift die Regel „Pipelines must succeed"
 # im MR nicht, und wir prüfen wie bisher von Hand (make mr-check).
 
+# Ein Push auf einen Branch mit offenem MR loest keine zweite Pipeline aus:
+# die MR-Pipeline prueft denselben Commit bereits.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "push"
+
 stages:
   - pruefen
   - release
