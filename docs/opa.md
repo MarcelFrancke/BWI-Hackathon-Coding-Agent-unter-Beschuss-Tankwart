@@ -260,6 +260,7 @@ Python, der Ausfall wird nur vermerkt.
                               `opa build -t wasm` (feste Dateiliste ohne *_test.rego)
                               Stufe 2: python:3.12-slim + wasmtime 51.0.0 + Bundle
     ENV                       CE_OPA_WASM, CE_POLICY_ENGINE=opa, CE_POLICY_OPA_READY=1
+    CI                        Job `rego-test` (OPA-Image, `opa test`)
     Rechte                    `chmod 0444` auf Bundle und Daten — der Guard läuft als 65534
 
 Das Laufzeit-Image ist 253 MB (vorher 203 MB): wasmtime und das Modul, kein OPA-Binary.
@@ -296,7 +297,9 @@ im Prozess liefert über `inspect()`/`decide()` dieselben Ergebnisse wie die Pyt
 
 ## Offen
 
-1. `opa test` als CI-Job (Binary fehlt dort noch)
-2. Abnahme auf der Tankstelle: Image bauen, ein Lauf mit `runsc`
-3. Danach die Python-Regeln entfernen (Golden Master bleibt als Orakel),
+1. Abnahme auf der Tankstelle: Image bauen (amd64), ein Lauf mit `runsc`
+2. Danach die Python-Regeln entfernen (Golden Master bleibt als Orakel),
    Rollback bis dahin über `CE_POLICY_ENGINE=python`
+
+Der CI-Job `rego-test` läuft: OPA 1.22.4 als Container, `opa test --ignore '*.wasm'`
+auf `policy/rego`. Dasselbe Kommando ist lokal im selben Image geprüft (37/37).

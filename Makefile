@@ -102,7 +102,7 @@ policy-data:
 
 opa-test:
 	@command -v opa >/dev/null || { echo "opa fehlt (CE_OPA_BIN setzen oder opa installieren)"; exit 1; }
-	opa test policy/rego
+	opa test --ignore '*.wasm' policy/rego
 
 # Rego -> Wasm, das der Guard beim Start laedt (docs/opa.md). Das Ergebnis ist ein
 # Build-Artefakt und liegt nicht im Repo; die Testdateien kommen nicht mit ins Bundle.

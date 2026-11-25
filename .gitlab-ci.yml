@@ -75,6 +75,24 @@ unit-tests:
     - if: $CI_PIPELINE_SOURCE == "push"
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
 
+# Rego-Einheiten im OPA-Image: das Image ist scratch-basiert (kein Shell), deshalb
+# gehen die Argumente direkt an /opa. --ignore haelt das gebaute Bundle draussen,
+# wenn jemand vorher `make policy-wasm` im Workspace laufen liess.
+rego-test:
+  stage: pruefen
+  script:
+    - set -o pipefail
+    - docker run --rm -v "$CI_PROJECT_DIR:/src:ro" openpolicyagent/opa:1.22.4
+        test --ignore '*.wasm' /src/policy/rego 2>&1 | tail -20
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
+
 # .gitlab-ci.yml selbst prüfen, bevor GitLab es tut: YAML-Baum (PyYAML auf der Tankstelle),
 # erlaubte default-Schlüssel, script-Einträge als Text, needs/rules-Ziele, Skriptpfade.
 ci-lint:
