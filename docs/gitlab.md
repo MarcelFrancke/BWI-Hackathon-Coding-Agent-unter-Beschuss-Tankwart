@@ -257,6 +257,12 @@ Was geteilt bleibt und deshalb Grenzen setzt:
 Parallel-Variante ist für Teilmengen und Vergleiche gedacht (verschiedene Modelle,
 verschiedene Stände) — nicht für zwei Vollläufe.
 
+Kleiner Nebeneffekt, den man kennen sollte: jeder Job bringt am Ende
+`~/src/tankstelle` auf seinen Commit (`after_script` → `vm-sync-worktree.sh`). Laufen zwei
+verschiedene Tags gleichzeitig, springt die Handarbeits-Kopie auf den Stand des zuletzt
+fertigen Jobs — für einen Blick ins Release-Verzeichnis also lieber den Tag dazusagen oder
+`git -C ~/src/tankstelle log -1` prüfen.
+
 Derselbe Lauf von Hand:
 
     cd ~/src/tankstelle
