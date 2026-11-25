@@ -45,17 +45,17 @@ Beide Jobs sind **manuell** — man entscheidet, wann deployt wird:
 
 **main wird nicht deployt.** Der Branch kann weiterlaufen (Doku, Fixes), während ein Tag den
 auszuliefernden Stand festhält. Wer aus main deployt, weiß nie sicher, *welchen* Stand er
-gerade ausrollt — deshalb hängt `deploy` ausschließlich an `$CI_COMMIT_TAG`, und die Version
-ist der Tag ohne führendes `v`.
+gerade ausrollt — deshalb hängt `deploy` ausschließlich an `$CI_COMMIT_TAG`, und die Version **ist** der Tag
+(unsere Tags tragen kein `v`, siehe `docs/commits.md`).
 
 Wie kommt man zu einer Tag-Pipeline? Der Job `release-tag` legt den Tag auf main
 automatisch an (per Releases-API) — dieser Vorgang startet **keine** neue Pipeline, sonst
 gäbe es eine Schleife. Also:
 
-    CI/CD -> Pipelines -> "New pipeline" -> Ref = v0.2.0 -> Run
+    CI/CD -> Pipelines -> "New pipeline" -> Ref = 0.2.0 -> Run
     danach im Lauf: job deploy ▶   (Tests laufen vorher mit, für genau diesen Tag)
 
-    oder von Hand:  git tag -a v0.3.0 -m "Release 0.3.0" && git push origin v0.3.0
+    oder von Hand:  git tag -a 0.3.0 -m "Release 0.3.0" && git push origin 0.3.0
                     -> GitLab legt die Tag-Pipeline selbst an
 
 Beide Wege deployen den Tag, nie den Branch.

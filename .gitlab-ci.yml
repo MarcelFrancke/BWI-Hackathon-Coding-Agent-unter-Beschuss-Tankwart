@@ -84,7 +84,7 @@ release-tag:
     - 'echo "Version: $VERSION"'
     - echo "VERSION=$VERSION" > version.env
     - |
-      TAG="v$VERSION"
+      TAG="$VERSION"          # Tag ohne "v" - die Version ist der Tag
       code=$(curl -sS -o /tmp/release.json -w '%{http_code}' -X POST \
         -H "JOB-TOKEN: $CI_JOB_TOKEN" \
         "$CI_API_V4_URL/projects/$CI_PROJECT_ID/releases" \
@@ -118,8 +118,8 @@ deploy:
   script:
     - set -o pipefail
     - |
-      VERSION="${CI_COMMIT_TAG#v}"
-      echo "Deploye Tag ${CI_COMMIT_TAG} als Version $VERSION"
+      VERSION="${CI_COMMIT_TAG}"
+      echo "Deploye Tag ${CI_COMMIT_TAG}"
       ./scripts/ci-deploy.sh "$VERSION"
 
 # Alpha aus einem Feature-Branch: manuell, eigenes Release, "current" bleibt unangetastet.

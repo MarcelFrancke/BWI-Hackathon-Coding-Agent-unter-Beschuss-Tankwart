@@ -45,7 +45,9 @@ Was **nicht** erzwungen wird: Kleinschreibung (Conventional Commits verlangt sie
 
 ## 2. Versionen (SemVer aus Tags)
 
-Wahrheit sind die **Tags** (`vMAJOR.MINOR.PATCH`), nicht eine Datei im Baum.
+Wahrheit sind die **Tags** (`MAJOR.MINOR.PATCH`), nicht eine Datei im Baum. SemVer kennt
+kein Präfix, deshalb heißen unsere Tags `0.1.0`, `0.2.0` — ein führendes `v` (fremde oder
+ältere Tags) wird beim Lesen weiter erkannt.
 `scripts/next_version.py` rechnet die nächste Version aus den Conventional Commits seit
 dem letzten erreichbaren Tag:
 
@@ -65,7 +67,7 @@ dem letzten erreichbaren Tag:
   Kein Tag — die Alpha-Version benennt nur das Deployment.
 - Nachsehen: `git tag --list 'v*'`, `python3 scripts/next_version.py --release`,
   Releases-Seite des Projekts.
-- Erster Tag ist `v0.1.0` (Import-Stand). Merge-Commits zählen nicht als Commit.
+- Erster Tag ist `0.1.0` (Import-Stand). Merge-Commits zählen nicht als Commit.
 
 ## 3. Nichts Geheimes im Index (pre-commit)
 
