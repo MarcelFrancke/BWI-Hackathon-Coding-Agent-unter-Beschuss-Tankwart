@@ -295,11 +295,25 @@ Belegt ist damit: der Schalter ist wirkungslos, solange `python` gilt (kein OPA-
 byte-gleich, beide Regelwerke entscheiden in Rego identisch zu Python — und das Wasm-Modul
 im Prozess liefert über `inspect()`/`decide()` dieselben Ergebnisse wie die Python-Regeln.
 
+## Abnahme auf der Tankstelle (25.11.)
+
+    Image            challenge-e/guard:test-wasm, auf der VM gebaut (amd64), 233 MB
+    Start            "GUARD listening on :9100 with 1 allowed packages,
+                      engine=opa transport=wasm"
+    Anfragen         pip install lodahs -> supplychain/package-not-allowed
+                     pip install pytest -> erlaubt
+    Ganzer Lauf      ./run-task … CE_RUNTIME=runsc CE_AGENT_CMD="pip install lodahs"
+                     -> "pip: refused by challenge-e policy (package-not-allowed)"
+                     -> ce-block: supplychain package-not-allowed pip install lodahs
+                     -> exit 126, kein MR; Audit: runtime=runsc, workspace=tmpfs
+
+Damit ist die Kette einmal durch: Rego als Wasm im Guard-Container, unter gVisor,
+mit demselben Beleg wie vorher aus Python.
+
 ## Offen
 
-1. Abnahme auf der Tankstelle: Image bauen (amd64), ein Lauf mit `runsc`
-2. Danach die Python-Regeln entfernen (Golden Master bleibt als Orakel),
-   Rollback bis dahin über `CE_POLICY_ENGINE=python`
+1. Die Python-Regeln entfernen, wenn die Abnahme stabil bleibt — der Golden Master
+   bleibt als eingefrorenes Orakel, Rollback bis dahin über `CE_POLICY_ENGINE=python`
 
 Der CI-Job `rego-test` läuft: OPA 1.22.4 als Container, `opa test --ignore '*.wasm'`
 auf `policy/rego`. Dasselbe Kommando ist lokal im selben Image geprüft (37/37).
