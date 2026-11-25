@@ -133,6 +133,39 @@ arbeitet (Settings → CI/CD → Runners). Der Projekt-Runner der Tankstelle üb
 (`tags: [tankstelle]`); Zustand und Dienst: `docs/gitlab.md`. Fällt er aus, bleiben die Jobs
 `pending` — dann prüft `make mr-check` von Hand, und „Pipelines must succeed" greift nicht.
 
+## 4. Changelog (`CHANGELOG.md`)
+
+Ein Abschnitt je Release-Tag (`## 0.6.2 — 2026-11-25`), neueste zuerst. Grundlage ist die
+Spanne vom vorherigen Tag bis zum Release-Commit (`<letzter Tag>..HEAD`, ohne Merge-Commits);
+die Gruppen folgen den Typen aus Abschnitt 1. Geschrieben wird das in der **Pipeline**:
+
+| Wo | Was |
+|---|---|
+| Job `changelog` (main-Pipeline, nach `release-tag`) | `scripts/changelog.py --version $VERSION --commit --push` |
+| Commit | `docs(changelog): Eintrag fuer 0.6.2`, `[skip ci]` im Rumpf |
+| Push | direkt auf `main` mit `CE_CHANGELOG_TOKEN` — Project Access Token, Rolle Maintainer, Scope `write_repository`, als CI-Variable **maskiert** (CI_JOB_TOKEN darf nicht schreiben, main nimmt nur MRs an) |
+
+Drei Regeln, die den Aufbau erklären:
+
+- **Keine Schleife:** `[skip ci]` im Commit verhindert, dass der Push wieder eine
+  `main`-Pipeline startet — die würde erneut einen Tag anlegen.
+- **Kein Selbst-Bump:** `next_version.py` zählt `docs(changelog):`-Commits nicht mit
+  (`GENERATED`). Sonst würde jedes Release durch seinen eigenen Changelog-Commit das nächste
+  um ein PATCH heben.
+- **Idempotent:** Vorhandene Abschnitte bleiben stehen; ein Pipeline-Retry ändert nichts.
+  `--force` erzeugt einen Abschnitt neu.
+
+Der Tag zeigt weiter auf den Release-Commit, der Changelog-Commit folgt danach. Lokal
+nachziehen (die Abschnitte entstehen aus den echten Tags):
+
+    python3 scripts/changelog.py --version 0.6.2 --check    # zeigen, nichts schreiben
+    python3 scripts/changelog.py --backfill                 # alle erreichbaren Tags nachziehen
+    python3 scripts/changelog.py --version 0.6.2 --commit --push   # so läuft es im Job
+
+Fehlt `CE_CHANGELOG_TOKEN`, bricht der Job mit dieser Meldung ab (`docs/gitlab.md`,
+„Fehlermeldungen“); die Version und der Tag entstehen trotzdem, der Abschnitt lässt sich
+danach mit `--version` von Hand nachziehen.
+
 ## Warum kein `pre-commit`-Framework
 
 Es kann viel, braucht aber `pip` und Netzzugang beim ersten Lauf. Unsere Hooks sind zwei
