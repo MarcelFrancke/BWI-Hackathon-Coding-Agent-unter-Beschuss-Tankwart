@@ -214,7 +214,8 @@ def run(project_path: str, iid: int, hint: str = "") -> int:
         session_file = run_dir / "session.json"
         session_file.write_text(json.dumps({
             "sid": sid, "pid": os.getpid(), "agent": sandbox.agent_name,
-            "proxy": sandbox.proxy_name, "network": sandbox.network,
+            "proxy": sandbox.proxy_name, "guard": sandbox.guard_name,
+            "network": sandbox.network,
             "item": iid, "project": project_path,
             "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "state": "running",
             # K1/M7: welche Runtime die Sitzung wirklich benutzt hat, nicht nur was

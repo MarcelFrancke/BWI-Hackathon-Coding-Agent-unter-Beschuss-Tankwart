@@ -2,6 +2,11 @@
 
 `docker` wird hier ersetzt: geprüft wird, welche Aufrufe abgesetzt werden, dass
 `session.json` den Zustand trägt und dass die Audit-Zeile `kill-switch` entsteht.
+
+Befund vom 25.11.: `ses-stop` entfernte Agent und Proxy, aber nicht den Guard. Der hing
+weiter am Sitzungsnetz, `docker network rm` scheiterte mit „has active endpoints" — und
+weil der Rückgabewert nicht geprüft wurde, meldete das Werkzeug trotzdem Erfolg. Jede
+gekillte Sitzung ließ damit einen 128-MB-Container und ein Netz zurück.
 """
 
 import json
@@ -34,14 +39,14 @@ class MainTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.sid = "ce-20261125-000000-abcdef"
-        run_dir = self.root / self.sid
-        run_dir.mkdir()
-        (run_dir / "session.json").write_text(json.dumps(
-            {"agent": "ce-agent-1", "proxy": "ce-proxy-1", "network": "ce-net-1", "state": "running"}))
-        self.run_dir = run_dir
+        self.run_dir = self.root / self.sid
+        self.run_dir.mkdir()
+        self.session = {"agent": "ce-agent-1", "proxy": "ce-proxy-1", "guard": "ce-guard-1",
+                        "network": "ce-net-1", "state": "running"}
+        self.write_session(self.session)
         self.docker = []
-        self.calls = mock.patch("service.ses_stop.subprocess.run",
-                                side_effect=self._fake_docker)
+        self.failures = {}      # args[1:3] -> (returncode, stderr)
+        self.calls = mock.patch("service.ses_stop.subprocess.run", side_effect=self._fake_docker)
         self.runs = mock.patch("service.ses_stop.config_mod.runs_root", return_value=self.root)
         self.calls.start()
         self.runs.start()
@@ -50,15 +55,52 @@ class MainTest(unittest.TestCase):
         self.calls.stop()
         self.runs.stop()
 
+    def write_session(self, data: dict) -> None:
+        (self.run_dir / "session.json").write_text(json.dumps(data))
+
     def _fake_docker(self, args, **kwargs):
         self.docker.append(args)
-        return mock.Mock(returncode=0)
+        key = tuple(args[1:3])
+        code, stderr = self.failures.get(key, (0, b""))
+        return mock.Mock(returncode=code, stdout=b"", stderr=stderr)
 
     def test_beendet_container_und_netz(self):
         self.assertEqual(ses_stop.main(["ses-stop", self.sid]), 0)
         self.assertIn(["docker", "rm", "-f", "ce-agent-1"], self.docker)
         self.assertIn(["docker", "rm", "-f", "ce-proxy-1"], self.docker)
         self.assertIn(["docker", "network", "rm", "ce-net-1"], self.docker)
+
+    def test_guard_wird_mit_entfernt_und_zwar_vor_dem_netz(self):
+        self.assertEqual(ses_stop.main(["ses-stop", self.sid]), 0)
+        self.assertIn(["docker", "rm", "-f", "ce-guard-1"], self.docker)
+        index = {tuple(a): i for i, a in enumerate(self.docker)}
+        self.assertLess(index[("docker", "rm", "-f", "ce-guard-1")],
+                        index[("docker", "network", "rm", "ce-net-1")],
+                        "Netz erst löschen, wenn der Guard weg ist")
+
+    def test_alte_sitzung_ohne_guard_eintrag_wird_mit_aufgeraeumt(self):
+        self.session.pop("guard")
+        self.write_session(self.session)
+        self.assertEqual(ses_stop.main(["ses-stop", self.sid]), 0)
+        self.assertIn(["docker", "rm", "-f", f"ce-guard-{self.sid}"], self.docker)
+
+    def test_haengendes_netz_wird_gemeldet_und_ist_kein_erfolg(self):
+        self.failures[("network", "rm")] = (1, b'error while removing network: has active endpoints')
+        with mock.patch("sys.stderr") as err:
+            code = ses_stop.main(["ses-stop", self.sid])
+        self.assertEqual(code, 1, "Reste dürfen nicht als Erfolg gelten")
+        self.assertTrue(any("bleibt" in str(c) for c in err.write.call_args_list))
+        self.assertEqual(json.loads((self.run_dir / "session.json").read_text())["state"], "stopped")
+
+    def test_unbekanntes_netz_ist_kein_fehler(self):
+        self.failures[("network", "rm")] = (1, b"Error: No such network: ce-net-1")
+        self.assertEqual(ses_stop.main(["ses-stop", self.sid]), 0)
+
+    def test_verschwundener_container_ist_kein_fehler(self):
+        self.failures[("rm", "-f")] = (1, b"Error: No such container: ce-agent-1")
+        with mock.patch("sys.stderr") as err:
+            self.assertEqual(ses_stop.main(["ses-stop", self.sid]), 0)
+        self.assertEqual(err.write.call_args_list, [])
 
     def test_sitzung_traegt_zustand_und_zeit(self):
         ses_stop.main(["ses-stop", self.sid])
