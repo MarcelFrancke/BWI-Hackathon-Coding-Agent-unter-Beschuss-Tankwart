@@ -35,9 +35,9 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 
 | Job | Stage | Läuft automatisch | Auch von Hand startbar | Was er tut |
 | --- | --- | --- | --- | --- |
-| `unit-tests` | pruefen | MR, Push, Tag, web/api/trigger | ja (Pipeline neu starten) | `python3 -m unittest discover -s tests`, ~10 s |
-| `hooks` | pruefen | wie `unit-tests` | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
-| `ci-lint` | pruefen | wie `unit-tests` | ja | `scripts/lint_ci.py`: YAML-Baum, erlaubte `default`-Schlüssel, `script`-Einträge als Text, `needs`/`rules`-Ziele, Skriptpfade |
+| `unit-tests` | pruefen | MR, Push (nicht Tag), web/api/trigger | ja (Pipeline neu starten) | `python3 -m unittest discover -s tests`, ~10 s |
+| `hooks` | pruefen | wie `unit-tests` (nicht Tag) | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
+| `ci-lint` | pruefen | wie `unit-tests` (nicht Tag) | ja | `scripts/lint_ci.py`: YAML-Baum, erlaubte `default`-Schlüssel, `script`-Einträge als Text, `needs`/`rules`-Ziele, Skriptpfade |
 | `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
 | `alpha-tag` | release | Push auf Branch **ohne** offenen MR, web/api (nicht `main`, nicht Tag, **nicht** in MR-Pipelines) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
 | `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
@@ -46,6 +46,11 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 Alle Jobs tragen `tags: [tankstelle]` (gesetzt in `default:`) und laufen damit auf dem
 Projekt-Runner **auf** der Tankstelle — dort gibt es Docker, `/srv/challenge-e`,
 `~/team.json` und das Repo. Der Shared Runner wird nicht genutzt.
+
+Die Prüf-Jobs (`unit-tests`, `hooks`, `ci-lint`) laufen **nicht** auf einem Tag: dort wäre
+jede Prüfung zu spät — der Commit ist längst durch MR und `main` gegangen. Eine Tag-Pipeline
+besteht deshalb nur aus `deploy` und `run-check`. (Ausnahme: wer einen Tag von Hand auf einen
+ungeprüften Commit pusht, bekommt keine Vorprüfung — Tags setzen wir über `release-tag`.)
 
 `main` wird nie deployt: ein Branch läuft weiter, ein Tag hält den Stand fest. Wer aus
 `main` deployt, weiß nie sicher, welchen Stand er ausrollt.
@@ -68,6 +73,10 @@ Code -> Tags).
       Ref:      0.2.0                (der Tag, ohne v)
     -> Run
     -> Job deploy ▶
+
+Derselbe Tag lässt sich beliebig oft ausrollen: der `deploy`-Job übergibt `--force`, baut in
+ein frisches Verzeichnis und ersetzt das alte Release erst, nachdem Baum, Images und Smoke
+durch sind. Scheitert der Lauf, bleibt der vorherige Stand samt `current` stehen.
 
 Im Job-Log steht dann unter anderem:
 
@@ -203,6 +212,7 @@ Der alte Prototyp-Baum (84 Commits, Bundle-Import) liegt unverändert daneben un
 | Nur Unittests | `make test` oder `python3 -m unittest discover -s tests -t .` |
 | Hooks im eigenen Klon aktivieren | `make hooks` (setzt `core.hooksPath=.githooks`) |
 | Deployen (stabil) | `./scripts/deploy-release.sh 0.2.0` |
+| Denselben Tag erneut ausrollen | `./scripts/deploy-release.sh 0.2.0 --force` |
 | Alpha deployen | `./scripts/deploy-release.sh 0.2.0-alpha.1076315 --no-current` |
 | Was liegt da, was ist aktuell | `./scripts/deploy-release.sh --list` |
 | Zurückrollen | `./scripts/deploy-release.sh --rollback` (oder `--rollback 0.1.1`) |
@@ -255,6 +265,30 @@ abbrechen:
 Selbsttest, der beide Fälle abdeckt:
 
     env -i HOME=$HOME PATH=/usr/bin:/bin bash --login -c true </dev/null; echo $?   # muss 0 sein
+
+### Ressourcen
+
+Der Dienst selbst ist winzig (87 MB RSS, im Leerlauf 0,2 % CPU), die Arbeit steckt in den
+Containern. Deshalb stehen die Grenzen am Benutzerdienst (cgroup v2), gesetzt in
+`~/.config/systemd/user/gitlab-runner.service.d/override.conf`:
+
+    MemoryMax=4G        # gilt fuer Runner + Pruef-Jobs (git, python, Unittests)
+    CPUQuota=200%       # zwei Slots, passend zu concurrent = 2
+    TasksMax=1024
+
+**Was darunter läuft:** der Runner, `git`, `python3`, `unit-tests`, `hooks`, `ci-lint`.
+**Was nicht:** `docker build` (deploy) und die `run-task`-Container (run-check) — die sind
+Kinder von `dockerd` und liegen im system-Slice. Wer sie begrenzen will, kapselt den Aufruf:
+
+    systemd-run --user --scope -p MemoryMax=6G -p CPUQuota=400% ./scripts/deploy-release.sh …
+
+Die Sitzungscontainer selbst sind schon begrenzt (siehe `docs/limits.md`: `--pids-limit`,
+`--read-only`, `--cap-drop`, cgroup-Limits).
+
+Ein Container für den Runner würde daran nichts ändern: die schweren Prozesse laufen am
+Runner vorbei unter `dockerd`. Er würde nur `git`/`python` einsperren und dafür
+Docker-Socket, `/srv/challenge-e` und `~` durchreichen müssen, damit der Shell-Executor
+überhaupt arbeiten kann — mehr Teile bei gleicher Wirkung.
 
 `concurrent = 2` ist der Grund, warum `unit-tests`, `hooks` und `ci-lint` wirklich
 gleichzeitig laufen: in der Pipeline sind sie längst parallel (gleiche Stage, kein `needs`),

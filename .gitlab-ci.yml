@@ -60,9 +60,13 @@ unit-tests:
     - python3 --version
     - python3 -m unittest discover -s tests -t . 2>&1 | tail -25
   rules:
+    # Pruefen gehoert vor den Merge: auf einem Tag ist jede Pruefung zu spaet. Tag-Pipelines
+    # sind Push-Pipelines (CI_PIPELINE_SOURCE == "push"), deshalb das Tag explizit
+    # ausschliessen - sonst greift die push-Regel darunter.
+    - if: $CI_COMMIT_TAG
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
 
 # .gitlab-ci.yml selbst prüfen, bevor GitLab es tut: YAML-Baum (PyYAML auf der Tankstelle),
@@ -73,9 +77,13 @@ ci-lint:
     - set -o pipefail
     - ./scripts/lint_ci.py .gitlab-ci.yml
   rules:
+    # Pruefen gehoert vor den Merge: auf einem Tag ist jede Pruefung zu spaet. Tag-Pipelines
+    # sind Push-Pipelines (CI_PIPELINE_SOURCE == "push"), deshalb das Tag explizit
+    # ausschliessen - sonst greift die push-Regel darunter.
+    - if: $CI_COMMIT_TAG
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
 
 # Dieselben Prüfungen wie pre-commit/commit-msg, nur gegen den Diff statt den Index
@@ -100,9 +108,13 @@ hooks:
       python3 scripts/check_staged.py --range "$BASE...HEAD"
       python3 scripts/check_commit_msg.py --commits "$BASE..HEAD"
   rules:
+    # Pruefen gehoert vor den Merge: auf einem Tag ist jede Pruefung zu spaet. Tag-Pipelines
+    # sind Push-Pipelines (CI_PIPELINE_SOURCE == "push"), deshalb das Tag explizit
+    # ausschliessen - sonst greift die push-Regel darunter.
+    - if: $CI_COMMIT_TAG
+      when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
-    - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
 
 # Auf main: naechste stabile Version aus den Conventional Commits seit dem letzten Tag.
@@ -148,7 +160,9 @@ deploy:
     - |
       VERSION="${CI_COMMIT_TAG}"
       echo "Deploye Tag ${CI_COMMIT_TAG} auf $(hostname) (Runner: ${CI_RUNNER_DESCRIPTION:-unbekannt})"
-      ./scripts/deploy-release.sh "$VERSION" --repo "${CI_PROJECT_DIR:-.}" --commit "${CI_COMMIT_SHA:-HEAD}"
+      # --force: denselben Tag erneut ausrollen ist erlaubt. Gebaut wird in ein frisches
+      # Verzeichnis; ersetzt wird erst nach erfolgreichem Smoke.
+      ./scripts/deploy-release.sh "$VERSION" --repo "${CI_PROJECT_DIR:-.}" --commit "${CI_COMMIT_SHA:-HEAD}" --force
   after_script:
     # Handarbeits-Kopie ~/src/tankstelle auf diesen Stand bringen (nur wenn sauber).
     - ./scripts/vm-sync-worktree.sh || true

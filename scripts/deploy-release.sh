@@ -9,6 +9,8 @@
 #   ./scripts/deploy-release.sh --rollback 0.1.1     # auf genau diese Version
 #   ./scripts/deploy-release.sh --prune --keep 3     # alte Alphas aufräumen (current bleibt)
 #   ./scripts/deploy-release.sh 0.2.0 --dry-run      # nur zeigen, was passieren würde
+#   ./scripts/deploy-release.sh 0.2.1 --force        # denselben Tag erneut ausrollen:
+#                                                    # neu bauen, dann atomar ersetzen
 #
 # Aufbau unter $CE_ROOT (Standard /srv/challenge-e):
 #
@@ -30,6 +32,7 @@ ROOT=${CE_ROOT:-/srv/challenge-e}
 REPO=${CE_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
 KEEP=${CE_KEEP:-3}
 DRY=0
+FORCE=0
 SET_CURRENT=""
 VERSION=""
 COMMIT=""
@@ -64,6 +67,7 @@ while [ $# -gt 0 ]; do
     --current) SET_CURRENT=1; shift ;;
     --keep) KEEP_N=$2; shift 2 ;;
     --dry-run) DRY=1; shift ;;
+    --force) FORCE=1; shift ;;
     *) die "unbekannte Option: $1" ;;
   esac
 done
@@ -157,16 +161,25 @@ say "Quelle:     $REPO ($(echo "$commit" | cut -c1-8), $herkunft)"
 say "Ziel:       $target"
 say "current:    $([ "$SET_CURRENT" = "1" ] && echo "wird umgeschaltet" || echo "bleibt stehen")"
 
+# Gebaut wird immer in ein frisches Verzeichnis. Existiert das Release schon, wird es nur
+# mit --force ersetzt - und auch dann erst, wenn Baum, Images und Smoke durch sind.
+build_target=$target
 if [ -d "$target" ] && [ "$DRY" = "0" ]; then
-  die "$target existiert schon — nimm eine neue Version (Alpha: --alpha \$CI_PIPELINE_IID)"
+  if [ "$FORCE" = "1" ]; then
+    build_target="$ROOT/releases/$VERSION.neu"
+    say "Ziel existiert — wird ersetzt (--force)"
+    run rm -rf "$build_target"
+  else
+    die "$target existiert schon — nimm eine neue Version, oder --force zum Ersetzen"
+  fi
 fi
 
-run mkdir -p "$target"
+run mkdir -p "$build_target"
 if [ "$DRY" = "1" ]; then
   say "[dry-run] git archive $REV | tar -x -C $target"
 else
-  git -C "$REPO" archive --format=tar "$REV" | tar -x -C "$target"
-  python3 - "$target/release.json" "$VERSION" "$commit" "$branch" <<'PY'
+  git -C "$REPO" archive --format=tar "$REV" | tar -x -C "$build_target"
+  python3 - "$build_target/release.json" "$VERSION" "$commit" "$branch" <<'PY'
 import json, sys, datetime
 path, version, commit, branch = sys.argv[1:5]
 json.dump({"version": version, "commit": commit, "branch": branch,
@@ -177,8 +190,8 @@ fi
 
 say "Images bauen (Tag $VERSION)"
 for img in "${IMAGES[@]}"; do
-  dockerfile="$target/deploy/$([ "$img" = "agent-ce" ] && echo agent-ce || echo "$img").Dockerfile"
-  run docker build -q -f "$dockerfile" -t "challenge-e/$img:$VERSION" -t "challenge-e/$img:latest" "$target"
+  dockerfile="$build_target/deploy/$([ "$img" = "agent-ce" ] && echo agent-ce || echo "$img").Dockerfile"
+  run docker build -q -f "$dockerfile" -t "challenge-e/$img:$VERSION" -t "challenge-e/$img:latest" "$build_target"
 done
 # Das Agent-Image kommt aus dem Org-Toolkit; übernehmen und mit dem Release taggen, wenn da.
 if docker image inspect challenge-e/agent:latest >/dev/null 2>&1; then
@@ -191,6 +204,14 @@ say "Smoke: Image startet und hat den Wrapper"
 # Das Image hat als Entrypoint agent-run; für den Smoke wird er umgangen.
 run docker run --rm --network=none --entrypoint /bin/sh "challenge-e/agent-ce:$VERSION" -c \
   'test -x /opt/ce/cmdwrap-client.py && command -v python3 >/dev/null && echo "smoke ok"'
+
+# Erst jetzt das alte Verzeichnis ersetzen: bis hierher ist der neue Stand gebaut und
+# smoke-getestet. Scheitert etwas davor, bleibt das alte Release unangetastet.
+if [ "$build_target" != "$target" ]; then
+  say "Altes Release ersetzen"
+  run rm -rf "$target"
+  run mv "$build_target" "$target"
+fi
 
 if [ "$SET_CURRENT" = "1" ]; then
   say "current umschalten"

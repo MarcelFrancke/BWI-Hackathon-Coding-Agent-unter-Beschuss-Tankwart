@@ -122,8 +122,16 @@ if grep -qE '^concurrent = 1$' "$HOME/.gitlab-runner/config.toml"; then
   echo "config.toml: concurrent = 2 (zwei Jobs gleichzeitig)"
 fi
 mkdir -p "$HOME/.config/systemd/user/gitlab-runner.service.d"
-printf '[Service]\nWorkingDirectory=%s\n' "$HOME" \
-  > "$HOME/.config/systemd/user/gitlab-runner.service.d/override.conf"
+# Ressourcen des Runners selbst: die Pruef-Jobs laufen in diesem cgroup (git, python,
+# Unittests) - 4 GB und 2 Kerne sind reichlich. Die schweren Container laufen NICHT hier,
+# sondern unter dockerd (system-Slice), siehe docs/gitlab.md.
+cat > "$HOME/.config/systemd/user/gitlab-runner.service.d/override.conf" <<EOF
+[Service]
+WorkingDirectory=$HOME
+MemoryMax=${RUNNER_MEMORY_MAX:-4G}
+CPUQuota=${RUNNER_CPU_QUOTA:-200%}
+TasksMax=${RUNNER_TASKS_MAX:-1024}
+EOF
 if grep -qE '^\s*\[ -x /usr/bin/clear_console \]' "$HOME/.bash_logout" 2>/dev/null; then
   cp "$HOME/.bash_logout" "$HOME/.bash_logout.bak.$(date +%s)"
   cat > "$HOME/.bash_logout" <<'NULLOGOUT'
