@@ -145,6 +145,26 @@ release-tag:
     reports:
       dotenv: version.env
 
+# Changelog: je Release ein Abschnitt, direkt aus den Commits der Spanne seit dem
+# vorherigen Tag. Läuft nach release-tag, weil dessen dotenv-Artefakt die Version liefert.
+# Der Push geht direkt auf main — main nimmt nur MRs an und CI_JOB_TOKEN darf nicht
+# schreiben, deshalb braucht dieser Job CE_CHANGELOG_TOKEN (Project Access Token, Rolle
+# Maintainer, Scope write_repository, CI-Variable *masked*). `[skip ci]` im Commit
+# verhindert eine zweite Pipeline auf main (sonst Release-Schleife).
+changelog:
+  stage: release
+  needs:
+    - job: release-tag
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+  script:
+    - set -o pipefail
+    - test -f version.env || { echo "version.env fehlt (release-tag nicht gelaufen?)" >&2; exit 78; }
+    - . ./version.env
+    - 'echo "Changelog fuer $VERSION"'
+    - python3 scripts/changelog.py --version "$VERSION" --commit --push
+
 # Stabil auf die Tankstelle: nur aus einer TAG-Pipeline, manuell, schaltet "current" um.
 # main wird nicht deployt: der Branch kann weiterlaufen, waehrend ein Tag den Stand
 # festhaelt. Pipeline fuer einen Tag starten: CI/CD -> Pipelines -> "New pipeline",
