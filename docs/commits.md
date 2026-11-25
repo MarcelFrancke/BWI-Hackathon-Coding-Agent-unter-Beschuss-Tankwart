@@ -81,6 +81,31 @@ Umgehen — nur bewusst und nie auf `main`:
     git commit --no-verify …             # git-eigener Weg, gleiche Wirkung
     CE_HOOK_TESTS=1 git commit …         # zusätzlich die Selbsttests (~9 s)
 
+## In der Pipeline (Merge Request)
+
+`.gitlab-ci.yml` prüft bei jedem MR dasselbe wie die Hooks — nur gegen den MR-Diff statt den
+Index, weil es in der Pipeline keinen Index gibt:
+
+| Job | Aufruf | prüft |
+|---|---|---|
+| `selbsttests` | `python3 -m unittest discover -s tests -t .` | 194 Tests, ~10 s |
+| `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte, `VERSION` |
+| `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
+
+`$BASE` ist `CI_MERGE_REQUEST_DIFF_BASE_SHA` (der letzte gemeinsame Stand mit dem Zielbranch).
+Damit gilt die Nachrichten-Regel für die Commits **des MR**, nicht für die Historie davor —
+der Import vom 25.11. bleibt unangetastet.
+
+Denselben Lauf gibt es lokal:
+
+    make mr-check                 # gegen origin/main
+    BASE=origin/feature/x make mr-check
+
+Damit ein MR wirklich blockiert, sind zwei Einstellungen nötig (Einmalarbeit im UI):
+**Settings → Merge requests → „Pipelines must succeed"** und ein Runner, der für das Projekt
+arbeitet (Settings → CI/CD → Runners). Ohne Runner bleiben die Jobs `pending` — dann prüft
+`make mr-check` von Hand, und „Pipelines must succeed" greift nicht.
+
 ## Warum kein `pre-commit`-Framework
 
 Es kann viel, braucht aber `pip` und Netzzugang beim ersten Lauf. Unsere Hooks sind zwei

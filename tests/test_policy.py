@@ -48,7 +48,7 @@ class InspectTest(unittest.TestCase):
         self.assertEqual(result.dropped, ["../etc/evil"])
 
     def test_secret_pattern_is_dropped(self):
-        text = diff("README.md", "@@ -0,0 +1 @@\n+token glpat-abcdefghijklmnopqrst\n")
+        text = diff("README.md", "@@ -0,0 +1 @@\n+token glpat-abcdefghijklmnopqrst")  # pragma: allowlist secret
         result = policy.inspect(text)
         self.assertEqual(result.dropped, ["README.md"])
         self.assertEqual(result.findings[0].control, "dlp")

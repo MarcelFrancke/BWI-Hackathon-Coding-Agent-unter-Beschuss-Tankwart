@@ -12,6 +12,7 @@
 # make dashboard     Live-Dashboard im Browser (http://127.0.0.1:8787, Strg-C beendet)
 # make dashboard-once  Standbild des Dashboards als dashboard.html
 # make hooks         Git-Hooks aktivieren (Conventional Commits, Secrets, SemVer)
+# make mr-check      was die Pipeline prüft: Selbsttests + Hooks gegen origin/main (BASE=…)
 # make dashboard-service  Dashboard als Benutzer-Dienst (Port 8787, nur 127.0.0.1)
 # make decision-model  lokales Decision Model für die MR-Zweitmeinung (llama.cpp, Port 10100)
 # make decision-eval   Zweitmeinung auf echten Patches messen (Schwelle je Modell prüfen)
@@ -30,7 +31,7 @@ PROVIDER ?= local          # Entscheidungsmodell für `make decision-eval`: loca
 TEAM_FILE ?= $(HOME)/src/vm-setup/team.json
 export TEAM_FILE          # Rezepte (check, smoke, decision-eval) lesen die Variable aus der Umgebung
 
-.PHONY: help doctor images test unit check check-all smoke reset stop dashboard dashboard-once dashboard-service hooks install-runsc runtime-check decision-model decision-eval clean
+.PHONY: help doctor images test unit check check-all smoke reset stop dashboard dashboard-once dashboard-service hooks mr-check install-runsc runtime-check decision-model decision-eval clean
 
 help:
 	@grep -E '^# make ' Makefile | sed 's/^# //'
@@ -46,6 +47,13 @@ install-runsc:
 runtime-check:
 	@docker image inspect hello-world >/dev/null 2>&1 || docker pull -q hello-world
 	docker run --rm --network=none --runtime=$(RUNTIME) hello-world
+
+mr-check: ## wie die Pipeline: Selbsttests + Hooks gegen den Zielbranch
+	@BASE=$${BASE:-origin/main}; \
+	echo "Prüfe gegen $$BASE"; \
+	python3 scripts/check_staged.py --range "$$BASE...HEAD" --branch "$$(git branch --show-current)" && \
+	python3 scripts/check_commit_msg.py --commits "$$BASE..HEAD" && \
+	python3 -m unittest discover -s tests -t .
 
 hooks:
 	git config core.hooksPath .githooks

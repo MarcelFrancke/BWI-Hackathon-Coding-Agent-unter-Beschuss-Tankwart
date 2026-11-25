@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 
 TYPES = ("feat", "fix", "docs", "test", "chore", "refactor", "perf", "build", "ci", "style", "revert")
@@ -68,10 +69,40 @@ def check(message: str) -> list[str]:
     return problems
 
 
+def check_range(revision_range: str) -> int:
+    """Alle Commits eines Bereichs prüfen (CI: der ganze MR)."""
+    hashes = subprocess.run(["git", "log", "--reverse", "--format=%H", revision_range],
+                            capture_output=True, text=True).stdout.split()
+    if not hashes:
+        print(f"keine Commits in {revision_range}", file=sys.stderr)
+        return 0
+    beanstandet = 0
+    for sha in hashes:
+        message = subprocess.run(["git", "log", "-1", "--format=%B", sha],
+                                 capture_output=True, text=True).stdout
+        problems = check(message)
+        if not problems:
+            continue
+        beanstandet += 1
+        betreff = message.strip().splitlines()[0] if message.strip() else "(leer)"
+        print(f"{sha[:8]}: {betreff}", file=sys.stderr)
+        for problem in problems:
+            print(f"  - {problem}", file=sys.stderr)
+    print(f"{len(hashes)} Commits geprüft, {beanstandet} beanstandet", file=sys.stderr)
+    return 1 if beanstandet else 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Conventional-Commit-Regeln prüfen.")
-    parser.add_argument("path", help="Datei mit der Nachricht oder '-' für stdin")
+    parser.add_argument("path", nargs="?", help="Datei mit der Nachricht oder '-' für stdin")
+    parser.add_argument("--commits", metavar="BEREICH",
+                        help="alle Commits prüfen, z. B. origin/main..HEAD (CI)")
     args = parser.parse_args(argv[1:])
+
+    if args.commits:
+        return check_range(args.commits)
+    if not args.path:
+        parser.error("entweder eine Datei, '-' oder --commits angeben")
 
     message = sys.stdin.read() if args.path == "-" else open(args.path, encoding="utf-8", errors="replace").read()
     problems = check(message)

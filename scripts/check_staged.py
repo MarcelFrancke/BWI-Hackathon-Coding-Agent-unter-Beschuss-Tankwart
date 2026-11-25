@@ -138,10 +138,19 @@ def git(*args: str) -> str:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Index auf Secrets, Artefakte und SemVer prüfen.")
     parser.add_argument("--tests", action="store_true", help="nach der Prüfung die Selbsttests starten")
+    parser.add_argument("--range", dest="revision_range",
+                        help="statt des Index diesen Bereich prüfen, z. B. origin/main...HEAD (CI)")
+    parser.add_argument("--branch", default="", help="Branch-Name für den VERSION-Abgleich (CI)")
     args = parser.parse_args(argv[1:])
 
     root = Path(__file__).resolve().parents[1]
-    staged = [line for line in git("diff", "--cached", "--name-only", "--diff-filter=ACMR").splitlines() if line]
+    if args.revision_range:
+        staged = [line for line in
+                  git("diff", "--name-only", "--diff-filter=ACMR", args.revision_range).splitlines() if line]
+        diff = git("diff", "-U0", "--no-color", "--diff-filter=ACMR", args.revision_range)
+    else:
+        staged = [line for line in git("diff", "--cached", "--name-only", "--diff-filter=ACMR").splitlines() if line]
+        diff = git("diff", "--cached", "-U0", "--no-color", "--diff-filter=ACMR")
     problems: list[str] = []
 
     for path in staged:
@@ -149,7 +158,6 @@ def main(argv: list[str]) -> int:
         if label:
             problems.append(f"{path}: {label} gehört nicht ins Repo (.gitignore prüfen)")
 
-    diff = git("diff", "--cached", "-U0", "--no-color", "--diff-filter=ACMR")
     extra = team_values()
     for path, number, rule, content in scan_diff(diff, extra):
         problems.append(f"{path}:{number}: Verdacht auf {rule} — {content}")
@@ -161,7 +169,7 @@ def main(argv: list[str]) -> int:
         if problem:
             problems.append(f"VERSION: {problem}")
         elif "VERSION" in staged:
-            branch = git("rev-parse", "--abbrev-ref", "HEAD").strip()
+            branch = args.branch or git("rev-parse", "--abbrev-ref", "HEAD").strip()
             problem = branch_version_problem(version, branch)
             if problem:
                 problems.append(f"VERSION: {problem}")
