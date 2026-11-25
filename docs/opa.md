@@ -1,7 +1,7 @@
 # OPA — Engine-Anbindung in Schritten
 
-Stand: **2026-11-25, Schritt 3 fertig** (Client, Fail-closed, Schalter). Schritte 4–8 offen.
-Der Umbau läuft auf `refactor/opa-engine`; `main` entscheidet weiter in Python.
+Stand: **2026-11-25, Schritte 3 und 4 fertig** (Client, Fail-closed, Schalter, Datenexport).
+Schritte 5–8 offen. Der Umbau läuft auf `refactor/opa-engine`; `main` entscheidet in Python.
 
 ## Warum und was bleibt in Python
 
@@ -65,6 +65,26 @@ Zwei Regeln dazu:
 - **`allowed` ist Pflicht.** Ein `result` ohne `allowed` (typisch: falscher Pfad in der
   URL, OPA liefert `{}`) wird abgelehnt, nicht als Erlaubnis gelesen.
 
+## Daten
+
+    policy/rego/data.json              erzeugt, nicht getippt
+    scripts/export_policy_data.py      policy_data.py -> data.json (make policy-data)
+    tests/test_policy_data_export.py   14 Tests: Datei == Export, Flags, RE2-Eignung
+
+Inhalt: `limits` (3), `patterns` (14), `lists` (15), `secrets` (6) und `injection` (5, mit
+Regelnamen). Muster gehen mit Inline-Flags raus (`(?i)`, `(?m)`), weil Go/RE2 keine Flags
+an einem kompilierten Ausdruck kennt. Ein Flag, das sich nicht übersetzen lässt (etwa
+`re.VERBOSE`), ist beim Export ein Fehler — nicht ein Rego-Ausdruck, der etwas anderes tut.
+
+Der Export ist deterministisch: sortierte Schlüssel, feste Einrückung, UTF-8, Zeilenende.
+Deshalb ist der Abgleich ein Byte-Vergleich und kein Diff-Raten.
+
+Zwei Prüfungen brauchen ein OPA-Binary und laufen daher noch von Hand (Binary kommt erst
+mit Schritt 8 ins Repo): mit OPA 1.22.4 lädt `data.json` als Basisdokument, ein
+`regex.match` auf `data.patterns.test_path` trifft `tests/test_api.py`, und das erste
+Secret-Muster greift auf einem Testwert. Die RE2-Eignung selbst prüft die Suite ohne
+Binary: kein Lookaround, kein Rückverweis.
+
 ## Fail-closed
 
 | Fall | Ergebnis |
@@ -87,24 +107,26 @@ OPA läuft als zweiter Prozess im Guard-Container und hört nur auf `127.0.0.1:8
 Der Guard-Container hat kein Egress; ein eigener OPA-Container bräuchte ein Netz und
 wäre ein zusätzlicher Fehlerpunkt. Das Binary kommt in Schritt 8 ins Image.
 
-## Nachweis (Stand Schritt 3)
+## Nachweis (Stand Schritt 4)
 
-    make test                      369 Tests, OK (~10 s, ohne Docker, ohne Netz)
-    make policy-check              43 Patches, 53 Befehle identisch
-    tests/test_opa_client.py       15 Tests: Form, Timeout, geschlossener Port, kaputtes JSON
-    tests/test_policy_engine_switch.py  17 Tests: Schalter, Sperre, Schatten, Fail-closed,
-                                        Köderwert wird maskiert
+    make test                            383 Tests, OK (~10 s, ohne Docker, ohne Netz)
+    make policy-check                    43 Patches, 53 Befehle identisch
+    make policy-data                     data.json == policy_data.py
+    tests/test_opa_client.py             16 Tests: Form, Timeout, geschlossener Port, kaputtes JSON
+    tests/test_policy_engine_switch.py   16 Tests: Schalter, Sperre, Schatten, Fail-closed,
+                                         Köderwert wird maskiert
+    tests/test_policy_data_export.py     14 Tests: Export, Flags, RE2-Eignung, Abweichungen
 
 Belegt ist damit: der Schalter ist wirkungslos, solange `python` gilt (kein OPA-Aufruf),
-`opa` ist gesperrt, `both` ändert keine Entscheidung, und jeder Ausfall sperrt.
+`opa` ist gesperrt, `both` ändert keine Entscheidung, jeder Ausfall sperrt, und die Daten,
+die Rego später bekommt, sind mit dem Python-Modul byte-gleich.
 
-## Offen (Schritte 4–8)
+## Offen (Schritte 5–8)
 
-1. `scripts/export_policy_data.py` + Drift-Test (Daten und Muster nach `data.json`)
-2. `patch.rego` — 10 Datei-Regeln; Auswahl über `severity`, Gleichstand alphabetisch
-3. `command.rego` — 10 Befehls-Regeln (der Prototyp in `scratch/opa-demo/` ist Vorlage)
-4. Parität als Test im Repo: beide Engines über Golden Master und Grenzfälle
-5. `opa-test`-Job, Binary ins Image, `docs/opa.md`, Rollback
+1. `patch.rego` — 10 Datei-Regeln; Auswahl über `severity`, Gleichstand alphabetisch
+2. `command.rego` — 10 Befehls-Regeln (der Prototyp in `scratch/opa-demo/` ist Vorlage)
+3. Parität als Test im Repo: beide Engines über Golden Master und Grenzfälle
+4. `opa-test`-Job, Binary ins Image, Rollback
 
 Vier Entscheidungen sind noch offen (siehe letzte Abstimmung): Fail-closed auch für
 Patches, Default-Engine nach der Migration, Sidecar-Betrieb, Reihenfolge 5/6.

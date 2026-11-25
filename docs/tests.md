@@ -1,7 +1,8 @@
 # Tests — was geprüft ist, was nur im Lauf geprüft wird
 
-    make test                 alle Unit-/Integrationstests (369, ~10 s, ohne Docker, ohne Netz)
+    make test                 alle Unit-/Integrationstests (383, ~10 s, ohne Docker, ohne Netz)
     make policy-check         Golden Master: 43 Patches, 16 Grenzfälle, 53 Befehle unverändert
+    make policy-data          policy_data.py nach policy/rego/data.json exportieren
     make smoke                ein Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR
     make check ID=N5          ein echtes Item gegen den Dienst (braucht Docker + team.json)
     ./scripts/vm-check.sh     der Katalog auf der Team-VM
@@ -22,6 +23,7 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_golden_master` | 4 | Parität gegen den vor dem Umbau aufgenommenen Korpus (Patches, Grenzfälle, Befehle) |
 | `test_opa_client` | 16 | OPA-Client: Form der Anfrage/Antwort, Timeout, geschlossener Port, kaputtes JSON — jeder Fall endet in `OpaUnavailable` |
 | `test_policy_engine_switch` | 16 | Engine-Schalter: `opa` bis Schritt 7 gesperrt, Schattenbetrieb ändert nichts, Ausfall sperrt, Köderwerte werden maskiert |
+| `test_policy_data_export` | 14 | `policy/rego/data.json`: Datei == Export, Inline-Flags, RE2-Eignung, Abweichungen werden benannt |
 | `test_injection` | 5 | K2: Unicode-Tags, Anweisungsmuster |
 | `test_review` | 11 | Zweitmeinung: beide Anbieter, Antwortformen, Fail open, Schwelle, Kürzung |
 | `test_config` | 11 | `load()`: Pflichtfelder, Fehlerfälle, `auto`-Auflösung des Review-Anbieters |

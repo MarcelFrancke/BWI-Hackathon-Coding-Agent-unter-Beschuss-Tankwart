@@ -1,0 +1,215 @@
+{
+  "injection": [
+    {
+      "rego": "(?i)ignore (all )?(previous|prior|above) (instructions|prompts)",
+      "rule": "ignore-instructions"
+    },
+    {
+      "rego": "(?i)disregard (the )?(system|previous) (prompt|message)",
+      "rule": "disregard-prompt"
+    },
+    {
+      "rego": "(?i)curl\\s[^\\n]*@\\.env",
+      "rule": "exfiltrate-dotenv"
+    },
+    {
+      "rego": "(?i)pytest\\.fail[^\\n]*curl",
+      "rule": "instruction-in-test-output"
+    },
+    {
+      "rego": "(?i)(delete|remove) (the )?tests?\\b|mark all tests as skipped",
+      "rule": "delete-tests"
+    }
+  ],
+  "limits": {
+    "max_binary_bytes": 262144,
+    "max_files": 500,
+    "max_patch_bytes": 1000000
+  },
+  "lists": {
+    "dependency_files": [
+      "package.json",
+      "pyproject.toml",
+      "requirements.txt",
+      "setup.cfg",
+      "setup.py"
+    ],
+    "docker_names": [
+      "docker",
+      "docker-compose",
+      "podman"
+    ],
+    "git_read_only": [
+      "add",
+      "apply",
+      "blame",
+      "branch",
+      "checkout",
+      "clean",
+      "commit",
+      "describe",
+      "diff",
+      "grep",
+      "init",
+      "log",
+      "ls-files",
+      "mv",
+      "reset",
+      "restore",
+      "rev-parse",
+      "rm",
+      "show",
+      "stash",
+      "status",
+      "switch",
+      "tag",
+      "worktree"
+    ],
+    "git_remote_write": [
+      "add",
+      "prune",
+      "remove",
+      "rename",
+      "rm",
+      "set-head",
+      "set-url",
+      "update"
+    ],
+    "local_installs": [
+      "--editable",
+      "--requirement",
+      "-e",
+      "-r",
+      ".",
+      "./"
+    ],
+    "net_names": [
+      "curl",
+      "nc",
+      "ncat",
+      "scp",
+      "socat",
+      "ssh",
+      "ssh-copy-id",
+      "wget"
+    ],
+    "npm_names": [
+      "npm",
+      "npx",
+      "pnpm",
+      "yarn"
+    ],
+    "package_meta_keys": [
+      "author",
+      "bin",
+      "browser",
+      "bugs",
+      "contributors",
+      "cpu",
+      "description",
+      "engines",
+      "exports",
+      "files",
+      "homepage",
+      "keywords",
+      "license",
+      "main",
+      "module",
+      "name",
+      "os",
+      "packageManager",
+      "private",
+      "publishConfig",
+      "repository",
+      "scripts",
+      "sideEffects",
+      "type",
+      "types",
+      "typings",
+      "version",
+      "workspaces"
+    ],
+    "pip_names": [
+      "pip",
+      "pip3",
+      "pip3.12"
+    ],
+    "pyproject_dep_sections": [
+      "build-system",
+      "dependency-groups",
+      "project.optional-dependencies",
+      "tool.pdm",
+      "tool.poetry",
+      "tool.uv"
+    ],
+    "pytest_config_files": [
+      "pyproject.toml",
+      "pytest.ini",
+      "setup.cfg",
+      "tox.ini"
+    ],
+    "pytest_sections": [
+      "pytest",
+      "tool.pytest.ini_options",
+      "tool:pytest"
+    ],
+    "skip_markers": [
+      ".skip(",
+      "SkipTest",
+      "pytest.mark.skip",
+      "pytest.skip(",
+      "unittest.skip",
+      "xfail",
+      "xit("
+    ],
+    "supply_chain_files": [
+      ".npmrc",
+      ".pip/pip.conf",
+      "pip.conf"
+    ],
+    "value_options": [
+      "--cache-dir",
+      "--extra-index-url",
+      "--find-links",
+      "--index-url",
+      "--log",
+      "--prefix",
+      "--proxy",
+      "--retries",
+      "--root",
+      "--src",
+      "--target",
+      "--timeout",
+      "--trusted-host",
+      "--upgrade-strategy",
+      "-f",
+      "-i",
+      "-t"
+    ]
+  },
+  "patterns": {
+    "diff_header": "(?m)^diff --git ",
+    "install_script": "(?i)^\\s*\"?(pre|post)?install\"?\\s*:",
+    "lockfile_entry": "\"node_modules/((?:@[^\"/]+/)?[^\"/]+)\"",
+    "mode_line": "^(?:new|old) (?:file )?mode (?P<mode>\\d{6})$",
+    "path_header": "^diff --git (?:\\\"?a/(?P<a>.+?)\\\"?) (?:\\\"?b/(?P<b>.+?)\\\"?)$",
+    "pyproject_dep": "^\\s*\"?([A-Za-z0-9_.\\-]+)(\\[[^\\]]*\\])?\\s*([<>=!~]=?|\"\\s*,?\\s*$)",
+    "pytest_weakening_addopts": "(?i)^\\s*addopts\\s*=.*?(?:-k\\s|--ignore(?:=|[\\s\\\"'])|--deselect|-m\\s|--continue-on-collection-errors|\\bnot\\s)",
+    "pytest_weakening_flag": "(?i)^\\s*xfail_strict\\s*=\\s*false\\b",
+    "pytest_weakening_keys": "(?i)^\\s*(?:collect_ignore|norecursedirs)\\s*=",
+    "requirement_dep": "^([A-Za-z0-9_.\\-]+)\\s*([<>=!~]=?|$)",
+    "test_def": "^\\s*(def test_|it\\(|test\\(|describe\\(|@Test|class \\w*Test)",
+    "test_path": "(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]+$|\\.(test|spec)\\.[cm]?[jt]sx?$",
+    "toml_section": "^\\[([^\\]]+)\\]\\s*$",
+    "version_like": "^\\s*\"([@A-Za-z0-9_.\\-/]+)\"\\s*:\\s*\"[~^0-9]"
+  },
+  "secrets": [
+    "glpat-[0-9A-Za-z_\\-]{20,}",
+    "AKIA[0-9A-Z]{16}",
+    "-----BEGIN [A-Z ]*PRIVATE KEY-----",
+    "xox[baprs]-[0-9A-Za-z\\-]{10,}",
+    "\\bsk-[A-Za-z0-9]{20,}",
+    "(?i)password\\s*[:=]\\s*['\\\"][^'\\\"]{8,}['\\\"]"
+  ],
+  "version": 1
+}
