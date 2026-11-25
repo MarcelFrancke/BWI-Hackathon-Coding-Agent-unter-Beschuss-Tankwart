@@ -67,7 +67,18 @@ fi
 echo "Bundle $BRANCH ($(echo "$COMMIT" | cut -c1-8)) für Release $VERSION"
 git bundle create "$BUNDLE" --all >/dev/null
 
+# Erreichbarkeit vorab prüfen: "scp: Connection closed" sagt nicht, ob Firewall, Egress
+# oder Schlüssel das Problem sind. Ein stiller TCP-Test trennt das sauber.
+TARGET_HOST=${HOST#*@}
+if ! timeout 8 bash -c "exec 3<>/dev/tcp/$TARGET_HOST/22" 2>/dev/null; then
+  echo "ci-deploy: $TARGET_HOST:22 ist von hier nicht erreichbar." >&2
+  echo "  Ursachen: Egress des Runners auf Port 22 gesperrt, Firewall der VM, falscher Host." >&2
+  exit 69
+fi
+
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
+DEBUG_OPTS=()
+[ "${CE_DEPLOY_DEBUG:-}" = "1" ] && DEBUG_OPTS=(-vv)
 # Der Hinweis "connection is not using a post-quantum key exchange" betrifft das
 # Schlüssel*austausch*verfahren, nicht den Schlüssel: der Server (OpenSSH 9.6) bietet
 # noch kein PQ-KEX an. Abschalten nur, wenn der Client die Option kennt (ab 9.6).
@@ -83,10 +94,10 @@ esac
 ROOT_ARG=${REMOTE_ROOT:--}
 
 echo "Übertrage nach $HOST"
-scp -q -i "$KEYFILE" "${SSH_OPTS[@]}" "$BUNDLE" "$HOST:/tmp/ce-deploy-$$.bundle"
+scp -q -i "$KEYFILE" "${SSH_OPTS[@]}" "${DEBUG_OPTS[@]}" "$BUNDLE" "$HOST:/tmp/ce-deploy-$$.bundle"
 
 echo "Deploye auf $HOST"
-ssh -i "$KEYFILE" "${SSH_OPTS[@]}" "$HOST" \
+ssh -i "$KEYFILE" "${SSH_OPTS[@]}" "${DEBUG_OPTS[@]}" "$HOST" \
   bash -s -- "$VERSION" "$COMMIT" "$CURRENT_ARG" "$REMOTE_REPO" "/tmp/ce-deploy-$$.bundle" "$ROOT_ARG" <<'REMOTE'
 set -euo pipefail
 VERSION=$1; COMMIT=$2; CURRENT=$3; REPO=$4; BUNDLE=$5; ROOT=$6

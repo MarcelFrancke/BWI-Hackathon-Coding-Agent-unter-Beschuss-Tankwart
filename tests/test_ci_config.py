@@ -118,7 +118,7 @@ class CiConfigTest(unittest.TestCase):
         text = {name: "\n".join(body) for name, body in blocks.items()}
         self.assertIn("web", text.get("workflow", ""),
                       "workflow verbietet von Hand gestartete Pipelines")
-        for job in ("unit-tests", "hooks", "deploy-alpha"):
+        for job in ("unit-tests", "hooks", "alpha-tag"):
             self.assertIn("web", text.get(job, ""), f"{job} läuft bei 'New pipeline' nicht")
 
     def test_stages_passen_zu_den_jobs(self):

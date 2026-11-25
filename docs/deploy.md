@@ -40,11 +40,19 @@ Beide Jobs sind **manuell** — man entscheidet, wann deployt wird:
 
 | Job | wo | Wirkung |
 |---|---|---|
-| `deploy` | **nur** Tag-Pipeline, manuell | deployt genau diesen Tag, schaltet `current` um |
-| `deploy-alpha` | Feature-Branch / MR, manuell | `<nächste Version>-alpha.<Pipeline-IID>`, `current` bleibt |
+| `alpha-tag` | Feature-Branch / MR, manuell | legt den Tag `<nächste Version>-alpha.<Pipeline-IID>` an, deployt **nicht** |
+| `deploy` | **nur** Tag-Pipeline, manuell | deployt genau diesen Tag; bei einer Vorabversion bleibt `current` stehen |
 
-`deploy-alpha` erscheint auch in einer von Hand gestarteten Pipeline („New pipeline" auf dem
-Feature-Branch) — praktisch, wenn man einen Zwischenstand ohne neuen Push ausrollen will.
+Alphas laufen damit über denselben Weg wie stabile Releases: Tag drücken, dann die
+Tag-Pipeline starten und `deploy` ▶. Ob `current` umgeschaltet wird, entscheidet allein die
+Version im Tag — eine Version mit `-alpha.` schaltet **nicht** um (`deploy-release.sh`).
+
+    Feature-Branch   alpha-tag ▶   -> Tag 0.1.0-alpha.33
+    Tag 0.1.0-alpha.33             -> New pipeline, Ref = 0.1.0-alpha.33 -> deploy ▶
+    Tag 0.2.0                      -> New pipeline, Ref = 0.2.0          -> deploy ▶ + current
+
+`alpha-tag` erscheint auch in einer von Hand gestarteten Pipeline („New pipeline" auf dem
+Feature-Branch).
 
 **main wird nicht deployt.** Der Branch kann weiterlaufen (Doku, Fixes), während ein Tag den
 auszuliefernden Stand festhält. Wer aus main deployt, weiß nie sicher, *welchen* Stand er
@@ -73,6 +81,10 @@ Nötige CI-Variablen (Settings → CI/CD → Variables), Werte setzt das Team, n
     CE_DEPLOY_KEY    privater SSH-Schlüssel für die Tankstelle (masked + protected)
     CE_DEPLOY_HOST   Ziel, z. B. tankstelle oder nutzer@164.30.6.16
     REMOTE_REPO      optional, Standard ~/src/tankstelle auf der VM
+
+Diagnose, wenn der Deploy aus der Pipeline nicht durchkommt: `ci-deploy.sh` prüft vorher,
+ob `host:22` überhaupt erreichbar ist, und sagt es klar, wenn nicht (Runner-Egress,
+Firewall, falscher Host). Mit `CE_DEPLOY_DEBUG=1` laufen `ssh`/`scp` mit `-vv`.
 
 Fehlt der Schlüssel, bricht `ci-deploy.sh` mit einer klaren Meldung ab (Exit 78) und
 deployt nichts. `deploy-alpha` hat `allow_failure: true`, damit ein fehlender Schlüssel

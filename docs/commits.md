@@ -106,7 +106,8 @@ Index, weil es in der Pipeline keinen Index gibt:
 | `unit-tests` | `python3 -m unittest discover -s tests -t .` | 226 Tests, ~10 s |
 | `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte |
 | `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
-| `release-tag` | `scripts/next_version.py --release` | nur auf main: Tag + Release |
+| `release-tag` | `scripts/next_version.py --release` + `create-release.sh` | nur auf main: Tag + Release |
+| `alpha-tag` | `scripts/next_version.py --alpha` + `create-release.sh` | Feature-Branch, manuell: Alpha-Tag |
 
 Von Hand gestartete Pipelines (UI „New pipeline", API, Trigger-Token) laufen immer — auch
 auf einem Feature-Branch ohne offenen MR; sonst entstünde eine leere Pipeline ohne Jobs.
