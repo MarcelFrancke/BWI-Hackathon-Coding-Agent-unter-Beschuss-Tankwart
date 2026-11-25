@@ -1,0 +1,116 @@
+"""`.gitlab-ci.yml` auf die Fehler prüfen, die GitLab erst serverseitig meldet.
+
+Zwei Fälle haben uns je einen roten Lauf gekostet:
+
+- `variables` unter `default:` — den Schlüssel kennt `default` nicht
+- `- echo "Version: $VERSION"` — YAML liest das als Mapping (Doppelpunkt + Leerzeichen),
+  GitLab meldet dann „script config should be a string or a nested array of strings"
+
+Beides erkennt dieser Test ohne YAML-Bibliothek: er liest die Datei zeilenweise.
+"""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CI_FILE = ROOT / ".gitlab-ci.yml"
+
+# Schlüssel, die unter `default:` erlaubt sind (GitLab-Doku; `variables` gehört NICHT dazu)
+DEFAULT_ALLOWED = {
+    "after_script", "artifacts", "before_script", "cache", "hooks", "id_tokens", "image",
+    "interruptible", "retry", "services", "tags", "timeout",
+}
+
+
+def lines():
+    return CI_FILE.read_text(encoding="utf-8").splitlines()
+
+
+def indent_of(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def blocks(name: str):
+    """Zeilen unterhalb von `name:` in einem Job (Einrückung 2), ohne Block-Skalare."""
+    inside = False
+    block_indent = None
+    for line in lines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if indent_of(line) == 2 and stripped == f"{name}:":
+            inside = True
+            continue
+        if inside and indent_of(line) <= 2:
+            inside = False
+        if inside:
+            yield line
+
+
+def script_entries():
+    """Alle Einträge aus `script:`/`before_script:`-Listen, Block-Skalare übersprungen."""
+    for key in ("script", "before_script"):
+        block_indent = None
+        for line in blocks(key):
+            stripped = line.strip()
+            if block_indent is not None:
+                if indent_of(line) > block_indent:
+                    continue
+                block_indent = None
+            if stripped.startswith("- ") and stripped[2:].strip() in ("|", ">", "|-", ">-"):
+                block_indent = indent_of(line)
+                continue
+            if stripped.startswith("- "):
+                yield stripped[2:]
+
+
+class CiConfigTest(unittest.TestCase):
+    def test_script_eintraege_sind_zeichenketten(self):
+        """Ein unquotierter Doppelpunkt macht aus dem Eintrag ein Mapping."""
+        for entry in script_entries():
+            if entry.startswith(("'", '"', "|", ">")):
+                continue
+            self.assertNotIn(": ", entry,
+                             f"Eintrag würde als Mapping gelesen: {entry!r} — in Anführungszeichen setzen")
+
+    def test_default_kennt_keine_variables(self):
+        for line in blocks("default"):
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or stripped.startswith("- "):
+                continue
+            key = stripped.split(":")[0].strip()
+            self.assertIn(key, DEFAULT_ALLOWED, f"'default:{key}' lehnt GitLab ab")
+
+    def test_jobs_haben_stage_und_rules(self):
+        jobs = {}
+        current = None
+        for line in lines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if indent_of(line) == 0 and stripped.endswith(":") and not stripped.startswith("- "):
+                current = stripped[:-1]
+                if current not in ("stages", "variables", "default", "workflow"):
+                    jobs[current] = []
+                continue
+            if current in jobs and indent_of(line) == 2 and ":" in stripped:
+                jobs[current].append(stripped.split(":", 1)[0].strip())
+        self.assertIn("unit-tests", jobs)
+        for name, keys in jobs.items():
+            self.assertIn("script", keys, f"{name} hat kein script")
+            self.assertIn("rules", keys, f"{name} hat keine rules")
+            self.assertIn("stage", keys, f"{name} hat keine stage")
+
+    def test_stages_passen_zu_den_jobs(self):
+        text = CI_FILE.read_text(encoding="utf-8")
+        match = re.search(r"^stages:\n((?:  - .+\n)+)", text, re.MULTILINE)
+        self.assertIsNotNone(match, "kein stages-Block gefunden")
+        self.assertIsNotNone(match.group(1))
+        stages = [line.strip()[2:] for line in match.group(1).splitlines()]
+        used = set(re.findall(r"^\s{2}stage:\s*(\S+)$", text, re.MULTILINE))
+        self.assertTrue(used <= set(stages), f"unbekannte Stufe in einem Job: {used - set(stages)}")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -98,10 +98,10 @@ Index, weil es in der Pipeline keinen Index gibt:
 
 | Job | Aufruf | prüft |
 |---|---|---|
-| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 201 Tests, ~10 s |
+| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 205 Tests, ~10 s |
 | `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte |
 | `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
-| `release` | `scripts/next_version.py --release` | nur auf main: Tag + Release |
+| `release-tag` | `scripts/next_version.py --release` | nur auf main: Tag + Release |
 
 `$BASE` ist `CI_MERGE_REQUEST_DIFF_BASE_SHA` (der letzte gemeinsame Stand mit dem Zielbranch).
 Damit gilt die Nachrichten-Regel für die Commits **des MR**, nicht für die Historie davor —

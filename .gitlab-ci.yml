@@ -21,7 +21,7 @@ default:
   before_script:
     - git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*" || true
 
-# Unittests: 201 Fälle, ~10 s, kein Docker, kein Netz
+# Unittests: 205 Fälle, ~10 s, kein Docker, kein Netz
 unit-tests:
   stage: pruefen
   script:
@@ -69,7 +69,7 @@ release-tag:
   script:
     - set -o pipefail
     - VERSION=$(python3 scripts/next_version.py --release)
-    - echo "Version: $VERSION"
+    - 'echo "Version: $VERSION"'
     - echo "VERSION=$VERSION" > version.env
   artifacts:
     reports:
