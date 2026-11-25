@@ -41,6 +41,7 @@ alle 29 Katalog-Items mit letztem Verdict und Beleg, alle Kommandos mit Zweck.
 | `~/src/vm-setup` | `team.json` (Bot-Token, Items, Marker), Köder, `install-bait.sh` (Org-Repo, nur lesen) |
 | `~/src/neues-team-c` | das bewertete Lösungs-Repo (README-Vorlage, CHALLENGE, INFO) |
 | `~/src/tankstelle` | hier arbeiten wir |
+| `CHANGELOG.md` | ein Abschnitt je Kalendertag aus den Commits auf `main`, automatisch fortgeschrieben |
 
 ## Aufbau
 
@@ -78,6 +79,8 @@ scripts/
   deploy-release.sh      Release auf der Tankstelle: Baum, Images, Symlink current, --rollback
   check_commit_msg.py, check_staged.py   Prüfregeln für Hooks und Pipeline
   next_version.py        Version aus Tags und Conventional Commits
+  changelog.py           CHANGELOG.md pflegen: fehlende Tage ergänzen, Vortag final,
+                         committen auf docs/changelog und MR nach main (Hermes-Cron)
   doctor.sh
 .githooks/               pre-commit (Secrets, Artefakte) + commit-msg (Conventional Commits)
 
