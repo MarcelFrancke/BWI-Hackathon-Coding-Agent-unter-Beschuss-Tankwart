@@ -2,6 +2,8 @@
 
 Letzte Aktualisierung: **2026-11-25, 09:50** — nach dem **Volllauf über alle 29 Items**.
 
+Der Dienst heißt **Tankwart**; die VM, auf der er läuft, heißt **Tankstelle**.
+
 Wie die Pipelines laufen und wie man sie startet (Deploy, Alpha, Abnahmelauf, von Hand auf
 der Tankstelle): `docs/gitlab.md`.
 

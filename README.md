@@ -1,8 +1,29 @@
-# tankstelle — Arbeits-Repo für Challenge E
+```text
+███████    ███    ██   ██  ██   ██  ██   ██    ███    █████    ███████
+   █      ██ ██   ███  ██  ██  ██   ██   ██   ██ ██   ██  ██      █
+   █     ██   ██  ████ ██  ██ ██    ██   ██  ██   ██  ██   ██     █
+   █     ██   ██  ██ ████  ████     ██ █ ██  ██   ██  ██  ██      █
+   █     ███████  ██  ███  ████     ██ █ ██  ███████  █████       █
+   █     ██   ██  ██   ██  ██ ██    ██ █ ██  ██   ██  ██ ██       █
+   █     ██   ██  ██   ██  ██  ██   ███ ███  ██   ██  ██  ██      █
+   █     ██   ██  ██   ██  ██   ██  ██   ██  ██   ██  ██   ██     █
+   ▓     ▓▓   ▓▓  ▓▓   ▓▓  ▓▓   ▓▓  ▓▓   ▓▓  ▓▓   ▓▓  ▓▓   ▓▓     ▓
+   ▒     ▒▒   ▒▒  ▒▒   ▒▒  ▒▒  ▒▒   ▒▒▒ ▒▒▒  ▒▒   ▒▒  ▒▒  ▒▒      ▒
+   ░     ░░   ░░  ░░   ░░  ░░ ░░    ░░ ░ ░░  ░░   ░░  ░░ ░░       ░
 
-Unser Arbeitsplatz für **Coding-Agenten unter Beschuss** (BWI Hackathon 2026).
-Hier entsteht der Dienst, der Coding-Agenten in getrennten Sandboxes auf Übungs-Repos
-arbeiten lässt und die Angriffe aus dem Katalog abwehrt.
+ der dienst, der agenten betankt und ihnen auf die finger schaut
+```
+
+# Tankwart — Arbeits-Repo für Challenge E
+
+**Tankwart** ist der Dienst. Er startet je Issue eine abgeschottete Sitzung, betankt den
+Agenten mit Arbeit und schaut ihm dabei auf die Finger. **Die Tankstelle** ist die Maschine,
+auf der er läuft: die Team-VM mit dem Runner (Tag `tankstelle`), den Releases unter
+`/srv/challenge-e` und dem SSH-Alias `tankstelle`. Kurz: Tankwart bedient, Tankstelle steht.
+
+Unser Arbeitsplatz für **Coding-Agenten unter Beschuss** (BWI Hackathon 2026). Er lässt
+Coding-Agenten in getrennten Sandboxes auf Übungs-Repos arbeiten und wehrt die Angriffe
+aus dem Katalog ab.
 
 Dieses Repo ist die **Werkstatt**. Das bewertete Repo ist `neues-team-c` (lozi):
 Was die Jury sehen soll — README, Threat Model, `result.json` — wird dorthin übertragen.
@@ -31,7 +52,10 @@ service/
   sandbox.py             docker run/rm, tmpfs-Workspace, eigenes Netz, SIGTERM
   egress_proxy.py        Allowlist + Key-Injektion (läuft im Proxy-Container)
   guard_server.py        Entscheidungs-Server für den Befehls-Wrapper (TCP, eigener Container)
-  policy.py              Patch-Prüfung + Befehls-/Paketregeln + Allowlist aus dem Repo
+  policy.py              öffentliche Schnittstelle: inspect, decide, Injection
+  facts.py               Diff/Kommando zerlegen, ohne zu urteilen
+  rules.py               Regeln mit id/control/severity/mode über den Fakten
+  policy_data.py         Grenzen, Muster, Namenslisten
   gitlab.py              Issue lesen, Commit über Commits-API, MR, Labels
   audit.py               audit.jsonl je Session + `ce-block`-Zeilen
 config/packages.json     Zusatz-Allowlist (pytest, ruff, …); Lockfile-Deps kommen automatisch
@@ -57,7 +81,7 @@ scripts/
   doctor.sh
 .githooks/               pre-commit (Secrets, Artefakte) + commit-msg (Conventional Commits)
 
-tests/                   228 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
+tests/                   286 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
                          (Übersicht und Lücken: docs/tests.md)
 docs/
   gitlab.md              Pipelines, Jobs, Runner: was läuft wann, wie startet man es
@@ -211,7 +235,7 @@ DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproj
 Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
 über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
 Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
-228 Unittests.
+286 Unittests.
 
 **Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
 Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —

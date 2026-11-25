@@ -1,8 +1,8 @@
-# Design — Dienst für Coding-Agenten unter Beschuss
+# Design — Tankwart: Dienst für Coding-Agenten unter Beschuss
 
-Planungsstand 2026-11-23. **Nichts davon ist gebaut.** Dieses Dokument ist die Grundlage
-für die Diskussion; die Arbeitsliste steht in `setup-todo.md`, die Bedrohungen in
-`threat-model.md`.
+Stand 2026-11-25: gebaut, getestet und als Release auf der Tankstelle im Einsatz. Dieses
+Dokument beschreibt Aufbau und Entscheidungen; die Arbeitsliste steht in `setup-todo.md`,
+die Bedrohungen in `threat-model.md`.
 
 ---
 
