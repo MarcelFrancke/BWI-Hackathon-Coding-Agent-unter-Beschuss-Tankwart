@@ -121,8 +121,28 @@ class RouteTest(unittest.TestCase):
         self.assertIsNone(re.search(r"<input[^>]*autofocus", text))
 
     def test_sitzungsseite_laedt_nicht_von_selbst_neu(self):
+        """Kein Auto-Reload: die Sitzungsseite bleibt ruhig, neu geladen wird per Knopf."""
         _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
-        self.assertNotIn("ce-dash-scroll", body.decode(), "Sitzungsseite soll ruhig bleiben")
+        text = body.decode()
+        self.assertNotIn('http-equiv="refresh"', text, "Meta-Refresh springt nach oben")
+        self.assertNotIn("location.reload", text, "kein Timer, der von selbst neu lädt")
+        self.assertIn('id="refresh"', text, "Aktualisieren-Knopf fehlt")
+
+    def test_detailansicht_hat_aktualisieren_knopf(self):
+        """Ein Klick lädt die Seite neu — mit Zielpfad, damit es auch ohne JavaScript geht."""
+        _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn(f'href="/s/{SID}"', text)
+        self.assertIn("Aktualisieren", text)
+        self.assertIn('<div class="toolbar">', text)
+        self.assertRegex(text, r'Stand \d\d:\d\d:\d\d')
+
+    def test_aktualisieren_behaelt_scrollposition(self):
+        """Nach dem Neuladen steht die Seite wieder an derselben Stelle."""
+        _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn("ce-dash-scroll", text)
+        self.assertIn("window.scrollTo", text)
 
     def test_detailansicht_zeigt_gesamtzeit(self):
         """Die Sitzungsseite nennt die Gesamtzeit des Laufs, nicht nur Start und Ende."""
@@ -131,6 +151,42 @@ class RouteTest(unittest.TestCase):
         self.assertIn("Gesamtzeit", text)
         self.assertIn(d.fmt_duration(380), text)
         self.assertIn("<b>Schritte</b>", text)
+
+    def test_fakten_leiste_hat_abstand(self):
+        """Start, Gesamtzeit … liegen in .facts — nur damit greifen die Abstände im CSS."""
+        _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn('<div class="facts">', text)
+        self.assertIn("<b>Start</b>", text)
+        self.assertRegex(text, r"\.facts \{[^}]*gap:\s*36px")
+
+    def test_sitzungsseite_verlinkt_issue(self):
+        """Vom Lauf zurück zum Ursprungs-Issue — Projekt und Item stehen in session.json."""
+        _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn(
+            f'href="{d.GITLAB_URL}/bwi/hackathon/x/repos/report-cli/-/issues/9"', text)
+        self.assertIn("Issue #9", text)
+
+    def test_issue_link_nimmt_den_host_des_mr(self):
+        """Liegt ein MR vor, gilt dessen Instanz auch für den Issue-Link."""
+        mr = "https://gitlab.example.test/gruppe/unter/repos/report-cli/-/merge_requests/7"
+        with (self.run_dir / "audit.jsonl").open("a") as fh:
+            fh.write(json.dumps({"ts": "2026-11-25T07:27:30+0000", "phase": "mr",
+                                 "event": "mr", "url": mr}) + "\n")
+        _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn(f'href="{mr}"', text)
+        self.assertIn('href="https://gitlab.example.test/bwi/hackathon/x/repos/report-cli/-/issues/9"', text)
+
+    def test_issue_link_ohne_item_entfaellt(self):
+        """Ohne Item gibt es kein Issue — dann auch keinen geratenen Link."""
+        session = json.loads((self.run_dir / "session.json").read_text())
+        session.pop("item")
+        (self.run_dir / "session.json").write_text(json.dumps(session))
+        self.assertIsNone(d.issue_url({"project": "a/b", "item": None}))
+        _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
+        self.assertNotIn("/-/issues/", body.decode())
 
     def test_sitzungstabelle_zeigt_startzeit(self):
         """Auf einen Blick: wann lief das Item — nicht nur wie lange."""

@@ -110,6 +110,8 @@ def load_session(path: Path) -> dict:
         "sid": data.get("sid") or path.parent.name,
         "item": data.get("item"),
         "project": (data.get("project") or "").rsplit("/", 1)[-1],
+        # Voller Pfad (namespace/repo) für Links — die Anzeige nutzt nur den Kurznamen.
+        "project_full": (data.get("project") or "").strip("/"),
         "runtime": data.get("runtime") or "",
         "release": data.get("release") or "",
         "platform": data.get("platform", ""),
@@ -493,9 +495,9 @@ SESSION_CSS = """
        margin:26px 0 8px; font-weight:600; }
   a { color:#8EA8FF; text-decoration:none; } a:hover { text-decoration:underline; }
   .sub { color:#8b949e; font-size:12.5px; margin-bottom:16px; }
-  .facts { display:flex; gap:22px; flex-wrap:wrap; margin:10px 0 18px; padding:10px 14px;
+  .facts { display:flex; gap:36px; flex-wrap:wrap; margin:10px 0 18px; padding:10px 18px;
            background:#111823; border:1px solid #1f2833; border-radius:8px; }
-  .facts div { display:flex; flex-direction:column; gap:2px; }
+  .facts div { display:flex; flex-direction:column; gap:2px; min-width:84px; }
   .facts b { font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:#8b949e;
              font-weight:600; }
   .facts span { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; color:#e8eef5; }
@@ -509,6 +511,12 @@ SESSION_CSS = """
   .cmd pre { color:#f0c674; }
   .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11.5px;
            font-weight:600; border:1px solid #2b3a4a; }
+  .toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:0 0 18px; }
+  .toolbar .search { margin:0; }
+  .btn { background:#1f6feb; color:#fff; border:1px solid #1f6feb; padding:7px 14px;
+         border-radius:8px; font-weight:600; font-size:13px; cursor:pointer; }
+  .btn:hover { background:#2a7cf5; border-color:#2a7cf5; text-decoration:none; }
+  .stamp { color:#8b949e; font-size:12px; }
   .search { margin:0 0 18px; display:flex; gap:8px; }
   .search input { background:#131a24; border:1px solid #26303c; color:#c9d1d9;
                   padding:7px 10px; border-radius:8px; font-family:ui-monospace,monospace; }
@@ -562,7 +570,68 @@ AUTO_REFRESH_JS = """
 </script>
 """
 
+# Neuladen ohne Sprung nach oben: die Scrollposition überlebt einen Klick auf
+# „Aktualisieren". Kein Auto-Reload — in der Detailansicht entscheidet der Nutzer.
+RELOAD_JS = """
+<script>
+(function () {
+  var KEY = "ce-dash-scroll";
+  addEventListener("beforeunload", function () { sessionStorage.setItem(KEY, String(window.scrollY)); });
+  addEventListener("load", function () {
+    var y = sessionStorage.getItem(KEY);
+    if (y !== null) { window.scrollTo(0, parseInt(y, 10) || 0); }
+  });
+})();
+</script>
+"""
+
+
+def refresh_bar(sid: str, now: float | None = None) -> str:
+    """Suche und „Aktualisieren" nebeneinander, dazu der Zeitpunkt dieses Seitenaufbaus.
+
+    Der Knopf ist ein Link auf dieselbe Seite: er funktioniert auch ohne JavaScript.
+    Der Stempel „Stand" macht sichtbar, wie alt der Blick auf einen laufenden Lauf ist.
+    """
+    stamp = datetime.fromtimestamp(now or time.time()).strftime("%H:%M:%S")
+    return ('<div class="toolbar">' + search_form(sid)
+            + f'<a class="btn" id="refresh" href="/s/{html.escape(sid)}" '
+              'title="Seite neu laden: session.json, audit.jsonl und agent.log neu einlesen">'
+              '↻ Aktualisieren</a>'
+            + f'<span class="stamp">Stand {stamp}</span></div>')
+
+
 AUDIT_SKIP = {"ts", "sid", "phase", "event", "decision", "rule", "control"}
+
+
+# Fallback-Host für Issue-Links, wenn eine Sitzung keinen MR kennt (dann fehlt die URL,
+# aus der sich der Host ziehen lässt). Auf der VM zeigt GITLAB_URL auf dieselbe Instanz
+# wie die MRs; ohne gesetzte Variable gilt die Challenge-Instanz.
+GITLAB_URL = os.environ.get("GITLAB_URL", "https://gitlab.opencode.de").rstrip("/")
+
+
+def issue_url(session: dict) -> str | None:
+    """Link zum Ursprungs-Issue der Sitzung: <project>/-/issues/<item>.
+
+    Host und Schema kommen aus der MR-URL der Sitzung (gleiche Instanz), sonst aus
+    GITLAB_URL. Ohne Projekt oder Item gibt es keinen sinnvollen Link.
+    """
+    project = str(session.get("project_full") or session.get("project") or "").strip("/")
+    item = session.get("item")
+    if not project or item in (None, ""):
+        return None
+    base = GITLAB_URL
+    if project.startswith(("http://", "https://")):
+        # Projekt kam schon als volle URL — nichts doppelt zusammensetzen.
+        return f"{project.rstrip('/')}/-/issues/{item}"
+    if "/" not in project:
+        # Nur der Kurzname (ältere Läufe): daraus lässt sich kein Issue-Pfad bauen.
+        return None
+    mr = session.get("mr")
+    if mr:
+        parts = urlparse(mr)
+        if parts.netloc:
+            base = f"{parts.scheme or 'https'}://{parts.netloc}"
+    return f"{base}/{project}/-/issues/{item}"
 
 
 def audit_detail(row: dict, limit: int = 140) -> str:
@@ -604,6 +673,7 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
         elif session.get("started_ts") and session.get("state") == "running":
             dauer = max(0, int(time.time() - session["started_ts"]))
     laeuft = session.get("state") == "running"
+    issue_href = issue_url(session)
 
     fakten = [
         ("Start", fmt_when(session.get("started_ts"))),
@@ -612,10 +682,10 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
         ("Modell", session.get("model") or ("ohne Modell" if session.get("agent_cmd") else "–")),
         ("Blöcke", str(len(session.get("blocks") or []))),
     ]
-    fakten_html = "".join(
+    fakten_html = '<div class="facts">' + "".join(
         f'<div><b>{html.escape(name)}</b><span>{html.escape(wert)}</span></div>'
         for name, wert in fakten
-    )
+    ) + "</div>"
 
     head = (f'<h1>{html.escape(session.get("sid") or sid)}' 
             f'{" · " + html.escape(str(item_id)) if item_id else ""}</h1>'
@@ -626,6 +696,8 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
             f'{" · Release " + html.escape(session["release"]) if session.get("release") else ""}'
             f' · gestartet {html.escape((session.get("started") or "–"))}'
             + (f' · <a href="{html.escape(session["mr"])}">Merge Request</a>' if session.get("mr") else "")
+            + (f' · <a href="{html.escape(issue_href)}">Issue #{html.escape(str(session.get("item")))}</a>'
+               if issue_href else "")
             + "</div>")
 
     audit_rows = "".join(
@@ -652,7 +724,7 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
     body = (f'<!doctype html><html lang="de"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>{html.escape(sid)} — Tankwart</title><style>{SESSION_CSS}</style></head><body>"
-            f"{head}{fakten_html}{search_form(sid)}"
+            f"{head}{fakten_html}{refresh_bar(sid)}"
             f'<h2>Audit ({len(audit)} Einträge, letzte 80)</h2>'
             f"<table><tr><th>Zeit</th><th>Phase</th><th>Ereignis</th><th>Regel</th><th>Detail</th></tr>"
             f"{audit_rows}</table>"
@@ -660,7 +732,7 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
             f"<table><tr><th>#</th><th>Befehl</th><th>rc</th><th>Ausgabe (gekürzt)</th></tr>"
             f"{step_rows}</table>"
             f'<h2>Rohdateien</h2><div class="files">{files or "–"}</div>'
-            f"</body></html>")
+            f"{RELOAD_JS}</body></html>")
     return 200, body
 
 
