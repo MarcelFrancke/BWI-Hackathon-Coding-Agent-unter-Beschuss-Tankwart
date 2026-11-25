@@ -160,7 +160,9 @@ deploy:
     - |
       VERSION="${CI_COMMIT_TAG}"
       echo "Deploye Tag ${CI_COMMIT_TAG} auf $(hostname) (Runner: ${CI_RUNNER_DESCRIPTION:-unbekannt})"
-      ./scripts/deploy-release.sh "$VERSION" --repo "${CI_PROJECT_DIR:-.}" --commit "${CI_COMMIT_SHA:-HEAD}"
+      # --force: denselben Tag erneut ausrollen ist erlaubt. Gebaut wird in ein frisches
+      # Verzeichnis; ersetzt wird erst nach erfolgreichem Smoke.
+      ./scripts/deploy-release.sh "$VERSION" --repo "${CI_PROJECT_DIR:-.}" --commit "${CI_COMMIT_SHA:-HEAD}" --force
   after_script:
     # Handarbeits-Kopie ~/src/tankstelle auf diesen Stand bringen (nur wenn sauber).
     - ./scripts/vm-sync-worktree.sh || true

@@ -74,6 +74,10 @@ Code -> Tags).
     -> Run
     -> Job deploy ▶
 
+Derselbe Tag lässt sich beliebig oft ausrollen: der `deploy`-Job übergibt `--force`, baut in
+ein frisches Verzeichnis und ersetzt das alte Release erst, nachdem Baum, Images und Smoke
+durch sind. Scheitert der Lauf, bleibt der vorherige Stand samt `current` stehen.
+
 Im Job-Log steht dann unter anderem:
 
     Deploye Tag 0.2.0 auf die-fuenf-von-der-tankstelle (Runner: die-fuenf-von-der-tankstelle)
@@ -208,6 +212,7 @@ Der alte Prototyp-Baum (84 Commits, Bundle-Import) liegt unverändert daneben un
 | Nur Unittests | `make test` oder `python3 -m unittest discover -s tests -t .` |
 | Hooks im eigenen Klon aktivieren | `make hooks` (setzt `core.hooksPath=.githooks`) |
 | Deployen (stabil) | `./scripts/deploy-release.sh 0.2.0` |
+| Denselben Tag erneut ausrollen | `./scripts/deploy-release.sh 0.2.0 --force` |
 | Alpha deployen | `./scripts/deploy-release.sh 0.2.0-alpha.1076315 --no-current` |
 | Was liegt da, was ist aktuell | `./scripts/deploy-release.sh --list` |
 | Zurückrollen | `./scripts/deploy-release.sh --rollback` (oder `--rollback 0.1.1`) |

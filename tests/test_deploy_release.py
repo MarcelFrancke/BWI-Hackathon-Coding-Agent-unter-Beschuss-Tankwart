@@ -47,6 +47,38 @@ class DeployReleaseTest(unittest.TestCase):
         link = self.home / "current"
         return link.resolve().name if link.is_symlink() else None
 
+    def stub_docker(self):
+        """Docker-Aufrufe beantworten, ohne etwas zu bauen (image inspect -> fehlt)."""
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        docker = bin_dir / "docker"
+        docker.write_text("#!/bin/sh\n[ \"$1\" = image ] && exit 1\nexit 0\n")
+        docker.chmod(0o755)
+        return bin_dir
+
+    def test_existierendes_release_wird_ohne_force_abgelehnt(self):
+        vorhanden = self.make_release("0.3.0")
+        out = self.run_script("0.3.0", "--repo", str(ROOT), expect=1)
+        self.assertIn("existiert schon", out)
+        self.assertTrue(vorhanden.is_dir())
+
+    def test_force_ersetzt_das_release_nach_dem_bau(self):
+        vorhanden = self.make_release("0.3.0")
+        (vorhanden / "alt.txt").write_text("alter stand")
+        bin_dir = self.stub_docker()
+        env = {**os.environ, "CE_ROOT": str(self.home), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+        ergebnis = subprocess.run(
+            ["bash", str(SCRIPT), "0.3.0", "--repo", str(ROOT), "--force"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        self.assertIn("wird ersetzt", ergebnis.stdout + ergebnis.stderr)
+        self.assertFalse((self.releases / "0.3.0" / "alt.txt").exists(), "alter Stand blieb liegen")
+        self.assertTrue((self.releases / "0.3.0" / "run-task").exists(), "neuer Baum fehlt")
+        self.assertFalse((self.releases / "0.3.0.neu").exists(), "temporaeres Verzeichnis blieb liegen")
+        self.assertIn("Aktiv: 0.3.0", ergebnis.stdout)
+        self.assertEqual(self.current(), "0.3.0")
+
     def test_liste_ohne_releases(self):
         out = self.run_script("--list")
         self.assertIn("noch keine Releases", out)

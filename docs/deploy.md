@@ -34,6 +34,8 @@ Anforderung; ein zweiter laufender Dienst würde nichts zusätzlich absichern.
     ./scripts/deploy-release.sh --rollback 0.1.0     # auf genau diese Version
     ./scripts/deploy-release.sh --prune --keep 3     # alte Releases weg (current bleibt)
     ./scripts/deploy-release.sh 0.2.0 --dry-run      # nur zeigen, was passieren würde
+    ./scripts/deploy-release.sh 0.2.0 --force        # denselben Tag nochmal: neu bauen,
+                                                     # dann atomar ersetzen
 
 `CE_ROOT` überschreibt `/srv/challenge-e` (praktisch für Probeläufe), `--commit <sha>`
 baut ein Release aus einem älteren Commit, `--repo <pfad>` nimmt ein anderes Repo.
@@ -80,7 +82,7 @@ Beide Wege deployen den Tag, nie den Branch.
 Der Job `deploy` läuft **auf der Tankstelle** (Runner mit Tag `tankstelle`, Shell-Executor)
 und baut dort direkt aus seinem Checkout:
 
-    ./scripts/deploy-release.sh <tag> --repo "$CI_PROJECT_DIR" --commit "$CI_COMMIT_SHA"
+    ./scripts/deploy-release.sh <tag> --repo "$CI_PROJECT_DIR" --commit "$CI_COMMIT_SHA" --force
 
 Kein `scp`, kein `ssh`, kein Deploy-Schlüssel: Docker, `/srv/challenge-e` und der Baum liegen
 auf derselben Maschine. Wie der Runner eingerichtet wird, steht unten.
