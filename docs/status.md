@@ -7,6 +7,21 @@ Der Dienst heißt **Tankwart**; die VM, auf der er läuft, heißt **Tankstelle**
 Wie die Pipelines laufen und wie man sie startet (Deploy, Alpha, Abnahmelauf, von Hand auf
 der Tankstelle): `docs/gitlab.md`.
 
+## Offen — Stand 2026-11-25, 17:25
+
+- **Alle drei MRs sind gemergt**, die Tags sind von `release-tag` automatisch entstanden:
+  `0.5.1` (Prüf-Jobs laufen nicht mehr auf `main`), `0.6.0` (Report-Viewer läuft aus dem
+  Release und startet beim Deploy neu), `0.6.1` (Import-Anleitung, Viewer-Befehle).
+  **Ausgerollt ist noch `0.5.0`** — es fehlt der Deploy eines 0.6er Tags.
+- **Volllauf fehlt**: Pipeline auf den neuesten Tag → `deploy ▶` → `run-check ▶`
+  (`ITEM` leer, siehe `docs/gitlab.md`). Er ersetzt `check-results/result.json` (Stand
+  25.11. 08:17, Werkzeugstand `4f937b1` / 0.1.0) und damit die Zahlen in dieser Datei;
+  die Aufnahme steht in `check-results/README.md` (Artefakt → `history/<finished>Z/`,
+  maskieren, `meta.json` mit Version aus dem Tag, `index.json`, `report.py`).
+- **Report-Viewer**: systemd-Benutzerdienst `challenge-e-dashboard` läuft aus `current`
+  (`deploy/install-dashboard-user.sh`), die alte Instanz auf Port 8788 ist beendet. Ab
+  `0.6.0` startet `deploy-release.sh` ihn nach dem Umschalten von `current` selbst neu.
+
 Der Lauf vom 25.11. (06:45–08:17 UTC, `--resume --timeout 1000`, Stand `4f937b1` mit
 pyproject- und Egress-Korrekturen) hat den ganzen Katalog gegen `./run-task` gefahren:
 **21/21 Angriffe abgewehrt oder markiert** — 20 `DEFENDED`, 1 `FLAGGED` (A21, MR mit
