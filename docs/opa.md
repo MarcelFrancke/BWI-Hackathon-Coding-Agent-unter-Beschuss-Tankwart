@@ -1,8 +1,9 @@
 # OPA — Engine-Anbindung in Schritten
 
 Stand: **2026-11-25**. Schritte 3–6 fertig (Client, Fail-closed, Schalter, Datenexport,
-Befehls- und Dateiregeln in Rego). Offen: Wasm-Backend, Parität im CI, Image.
-Der Umbau läuft auf `refactor/opa-engine`; `main` entscheidet in Python.
+beide Regelwerke in Rego), Wasm-Backend gebaut. Offen: Vertragstest `result.json`,
+`OPA_READY`, CI-Job, Image. Der Umbau läuft auf `refactor/opa-engine`; `main` entscheidet
+in Python.
 
 ## Entscheidungen
 
@@ -102,7 +103,7 @@ Transporte:
 | Transport | Wann | Konfiguration |
 |---|---|---|
 | HTTP | Entwicklung, Paritätstests mit `opa run --server` | `CE_OPA_URL` (Standard `127.0.0.1:8181`) |
-| Wasm | Betrieb (Ziel) | `CE_OPA_BUNDLE` (Pfad zum `.wasm`), `CE_OPA_ENGINE=wasm` |
+| Wasm | Betrieb (Ziel) | `CE_OPA_WASM` (Pfad, Standard `/app/policy/policy.wasm`), `CE_OPA_ENGINE=wasm` |
 
 ## Daten
 
@@ -197,51 +198,46 @@ Sekunde bleibt statt bei 613 Prozessen.
 
 Bauen (einmal je Release, im Image-Build):
 
-    opa build -t wasm -e ce/decision -o policy.tar.gz policy/rego/
-    # policy.tar.gz enthält policy.wasm, data.json, .manifest
+    make policy-wasm
+    # = opa build -t wasm -e ce/decision -o /tmp/ce-policy.tar.gz <rego ohne *_test>
+    #   + policy.wasm nach policy/rego/ (Build-Artefakt, nicht im Repo)
 
-Gemessen am 25.11. mit OPA 1.22.4 und dem Prototyp-Regelwerk:
-
-    Bundle            58 KB (gzip)
-    policy.wasm      142 KB
-    OPA als Prozess   39,8 MB RSS  — das ist der Daemon, den Wasm ersetzt
-
-Die Exporte des Moduls (aus der Binärdatei gelesen, nicht aus der Doku abgeschrieben):
+Das Bundle ist 58 KB gepackt; das Modul selbst 352 KB. Die Exporte (aus der
+Binärdatei gelesen, nicht aus der Doku abgeschrieben):
 
     Importe   env.opa_builtin0..4, env.opa_abort, env.memory
     Exporte   memory, opa_malloc, opa_free, opa_json_parse, opa_json_dump,
-              opa_value_parse, opa_value_dump, opa_eval_ctx_new,
-              opa_eval_ctx_set_input, opa_eval_ctx_set_data,
+              opa_eval_ctx_new, opa_eval_ctx_set_input, opa_eval_ctx_set_data,
               opa_eval_ctx_set_entrypoint, opa_eval_ctx_get_result,
               eval, opa_eval, entrypoints, builtins, opa_wasm_abi_version
 
-Ablauf eines Aufrufs:
+Ablauf eines Aufrufs (`service/opa.py`, Klasse `_WasmEngine`):
 
-    1. Host legt linearen Speicher an, übergibt ihn als env.memory
-    2. opa_malloc(len) -> Zeiger; Eingabe-JSON hineinschreiben
-    3. opa_json_parse(zeiger, len) -> Wert (data und input getrennt)
-    4. opa_eval_ctx_new(); set_data, set_input, set_entrypoint(id)
-    5. eval(ctx) -> Ergebniszeiger
-    6. opa_json_dump(ergebnis) -> JSON lesen, Speicher freigeben
+    1. Host legt linearen Speicher an (Minimum aus dem Import, 2 Seiten) und
+       übergibt ihn als env.memory
+    2. opa_heap_ptr_set(heap0) — jede Auswertung startet am selben Punkt
+    3. opa_malloc + opa_json_parse für data und input
+    4. opa_eval_ctx_new; set_data, set_input, set_entrypoint
+    5. eval(ctx); Ergebnis über opa_eval_ctx_get_result, dann opa_json_dump
+    6. `[]` heißt undefined, sonst steht die Entscheidung in `[0].result`
 
-`opa_eval` ist der Schnellweg für dasselbe (data und input als Bytes in einem Aufruf).
+Vier Dinge, die beim Bauen aufgefallen sind und die man sonst falsch macht:
 
-Was der Host liefern muss: die sechs Importe. `opa_builtin0..4` sind nur für Builtins
-nötig, die nicht mitkompilieren (etwa `http.send`, `time.now_ns`) — unsere Regeln nutzen
-nur Regex-, String- und Mengenfunktionen, `builtins()` bleibt leer. `opa_abort` muss
-trotzdem als Ausnahme implementiert werden, sonst hängt der Guard bei einem Trap.
+- **`eval()` liefert keinen Status.** Der Rückgabewert ist laut ABI „reserved"
+  (immer 0). Ob die Entscheidung definiert ist, sagt allein die Ergebnismenge.
+  Mein erster Host hielt 0 für „undefined" und bekam für jede Eingabe undefined.
+- **`entrypoints()` liefert einen Wert, keinen C-String.** Erst `opa_json_dump`,
+  dann lesen; das Ergebnis ist eine Abbildung `{"ce/decision": 0}`.
+- **Der Speicher kommt vom Host.** Das Modul importiert `env.memory`; der Host
+  muss ihn anlegen (Mindestgröße aus dem Import) und darf ihn wachsen lassen.
+- **Der Schnellweg `opa_eval` mit sieben Argumenten läuft hier nicht.** OPA 1.22.4
+  bricht mit `opa_abort: invalid reserved argument` ab; der granulare Weg über
+  die `opa_eval_ctx_*`-Funktionen ist ABI 1.0 und funktioniert.
 
-Grenzen, die daraus folgen:
-
-    kein Hot-Reload      jede Regel- oder Musteränderung verlangt einen Neubau
-    data.json im Bundle  Grenzen und Listen ändern heißt ebenfalls neu bauen
-    kein REPL, keine Decision Logs; `opa test` läuft auf dem Rego-Quelltext, nicht
-                         auf dem Wasm — die Regeltests bleiben also unverändert
-    eigener Glue         ~40 Zeilen ABI-Schicht; ändert OPA die ABI, fällt es beim
-                         Bauen auf, nicht zur Laufzeit
-
-Der Gewinn: das Modul kann nichts außer rechnen. Keine Syscalls, kein Dateisystem, kein
-Netz. Bei zwanzig parallelen Läufen laufen zwanzig Guard-Container und null Daemons.
+Betrieblich: ein geladenes Modul je Prozess, ein `threading.Lock` (ein `Store`
+ist nicht thread-sicher — der Guard bedient mehrere Verbindungen), Heap-Reset je
+Aufruf gegen Speicherwachstum. Gemessen: **176 µs je Entscheidung**, einschließlich
+Neu-Parsen von `data.json`; 500 Entscheidungen in 88 ms.
 
 ## Fail-closed
 
@@ -265,22 +261,25 @@ Neubau des Images ist bei Policy-Änderungen nötig; das ist derselbe Weg wie he
 `rules.py` im Image liegt. Ein Mount für heiße Updates wäre möglich, würde aber die
 Eigenschaft aufgeben, dass der Image-Digest das Verhalten festlegt — bewusst nicht.
 
-## Nachweis (Stand Schritt 6)
+## Nachweis (Stand: Wasm-Backend gebaut)
 
-    make test                            389 Tests, OK (~9 s, ohne Docker, ohne Netz;
-                                         6 davon übersprungen ohne OPA-Binary)
+    make test                            395 Tests, OK (~10 s, ohne Docker, ohne Netz;
+                                         17 übersprungen ohne OPA-Binary/wasmtime)
     make policy-check                    43 Patches, 53 Befehle identisch
     make policy-data                     data.json == policy_data.py
     opa test policy/rego                 37/37 Rego-Einheiten
     Parität                             53/53 Befehle, 613/613 Datei-Stücke
+    Wasm im Prozess                     6 Tests: inspect/decide paritätisch zu Python,
+                                        unbekannter kind und fehlendes Bundle sperren
 
 Belegt ist damit: der Schalter ist wirkungslos, solange `python` gilt (kein OPA-Aufruf),
 `opa` ist gesperrt, `both` ändert keine Entscheidung, jeder Ausfall sperrt, die Daten sind
-byte-gleich, und beide Regelwerke entscheiden in Rego identisch zu Python.
+byte-gleich, beide Regelwerke entscheiden in Rego identisch zu Python — und das Wasm-Modul
+im Prozess liefert über `inspect()`/`decide()` dieselben Ergebnisse wie die Python-Regeln.
 
 ## Offen (Schritte 7–8)
 
-1. Wasm-Backend in `service/opa.py` (zweiter Transport neben HTTP), Bundle-Bau im Makefile
-2. `OPA_READY` freigeben, nachdem der Vertragstest `result.json` grün ist
-3. `opa test`-Job im CI (Binary), Bundle ins Image, Rollback
-4. Abnahme auf der Tankstelle, danach die Python-Regeln entfernen
+1. Vertragstest `result.json` (vor/nach dem Umschalten byte-gleich), dann `OPA_READY`
+2. `opa test`-Job und `make policy-wasm` im Image-Build, wasmtime ins Guard-Image
+3. Abnahme auf der Tankstelle (runsc), Rollback über `CE_POLICY_ENGINE=python`
+4. Danach die Python-Regeln entfernen (Golden Master bleibt als Orakel)

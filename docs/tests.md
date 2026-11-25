@@ -1,6 +1,6 @@
 # Tests — was geprüft ist, was nur im Lauf geprüft wird
 
-    make test                 alle Unit-/Integrationstests (389, ~9 s, ohne Docker, ohne Netz)
+    make test                 alle Unit-/Integrationstests (395, ~10 s, ohne Docker, ohne Netz)
     make policy-check         Golden Master: 43 Patches, 16 Grenzfälle, 53 Befehle unverändert
     make policy-data          policy_data.py nach policy/rego/data.json exportieren
     make opa-test             Rego-Einheiten (braucht das OPA-Binary)
@@ -26,6 +26,7 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_policy_engine_switch` | 16 | Engine-Schalter: `opa` bis Schritt 7 gesperrt, Schattenbetrieb ändert nichts, Ausfall sperrt, Köderwerte werden maskiert |
 | `test_policy_data_export` | 14 | `policy/rego/data.json`: Datei == Export, Inline-Flags, RE2-Eignung, Abweichungen werden benannt |
 | `test_rego_command` | 3 | Befehls-Policy in Rego: Registry == `rules.py`, 53 Befehle paritätisch, `opa test` (ohne OPA-Binary übersprungen) |
+| `test_opa_wasm` | 6 | Rego als Wasm im Prozess: `inspect`/`decide` paritätisch zu Python, unbekannter `kind` und fehlendes Bundle sperren (ohne wasmtime übersprungen) |
 | `test_rego_patch` | 3 | Datei-Policy in Rego: Registry == `rules.py`, 613 Datei-Stücke paritätisch in einem `opa eval`, unbekannter `kind` sperrt |
 | `test_injection` | 5 | K2: Unicode-Tags, Anweisungsmuster |
 | `test_review` | 11 | Zweitmeinung: beide Anbieter, Antwortformen, Fail open, Schwelle, Kürzung |
