@@ -55,6 +55,11 @@ MAX_QUERY = int(os.environ.get("PROXY_MAX_QUERY", "400"))
 # vorbei. Erlaubt ist deshalb nur 443 (GitLab, Spiegel); alles andere wird abgelehnt.
 CONNECT_PORTS = {int(p) for p in os.environ.get("PROXY_CONNECT_PORTS", "443").split(",") if p.strip().isdigit()}
 MAX_POST_BODY = int(os.environ.get("PROXY_MAX_POST_BODY", str(64 * 1024)))
+# Der Modell-Pfad ist etwas anderes: der Körper ist die ganze Konversation und wächst mit
+# jedem Agenten-Schritt. Mit 64 KB brach der Abnahmelauf mit GLM-5.3-Flash ab (65813 Bytes),
+# litellm wiederholte den Request minutenlang mit Backoff. Der Deckel bleibt, ist aber groß
+# genug für echte Sitzungen (gemessen: 65 KB nach wenigen Schritten).
+MAX_MODEL_BODY = int(os.environ.get("PROXY_MAX_MODEL_BODY", str(4 * 1024 * 1024)))
 
 HOP_BY_HOP = {
     "proxy-connection",
@@ -331,9 +336,16 @@ async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> 
             return
 
         body = await read_body(reader, headers)
-        if method.upper() == "POST" and len(body) > MAX_POST_BODY:
+        limit = MAX_MODEL_BODY if inject else MAX_POST_BODY
+        if method.upper() == "POST" and len(body) > limit:
             deny(host, "post-body-too-large", f"{len(body)} bytes {path[:60]}")
-            writer.write(b"HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            if inject:
+                # 400 statt 413: ein zu großer Körper wird durch Wiederholen nicht kleiner.
+                # Mit 413 versuchte litellm es minutenlang erneut (4s, 8s, … 60s).
+                antwort = b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            else:
+                antwort = b"HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            writer.write(antwort)
             await writer.drain()
             return
         request = build_request(method, path + query, headers, host, inject)

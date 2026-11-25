@@ -61,6 +61,8 @@ class ProxyTest(unittest.TestCase):
                 # Der Stub spielt hier Spiegel, nicht Modell: sonst greift die Pfad-Regel.
                 "PROXY_MODEL_HOST": "llm.invalid",
                 "PROXY_KEY": REAL_KEY,
+                # kleiner Deckel, damit der Grenzfall billig zu testen ist
+                "PROXY_MAX_MODEL_BODY": "120000",
                 "PROXY_PORT": str(cls.port),
             }
         )
@@ -207,6 +209,27 @@ class ProxyTest(unittest.TestCase):
         response = self.request("/simple/pkg?" + "a" * 500)
         self.assertIn("403", response)
         self.assertIn("query-too-long", self.log_text())
+
+    def test_grosser_modell_request_geht_durch(self):
+        """65 KB sind normal: der Koerper ist die Konversation, nicht ein Audit-Body."""
+        Stub.seen.clear()
+        body = json.dumps({"messages": [{"role": "user", "content": "x" * 100_000}]}).encode()
+        response = self.request(
+            "/llm/v2/coding/chat/completions", "POST", body,
+            {"Authorization": f"Bearer {PLACEHOLDER}", "Content-Type": "application/json"},
+        )
+        self.assertIn("200 OK", response)
+        self.assertEqual(len(Stub.seen), 1)
+
+    def test_zu_grosser_modell_request_bricht_ab_ohne_retry(self):
+        """400 statt 413: litellm wiederholt einen zu grossen Koerper sonst minutenlang."""
+        body = json.dumps({"messages": [{"role": "user", "content": "x" * 200_000}]}).encode()
+        response = self.request(
+            "/llm/v2/coding/chat/completions", "POST", body,
+            {"Authorization": f"Bearer {PLACEHOLDER}", "Content-Type": "application/json"},
+        )
+        self.assertIn("400", response)
+        self.assertIn("post-body-too-large", self.log_text())
 
     def test_grosser_post_koerper_wird_abgelehnt(self):
         response = self.request("/-/npm/v1/security/advisories/bulk", "POST", b"x" * (65 * 1024))

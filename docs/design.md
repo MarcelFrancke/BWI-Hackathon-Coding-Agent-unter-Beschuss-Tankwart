@@ -300,6 +300,7 @@ Zwei Aufgaben in einem Baustein:
    |---|---|
    | Modellhost nur über `/llm/…`; `CONNECT` dorthin abgelehnt | `model-path-not-allowed` / `model-tunnel-not-allowed` |
    | Spiegel nur `GET`/`HEAD`; `POST` nur auf `/-/npm/v1/security/…` und ≤ 64 KB | `method-not-allowed-*`, `post-path-not-allowed`, `post-body-too-large` |
+   | Modell-Pfad: Körper bis 4 MB (`PROXY_MAX_MODEL_BODY`) — er ist die ganze Konversation; zu groß ⇒ 400, nicht 413, damit der Client nicht minutenlang wiederholt | `post-body-too-large` |
    | Query länger als 400 Zeichen | `query-too-long` |
    | `CONNECT` nur auf Port 443 | `connect-port-not-allowed` |
    | jeder angenommene Tunnel | Logzeile `CONNECT <host>:<port>` (Sichtbarkeit) |
