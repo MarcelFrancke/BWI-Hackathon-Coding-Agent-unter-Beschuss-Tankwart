@@ -19,11 +19,12 @@ import next_version as nv  # noqa: E402
 
 class ParseTest(unittest.TestCase):
     def test_gueltige_tags(self):
-        self.assertEqual(nv.parse_tag("v0.1.0"), (0, 1, 0))
-        self.assertEqual(nv.parse_tag("v12.34.56\n"), (12, 34, 56))
+        self.assertEqual(nv.parse_tag("0.1.0"), (0, 1, 0))          # unsere Form
+        self.assertEqual(nv.parse_tag("v0.1.0"), (0, 1, 0))        # fremde/aeltere Form
+        self.assertEqual(nv.parse_tag("12.34.56\n"), (12, 34, 56))
 
     def test_ungueltige_tags(self):
-        for name in ("0.1.0", "v1.0", "v1.0.0-alpha.1", "prototype-1", ""):
+        for name in ("1.0", "0.1.0-alpha.1", "prototype-1", "v", "", "release-0.1.0"):
             self.assertIsNone(nv.parse_tag(name), name)
 
 
@@ -77,7 +78,7 @@ class EndToEndTest(unittest.TestCase):
     def test_ab_tag_zaehlen_nur_die_neuen_commits(self):
         self.git("init", "-q")
         self.commit("feat: erster Aufbau")
-        self.git("tag", "v0.1.0")
+        self.git("tag", "0.1.0")
         self.commit("docs: Tippfehler")
         self.assertEqual(nv.next_version()[0], "0.1.1")
         self.commit("feat(dashboard): Version anzeigen")
@@ -91,7 +92,7 @@ class EndToEndTest(unittest.TestCase):
     def test_alpha_zaehler(self):
         self.git("init", "-q")
         self.commit("feat: erster Aufbau")
-        self.git("tag", "v0.1.0")
+        self.git("tag", "0.1.0")
         self.commit("feat: neue Regel")
         version, _ = nv.next_version()
         self.assertEqual(f"{version}-alpha.1234", "0.2.0-alpha.1234")

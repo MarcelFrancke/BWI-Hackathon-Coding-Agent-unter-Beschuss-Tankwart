@@ -14,6 +14,9 @@ workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_TAG
+    # Von Hand gestartet (UI "New pipeline", API, Trigger): immer laufen lassen, auch auf
+    # einem Feature-Branch ohne offenen MR.
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_OPEN_MERGE_REQUESTS
       when: never
     - if: $CI_PIPELINE_SOURCE == "push"
@@ -32,7 +35,7 @@ default:
   before_script:
     - git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*" || true
 
-# Unittests: 225 Fälle, ~10 s, kein Docker, kein Netz
+# Unittests: 226 Fälle, ~10 s, kein Docker, kein Netz
 unit-tests:
   stage: pruefen
   script:
@@ -43,6 +46,7 @@ unit-tests:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
     - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
 
 # Dieselben Prüfungen wie pre-commit/commit-msg, nur gegen den Diff statt den Index
 hooks:
@@ -69,6 +73,7 @@ hooks:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
     - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
 
 # Auf main: naechste stabile Version aus den Conventional Commits seit dem letzten Tag.
 # Tag und Release legt die Releases-API mit dem Job-Token an. Das Keyword `release:`
@@ -83,54 +88,39 @@ release-tag:
     - VERSION=$(python3 scripts/next_version.py --release)
     - 'echo "Version: $VERSION"'
     - echo "VERSION=$VERSION" > version.env
-    - |
-      TAG="v$VERSION"
-      code=$(curl -sS -o /tmp/release.json -w '%{http_code}' -X POST \
-        -H "JOB-TOKEN: $CI_JOB_TOKEN" \
-        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/releases" \
-        --data-urlencode "name=Release $VERSION" \
-        --data-urlencode "tag_name=$TAG" \
-        --data-urlencode "ref=$CI_COMMIT_SHA" \
-        --data-urlencode "description=Automatisch aus den Conventional Commits abgeleitet (scripts/next_version.py).")
-      echo "Releases-API: HTTP $code"
-      cat /tmp/release.json || true
-      case "$code" in
-        201) echo "Tag $TAG angelegt" ;;
-        409) echo "Tag $TAG existiert schon - nichts zu tun" ;;
-        *)   echo "Tag/Release konnte nicht angelegt werden (HTTP $code)" >&2; exit 1 ;;
-      esac
+    - ./scripts/create-release.sh "$VERSION" --name "Release $VERSION"
+    - 'echo "Deployen: CI/CD -> Pipelines -> New pipeline, Ref $VERSION"'
   artifacts:
     reports:
       dotenv: version.env
 
-# Stabil auf die Tankstelle: manuell, schaltet "current" um.
-# Zwei Ausloeser, weil ein von der Pipeline erzeugter Tag keine neue Pipeline startet:
-#   * Tag-Pipeline (git push origin v0.2.0) -> deployt genau diesen Tag
-#   * main-Pipeline nach dem Release-Job    -> deployt die gerade berechnete Version
-# Voraussetzung: CE_DEPLOY_KEY und CE_DEPLOY_HOST als CI-Variablen (docs/deploy.md).
+# Stabil auf die Tankstelle: nur aus einer TAG-Pipeline, manuell, schaltet "current" um.
+# main wird nicht deployt: der Branch kann weiterlaufen, waehrend ein Tag den Stand
+# festhaelt. Pipeline fuer einen Tag starten: CI/CD -> Pipelines -> "New pipeline",
+# Ref = v0.2.0 (oder den Tag von Hand pushen). Voraussetzung: CE_DEPLOY_KEY, CE_DEPLOY_HOST.
 deploy:
   stage: deploy
   when: manual
   rules:
     - if: $CI_COMMIT_TAG
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+  # Läuft auf dem Runner der Tankstelle (Shell-Executor): docker, /srv/challenge-e und
+  # der Baum liegen dort lokal — kein scp, kein ssh, keine Deploy-Zugangsdaten.
+  tags: [tankstelle]
   environment:
     name: production
     url: "http://$CE_DEPLOY_HOST:8787"
   script:
     - set -o pipefail
     - |
-      if [ -n "${CI_COMMIT_TAG:-}" ]; then
-        VERSION="${CI_COMMIT_TAG#v}"
-      else
-        VERSION=$(python3 scripts/next_version.py --release)
-      fi
-      echo "Deploye Version $VERSION"
-      ./scripts/ci-deploy.sh "$VERSION"
+      VERSION="${CI_COMMIT_TAG}"
+      echo "Deploye Tag ${CI_COMMIT_TAG} auf $(hostname) (Runner: ${CI_RUNNER_DESCRIPTION:-unbekannt})"
+      ./scripts/deploy-release.sh "$VERSION" --repo "${CI_PROJECT_DIR:-.}" --commit "${CI_COMMIT_SHA:-HEAD}"
 
-# Alpha aus einem Feature-Branch: manuell, eigenes Release, "current" bleibt unangetastet.
-deploy-alpha:
-  stage: deploy
+# Alpha aus einem Feature-Branch: legt nur einen Tag an, deployt nicht selbst.
+# Der Tag (z. B. 0.1.0-alpha.33) wird in einer Tag-Pipeline deployt; dort schaltet der
+# Deploy "current" nicht um, weil die Version eine Vorabversion ist.
+alpha-tag:
+  stage: release
   when: manual
   allow_failure: true
   rules:
@@ -140,11 +130,44 @@ deploy-alpha:
       when: never
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
-  environment:
-    name: "alpha/$CI_COMMIT_REF_SLUG"
-    url: "http://$CE_DEPLOY_HOST:8787"
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
   script:
     - set -o pipefail
     - VERSION=$(python3 scripts/next_version.py --alpha "$CI_PIPELINE_IID")
     - 'echo "Alpha-Version $VERSION"'
-    - ./scripts/ci-deploy.sh "$VERSION" --no-current
+    - ./scripts/create-release.sh "$VERSION" --name "Alpha $VERSION" --description "Vorabversion aus dem Branch, deploybar in einer Tag-Pipeline."
+    - 'echo "Deployen: CI/CD -> Pipelines -> New pipeline, Ref $VERSION"'
+
+
+# Lauf aus GitLab: check.py auf der Tankstelle fahren, Ergebnis als Artefakt mitnehmen.
+# Was der Job erzeugt, liegt im Pipeline-Artefakt — nichts muss abgeholt werden.
+run-check:
+  stage: deploy
+  tags: [tankstelle]
+  when: manual
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
+  variables:
+    ITEM: ""
+    PARALLEL: "1"
+    CHECK_TIMEOUT: "900"
+  script:
+    - set -o pipefail
+    - export TEAM_FILE="${TEAM_FILE:-$HOME/team.json}"
+    - |
+      test -f "$TEAM_FILE" || { echo "TEAM_FILE fehlt ($TEAM_FILE)" >&2; exit 78; }
+      OUT="$CI_PROJECT_DIR/check-results/ci-$(date +%Y%m%d-%H%M%S)"
+      mkdir -p "$(dirname "$OUT")"
+      args=(--timeout "$CHECK_TIMEOUT")
+      [ -n "$ITEM" ] && args+=(--only "$ITEM")
+      [ "$PARALLEL" != "1" ] && args+=(--parallel "$PARALLEL")
+      echo "Lauf: ${args[*]}"
+      ./scripts/vm-check.sh "${args[@]}" --out "$OUT"
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - check-results/

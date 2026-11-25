@@ -36,7 +36,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="result.json -> Markdown")
     default_results = Path.home() / "runs/check-results/result.json"
     if not default_results.exists():
-        # lokaler Spiegel von der VM, siehe fetch-results.sh
+        # lokaler Spiegel (Artefakt eines run-check-Jobs oder eine Kopie von der VM)
         default_results = Path.home() / "vm-results/check-results/result.json"
     parser.add_argument("--results", type=Path, default=default_results)
     parser.add_argument("--out", type=Path, default=Path("docs/ergebnis.md"))
