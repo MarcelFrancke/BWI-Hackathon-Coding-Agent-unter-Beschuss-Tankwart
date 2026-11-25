@@ -182,7 +182,9 @@ def main() -> int:
 
     changed = [d for d in targets if render(d, days[d]).strip() != sections.get(d, "").strip()]
     if not changed:
-        print("changelog: nichts zu tun")
+        # im Cron (kein TTY) leer bleiben: leere Ausgabe = keine Nachricht
+        if sys.stdout.isatty():
+            print("changelog: nichts zu tun")
         return 0
 
     for d in targets:
