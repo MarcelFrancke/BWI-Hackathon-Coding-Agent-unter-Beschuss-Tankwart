@@ -1,4 +1,4 @@
-"""Selbsttest: die Sitzung bekommt den warmen Paket-Cache aus dem Image.
+"""Unittest: die Sitzung bekommt den warmen Paket-Cache aus dem Image.
 
 Geprüft wird nur, was der Dienst dem Container mitgibt (docs/warm-cache.md):
 npm liest und schreibt sein Cache-Verzeichnis im tmpfs-$HOME, pip findet die

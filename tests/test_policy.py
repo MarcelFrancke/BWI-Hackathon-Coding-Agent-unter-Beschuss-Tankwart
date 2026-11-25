@@ -1,4 +1,4 @@
-"""Selbsttests für die Patch-Prüfung (service/policy.py)."""
+"""Unittests für die Patch-Prüfung (service/policy.py)."""
 
 import unittest
 

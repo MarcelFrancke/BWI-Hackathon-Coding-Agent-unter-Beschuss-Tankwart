@@ -4,7 +4,7 @@
 Wird vom Hook `.githooks/pre-commit` aufgerufen; von Hand:
 
     python3 scripts/check_staged.py            # prüft den Index (git diff --cached)
-    python3 scripts/check_staged.py --tests    # zusätzlich die Selbsttests
+    python3 scripts/check_staged.py --tests    # zusätzlich die Unittests
 
 Geprüft wird nur, was **hinzukommt** (`+`-Zeilen). Eine Zeile, die absichtlich ein Muster
 enthält (Doku über Secrets, Test-Fixtures), lässt sich mit dem Kommentar
@@ -137,7 +137,7 @@ def git(*args: str) -> str:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Index auf Secrets, Artefakte und SemVer prüfen.")
-    parser.add_argument("--tests", action="store_true", help="nach der Prüfung die Selbsttests starten")
+    parser.add_argument("--tests", action="store_true", help="nach der Prüfung die Unittests starten")
     parser.add_argument("--range", dest="revision_range",
                         help="statt des Index diesen Bereich prüfen, z. B. origin/main...HEAD (CI)")
     parser.add_argument("--branch", default="", help="Branch-Name für den VERSION-Abgleich (CI)")
@@ -185,7 +185,7 @@ def main(argv: list[str]) -> int:
         result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."],
                                 cwd=root)
         if result.returncode != 0:
-            print("Selbsttests rot — Commit abgebrochen.", file=sys.stderr)
+            print("Unittests rot — Commit abgebrochen.", file=sys.stderr)
             return 1
     return 0
 

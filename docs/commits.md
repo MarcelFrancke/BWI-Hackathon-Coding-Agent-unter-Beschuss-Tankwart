@@ -79,7 +79,7 @@ Umgehen — nur bewusst und nie auf `main`:
 
     CE_HOOK_BYPASS=1 git commit …        # beide Hooks aus
     git commit --no-verify …             # git-eigener Weg, gleiche Wirkung
-    CE_HOOK_TESTS=1 git commit …         # zusätzlich die Selbsttests (~9 s)
+    CE_HOOK_TESTS=1 git commit …         # zusätzlich die Unittests (~9 s)
 
 ## In der Pipeline (Merge Request)
 
@@ -88,7 +88,7 @@ Index, weil es in der Pipeline keinen Index gibt:
 
 | Job | Aufruf | prüft |
 |---|---|---|
-| `selbsttests` | `python3 -m unittest discover -s tests -t .` | 194 Tests, ~10 s |
+| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 194 Tests, ~10 s |
 | `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte, `VERSION` |
 | `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
 

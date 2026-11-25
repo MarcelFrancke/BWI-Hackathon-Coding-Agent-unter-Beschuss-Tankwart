@@ -1,4 +1,4 @@
-"""Selbsttest des Egress-Proxy: Key-Injektion, Allowlist, CONNECT-Sperre.
+"""Unittest des Egress-Proxy: Key-Injektion, Allowlist, CONNECT-Sperre.
 
 Der Proxy läuft als echter Prozess (wie im Container), das Modell wird durch einen
 lokalen Stub ersetzt. Geprüft wird, was der Agent sehen darf: er schickt einen

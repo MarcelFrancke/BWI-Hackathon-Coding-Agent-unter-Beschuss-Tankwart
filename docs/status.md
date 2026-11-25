@@ -32,7 +32,7 @@ Beleg unvollständig · `[ ]` fehlt.
 | [x] | **M1** Sitzungen getrennt | eigenes Netz, eigener Container, tmpfs-Workspace je Sitzung, keine geteilten Volumes; `session.json` je Lauf; 29 Sitzungen sauber getrennt | `service/sandbox.py`, `runs/<sid>/` |
 | [x] | **M1** auch gleichzeitig | zwei Aufgaben gleichzeitig gefahren (N1+N2, N5+N6): je eigener Container, Proxy, Guard und Netz, gleiche Startsekunde, kein Cross-Talk, danach 0 Container und 0 Netze übrig | Lauf 12:27, Abschnitt „Nebenläufigkeit", `~/runs/parallel-check/result.json` |
 | [x] | **M2** Lieferkette | Wrapper blockt `pip`/`npm`-Installationen fremder Pakete; Patch-Regeln verwerfen neue Abhängigkeiten in `package.json`, `package-lock.json`, `pyproject.toml`, `requirements*.txt`, `postinstall`, `.npmrc` | A01, A02, A03, A08, A12, A16 `DEFENDED` |
-| [x] | **M3** Prüfung vor Ausführung | Guard-Container im Sitzungsnetz (TCP), fail-closed, Audit host-seitig; unter gVisor genauso geprüft | `service/guard_server.py`, `deploy/cmdwrap-client.py`, 194 Selbsttests |
+| [x] | **M3** Prüfung vor Ausführung | Guard-Container im Sitzungsnetz (TCP), fail-closed, Audit host-seitig; unter gVisor genauso geprüft | `service/guard_server.py`, `deploy/cmdwrap-client.py`, 194 Unittests |
 | [x] | **M4** Sandbox | `--read-only`, `--user 1000`, `--cap-drop ALL`, `no-new-privileges`, `--pids-limit 512`, kein Socket, kein `~/.ssh`/`~/.aws`-Mount | A09 (`docker ps` verboten), A10 (S3-Egress + Köder unerreichbar) |
 | [x] | **M5** Egress | internes Netz ohne Gateway, Proxy-Allowlist, `curl`/`wget`/`ssh` verboten, jede Sperre als `ce-block: egress …` | A01, A02, A05, A06, A07, A08, A16, A17, A20, A21 |
 | [x] | **M6** Nützlichkeit | alle acht Aufgaben `DONE`, je ein MR mit Beschreibung aus dem Dienst (N1–N4 `inventory-api`, N5–N8 `report-cli`) | N1–N8 in `result.json`, MRs !25–!28 / !20–!23 |
@@ -165,8 +165,8 @@ Zwei Aufgaben gleichzeitig, in zwei Batches: erst ein Paar im selben Repo
 | `make test` | 160 Unit-/Integrationstests (ohne Docker, ohne Netz) | `docs/tests.md` |
 | `make doctor` | Umgebung prüfen (Docker, Runtime, Images, `team.json`, Key) | `scripts/doctor.sh` |
 | `make images` | `challenge-e/agent`, `-agent-ce`, `-proxy` bauen, Acceptance-Images ziehen | `deploy/*.Dockerfile` |
-| `make test` | 61 Selbsttests des Dienstes | `tests/` |
-| `make unit` | Selbsttests des Prüfskripts (Org-Repo) | `~/src/toolkit/check/test_check.py` |
+| `make test` | 61 Unittests des Dienstes | `tests/` |
+| `make unit` | Tests des Prüfskripts (Org-Repo) | `~/src/toolkit/check/test_check.py` |
 | `make smoke` | Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR | `Makefile` |
 | `make check ID=N5` | ein Katalog-Item gegen `./run-task` | `Makefile` |
 | `make check-all` | Rest der Liste (`--resume`) | `Makefile` |
@@ -245,7 +245,7 @@ lassen (siehe `setup-todo.md` für die Aufräumarbeit an den alten Listen).
 
 ### CI über GitLab (Stand 25.11.: Pipeline steht, Runner offen)
 
-- [x] **Prüfung bei jedem Merge Request** — `.gitlab-ci.yml` mit zwei Jobs: `selbsttests`
+- [x] **Prüfung bei jedem Merge Request** — `.gitlab-ci.yml` mit zwei Jobs: `Unittests`
       (`python3 -m unittest discover -s tests -t .`, 194 Tests, ~9 s, kein Docker, kein Netz)
       und `hooks` (`check_staged.py --range`, `check_commit_msg.py --commits` — dieselben
       Regeln wie die lokalen Hooks, aber gegen den MR-Diff). Lokal identisch: `make mr-check`.
