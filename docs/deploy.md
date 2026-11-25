@@ -44,7 +44,7 @@ Beide Jobs sind **manuell** — man entscheidet, wann deployt wird:
 
 | Job | wo | Wirkung |
 |---|---|---|
-| `alpha-tag` | Feature-Branch / MR, manuell | legt den Tag `<nächste Version>-alpha.<Pipeline-IID>` an, deployt **nicht** |
+| `alpha-tag` | Feature-Branch, manuell (nicht in MR-Pipelines) | legt den Tag `<nächste Version>-alpha.<Pipeline-IID>` an, deployt **nicht** |
 | `deploy` | **nur** Tag-Pipeline, manuell | deployt genau diesen Tag; bei einer Vorabversion bleibt `current` stehen |
 
 Alphas laufen damit über denselben Weg wie stabile Releases: Tag drücken, dann die
@@ -55,8 +55,10 @@ Version im Tag — eine Version mit `-alpha.` schaltet **nicht** um (`deploy-rel
     Tag 0.1.0-alpha.33             -> New pipeline, Ref = 0.1.0-alpha.33 -> deploy ▶
     Tag 0.2.0                      -> New pipeline, Ref = 0.2.0          -> deploy ▶ + current
 
-`alpha-tag` erscheint auch in einer von Hand gestarteten Pipeline („New pipeline" auf dem
-Feature-Branch).
+`alpha-tag` erscheint in einer von Hand gestarteten Pipeline („New pipeline" auf dem
+Feature-Branch) und bei einem Push auf einen Branch ohne offenen MR — **nicht** in der
+Pipeline eines Merge Requests: ein MR prüft, er legt keine Versionen an. Wer in einem MR
+einen Tag will, startet die Pipeline bewusst neu.
 
 **main wird nicht deployt.** Der Branch kann weiterlaufen (Doku, Fixes), während ein Tag den
 auszuliefernden Stand festhält. Wer aus main deployt, weiß nie sicher, *welchen* Stand er

@@ -8,6 +8,17 @@ Diese Datei beantwortet zwei Fragen an einer Stelle:
 Alles andere (was ein Release ist, wie `current` funktioniert, warum Symlink statt
 Blau/Grün) steht in `docs/deploy.md`; Commits und Hooks in `docs/commits.md`.
 
+Schnellzugriff:
+
+| Ich will … | Abschnitt |
+| --- | --- |
+| mit einem anderen Modell laufen (GLM-5.3-Flash) | „Mit einem anderen Modell laufen" |
+| einen Abnahmelauf starten | „Abnahmelauf (check.py) starten" |
+| deployen oder zurückrollen | „Deployen (stabil)", „Von Hand auf der Tankstelle" |
+| eine Alpha-Version aus dem Branch | „Alpha aus einem Feature-Branch" |
+| wissen, warum ein Job nicht läuft | „Warum eine Pipeline manchmal gar nicht erst entsteht" |
+| einen Fehler deuten | „Fehlermeldungen und was sie bedeuten" |
+
 ## Reihenfolge für ein Release
 
     1. Feature-Branch -> MR -> unit-tests und hooks grün -> Merge drücken
@@ -27,7 +38,7 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 | `unit-tests` | pruefen | MR, Push, Tag, web/api/trigger | ja (Pipeline neu starten) | `python3 -m unittest discover -s tests`, ~10 s |
 | `hooks` | pruefen | wie `unit-tests` | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
 | `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
-| `alpha-tag` | release | MR, Push auf Branch, web/api (nicht `main`, nicht Tag) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
+| `alpha-tag` | release | Push auf Branch **ohne** offenen MR, web/api (nicht `main`, nicht Tag, **nicht** in MR-Pipelines) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
 | `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
 | `run-check` | deploy | Push auf `main`, web/api (nicht Tag) | **ja** ▶ | `scripts/vm-check.sh`: `check.py` auf der VM, Ergebnis als Artefakt `check-results/` |
 
@@ -93,6 +104,33 @@ gesetzte Variable hat Vorrang.
 Geprüft wird der **Commit der Pipeline** (`REPO=$CI_PROJECT_DIR`), nicht der Stand in
 `~/src/tankstelle`. Das Ergebnis liegt als Artefakt am Job (`check-results/ci-<zeit>/`,
 `when: always`, eine Woche).
+
+### Mit einem anderen Modell laufen (z. B. GLM-5.3-Flash)
+
+Das Modell wird **pro Pipeline** gesetzt, nicht dauerhaft — es gibt bewusst keine
+gespeicherte CI/CD-Variable dafür:
+
+    CI/CD -> Pipelines -> "New pipeline"
+      Ref:        main                     (oder der Branch, dessen Commit geprueft werden soll)
+      Variables:  AGENT_MODEL = openai/GLM-5.3-Flash
+                  ITEM       = N5          (optional: erst ein Item als Smoke-Test)
+    -> Run
+    -> Job run-check ▶
+
+Kontrolle im Job-Log, erste Zeilen:
+
+    Runtime   : runsc (--platform=systrap)
+    Key       : gesetzt
+    Modell    : openai/GLM-5.3-Flash
+
+Derselbe Lauf von Hand auf der Tankstelle (die Variable gewinnt gegen die Key-Datei):
+
+    cd ~/src/tankstelle
+    AGENT_MODEL=openai/GLM-5.3-Flash ./scripts/vm-check.sh --only N5
+
+Ohne `AGENT_MODEL` gilt der Wert aus `~/.config/challenge-e/agent.env` (`openai/GLM-5.3`).
+Ein Tippfehler im Modellnamen fällt sofort auf: die API antwortet mit HTTP 404 und
+`The model … does not exist`.
 
 ### Warum eine Pipeline manchmal gar nicht erst entsteht
 

@@ -122,7 +122,9 @@ deploy:
     # Handarbeits-Kopie ~/src/tankstelle auf diesen Stand bringen (nur wenn sauber).
     - ./scripts/vm-sync-worktree.sh || true
 
-# Alpha aus einem Feature-Branch: legt nur einen Tag an, deployt nicht selbst.
+# Alpha aus einem Feature-Branch: legt nur einen Tag an, deployt nicht selbst. Nicht in
+# MR-Pipelines (ein MR prueft, er legt keine Versionen an) — Alpha-Tag also per
+# "New pipeline" auf dem Branch starten oder per Push auf einen Branch ohne offenen MR.
 # Der Tag (z. B. 0.1.0-alpha.33) wird in einer Tag-Pipeline deployt; dort schaltet der
 # Deploy "current" nicht um, weil die Version eine Vorabversion ist.
 alpha-tag:
@@ -134,7 +136,11 @@ alpha-tag:
       when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: never
+    # Kein Tag aus einer MR-Pipeline: ein Merge Request soll pruefen, nicht Versionen
+    # anlegen. Alpha-Tags entstehen nur in Pipelines, die jemand bewusst startet
+    # (web/api/trigger) oder auf einem Branch-Push ohne offenen MR.
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "push"
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
   script:

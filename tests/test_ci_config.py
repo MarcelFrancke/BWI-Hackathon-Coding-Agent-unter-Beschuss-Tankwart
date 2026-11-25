@@ -118,6 +118,16 @@ class CiConfigTest(unittest.TestCase):
             self.assertIn("rules", keys, f"{name} hat keine rules")
             self.assertIn("stage", keys, f"{name} hat keine stage")
 
+    def test_mr_pipelines_legen_keine_tags_an(self):
+        """Ein MR soll pruefen; Versionen entstehen nur in bewusst gestarteten Pipelines."""
+        alpha = "\n".join(job_block("alpha-tag"))
+        self.assertIn("merge_request_event", alpha)
+        self.assertIn("when: never", alpha, "alpha-tag muss in MR-Pipelines aus sein")
+
+        release = "\n".join(job_block("release-tag"))
+        self.assertNotIn("merge_request_event", release, "release-tag gehoert nicht in MR-Pipelines")
+        self.assertIn("CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH", release)
+
     def test_run_check_prueft_den_pipeline_commit(self):
         """Ohne REPO=$CI_PROJECT_DIR prueft der Job den Stand in ~/src/tankstelle."""
         run_check = "\n".join(job_block("run-check"))
