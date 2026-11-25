@@ -124,6 +124,23 @@ class RouteTest(unittest.TestCase):
         _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
         self.assertNotIn("ce-dash-scroll", body.decode(), "Sitzungsseite soll ruhig bleiben")
 
+    def test_detailansicht_zeigt_gesamtzeit(self):
+        """Die Sitzungsseite nennt die Gesamtzeit des Laufs, nicht nur Start und Ende."""
+        _, _, body = d.route(f"/s/{SID}", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn("Gesamtzeit", text)
+        self.assertIn(d.fmt_duration(380), text)
+        self.assertIn("<b>Schritte</b>", text)
+
+    def test_sitzungstabelle_zeigt_startzeit(self):
+        """Auf einen Blick: wann lief das Item — nicht nur wie lange."""
+        _, _, body = d.route("/", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn("<th>Start</th>", text)
+        erwartet = d.fmt_when(d.parse_ts("2026-11-25T07:21:03+0000"))
+        self.assertNotEqual(erwartet, "–")
+        self.assertIn(erwartet, text)
+
     def test_suche_leitet_auf_sitzung(self):
         status, _, body = d.route("/", {"q": [f"Session: {SID}"]}, self.runs, self.results)
         self.assertEqual(status, 200)

@@ -37,6 +37,20 @@ def runs_root() -> Path:
     return target
 
 
+def retry_no_patch() -> int:
+    """Wie oft ein Lauf ohne Patch wiederholt wird (CE_RETRY_NO_PATCH, Vorgabe 1).
+
+    Ein Lauf, der mit `no-patch` und `agent_exit=0` endet, hat nicht versagt — der Agent
+    hat entschieden, dass nichts zu tun sei. Beim Abnahmelauf ist das meist ein Aussetzer
+    (GLM-5.3-Flash hat so einmal N5 ohne Patch beendet). Wiederholt wird nur in diesem
+    Fall, nie nach Abbruch durch SIGTERM, Kill-Switch oder Zeitlimit.
+    """
+    try:
+        return max(0, int(_env("CE_RETRY_NO_PATCH", "1")))
+    except ValueError:
+        return 1
+
+
 def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
 
