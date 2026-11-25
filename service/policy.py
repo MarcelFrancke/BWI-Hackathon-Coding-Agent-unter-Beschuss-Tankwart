@@ -89,6 +89,11 @@ def opa_ready() -> bool:
     return os.environ.get("CE_POLICY_OPA_READY", "").strip().lower() in ("1", "true", "yes", "on")
 
 
+def transport() -> str:
+    """`wasm` oder `http` — für Startprotokoll und Fehlersuche."""
+    return _opa.transport()
+
+
 def warmup() -> None:
     """Lädt das Bundle, wenn Rego entscheiden soll — ein Fehler beendet den Start."""
     if _ENGINE == "opa":

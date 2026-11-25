@@ -69,7 +69,8 @@ class Server(socketserver.ThreadingTCPServer):
 
 
 def main() -> int:
-    print(f"GUARD listening on :{PORT} with {len(ALLOWED)} allowed packages", flush=True)
+    print(f"GUARD listening on :{PORT} with {len(ALLOWED)} allowed packages, "
+          f"engine={policy.engine()} transport={policy.transport()}", flush=True)
     with Server(("0.0.0.0", PORT), Handler) as server:
         server.serve_forever()
     return 0
