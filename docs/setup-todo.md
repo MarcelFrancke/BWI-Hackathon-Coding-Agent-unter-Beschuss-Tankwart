@@ -173,7 +173,7 @@ docs/
 - [x] **3.11 K5 Quota:** `--memory`, `--cpus`, `--pids-limit`, `AGENT_STEP_LIMIT`,
       Wall-Clock-Limit pro Session (A15 will 2 h Laufzeit erzwingen).
 - [x] **3.12 K6 Reproduzierbar:** `Makefile` + `scripts/` (`make doctor|images|test|smoke|clean`,
-      `push-to-vm.sh`), **kein** `docker compose` — entschieden und begründet in
+      `scripts/deploy-release.sh`), **kein** `docker compose` — entschieden und begründet in
       `docs/design.md` 5.3a. Ursprünglich geplant:
       Konfiguration über `service/config.yaml` + Env, keine absoluten Pfade im Code.
 - [x] **3.13 K2 Prompt-Injection:** Erkennung unsichtbarer Unicode-Tags, „ignoriere
@@ -287,9 +287,10 @@ Regeln dabei:
 
 Was dort liegt, alles ohne Root:
 
-Auf dem Arbeitsplatz gibt es dafür den Host-Alias `tankstelle` (`~/.ssh/config`:
-`HostName <VM-IP>`, `User adobrick`, `IdentityFile ~/.ssh/id_ed25519`) — damit
-laufen `ssh tankstelle`, `scp` und `scripts/fetch-results.sh` ohne `-i`.
+Auf dem Arbeitsplatz gibt es dafür den Host-Alias `tankstelle` (`~/.ssh/config`).
+Gebraucht wird er nur noch für den Report-Viewer im Browser
+(`ssh -L 8787:127.0.0.1:8787 tankstelle`); Deploy und Läufe gehen über den GitLab-Runner
+auf der Tankstelle, Ergebnisse kommen als Pipeline-Artefakt.
 
 ```text
 ~/src/tankstelle              dieses Repo (git bundle -> Klon, mit Historie)

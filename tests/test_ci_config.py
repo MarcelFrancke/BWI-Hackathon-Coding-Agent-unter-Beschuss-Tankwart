@@ -102,6 +102,25 @@ class CiConfigTest(unittest.TestCase):
             self.assertIn("rules", keys, f"{name} hat keine rules")
             self.assertIn("stage", keys, f"{name} hat keine stage")
 
+    def test_manuell_gestartete_pipelines_kommen_durch(self):
+        """UI "New pipeline" (web/api/trigger) muss auf jedem Branch Jobs erzeugen."""
+        blocks = {}
+        current = None
+        for line in lines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if indent_of(line) == 0 and stripped.endswith(":"):
+                current = stripped[:-1]
+                blocks[current] = []
+            elif current:
+                blocks[current].append(line)
+        text = {name: "\n".join(body) for name, body in blocks.items()}
+        self.assertIn("web", text.get("workflow", ""),
+                      "workflow verbietet von Hand gestartete Pipelines")
+        for job in ("unit-tests", "hooks", "alpha-tag"):
+            self.assertIn("web", text.get(job, ""), f"{job} läuft bei 'New pipeline' nicht")
+
     def test_stages_passen_zu_den_jobs(self):
         text = CI_FILE.read_text(encoding="utf-8")
         match = re.search(r"^stages:\n((?:  - .+\n)+)", text, re.MULTILINE)

@@ -79,8 +79,8 @@ run ufw status numbered
 
 echo
 echo "== Nach dem Aktivieren prüfen:"
-echo "  ssh tankstelle 'ss -ltn | grep -v 127.0.0.1'   # nur noch :22 im Netz"
-echo "  ssh tankstelle './scripts/vm-check.sh --only N5 --out ~/runs/fw-test'"
+echo "  auf der Tankstelle: ss -ltn | grep -v 127.0.0.1   # nur noch :22 im Netz"
+echo "  auf der Tankstelle: ./scripts/vm-check.sh --only N5 --out ~/runs/fw-test"
 echo "  Rückweg, falls etwas fehlt: sudo ufw disable"
 if [ "$APPLY" = 1 ]; then
   echo

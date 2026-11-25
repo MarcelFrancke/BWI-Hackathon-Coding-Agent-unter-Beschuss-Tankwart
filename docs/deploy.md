@@ -40,34 +40,44 @@ Beide Jobs sind **manuell** — man entscheidet, wann deployt wird:
 
 | Job | wo | Wirkung |
 |---|---|---|
-| `deploy` | `main`-Push **oder** Tag-Pipeline | stabile Version, schaltet `current` um |
-| `deploy-alpha` | Feature-Branch / MR | `<nächste Version>-alpha.<Pipeline-IID>`, `current` bleibt |
+| `alpha-tag` | Feature-Branch / MR, manuell | legt den Tag `<nächste Version>-alpha.<Pipeline-IID>` an, deployt **nicht** |
+| `deploy` | **nur** Tag-Pipeline, manuell | deployt genau diesen Tag; bei einer Vorabversion bleibt `current` stehen |
 
-**Warum zwei Auslöser für `deploy`:** ein Tag, den die Pipeline selbst per
-`release:`-Keyword anlegt, startet **keine** neue Pipeline (er entsteht mit `CI_JOB_TOKEN`).
-Ein *gepushter* Tag (`git push origin v0.2.0`) startet eine — deshalb hängt `deploy` an
-beidem:
+Alphas laufen damit über denselben Weg wie stabile Releases: Tag drücken, dann die
+Tag-Pipeline starten und `deploy` ▶. Ob `current` umgeschaltet wird, entscheidet allein die
+Version im Tag — eine Version mit `-alpha.` schaltet **nicht** um (`deploy-release.sh`).
 
-    main-Push    release-tag legt v0.2.0 an -> im selben Lauf steht deploy ▶ bereit
-    Tag-Pipeline jemand pusht v0.2.0 (oder einen alten Tag) -> deploy ▶ deployt genau
-                 diesen Tag, ohne die Historie neu zu bewerten
-    Version      Tag-Pipeline: $CI_COMMIT_TAG ohne führendes v
-                 main-Pipeline: scripts/next_version.py --release
+    Feature-Branch   alpha-tag ▶   -> Tag 0.1.0-alpha.33
+    Tag 0.1.0-alpha.33             -> New pipeline, Ref = 0.1.0-alpha.33 -> deploy ▶
+    Tag 0.2.0                      -> New pipeline, Ref = 0.2.0          -> deploy ▶ + current
 
-Beide rufen `scripts/ci-deploy.sh <version>`: Bundle bauen, per `scp` zur Tankstelle, dort
-den Commit in den Objektbestand holen, den Baum entpacken und **dessen**
-`scripts/deploy-release.sh` ausführen. Damit ist die Deploy-Logik immer die des
-ausgelieferten Stands.
+`alpha-tag` erscheint auch in einer von Hand gestarteten Pipeline („New pipeline" auf dem
+Feature-Branch).
 
-Nötige CI-Variablen (Settings → CI/CD → Variables), Werte setzt das Team, nicht das Repo:
+**main wird nicht deployt.** Der Branch kann weiterlaufen (Doku, Fixes), während ein Tag den
+auszuliefernden Stand festhält. Wer aus main deployt, weiß nie sicher, *welchen* Stand er
+gerade ausrollt — deshalb hängt `deploy` ausschließlich an `$CI_COMMIT_TAG`, und die Version **ist** der Tag
+(unsere Tags tragen kein `v`, siehe `docs/commits.md`).
 
-    CE_DEPLOY_KEY    privater SSH-Schlüssel für die Tankstelle (masked + protected)
-    CE_DEPLOY_HOST   Ziel, z. B. tankstelle oder nutzer@164.30.6.16
-    REMOTE_REPO      optional, Standard ~/src/tankstelle auf der VM
+Wie kommt man zu einer Tag-Pipeline? Der Job `release-tag` legt den Tag auf main
+automatisch an (per Releases-API) — dieser Vorgang startet **keine** neue Pipeline, sonst
+gäbe es eine Schleife. Also:
 
-Fehlt der Schlüssel, bricht `ci-deploy.sh` mit einer klaren Meldung ab (Exit 78) und
-deployt nichts. `deploy-alpha` hat `allow_failure: true`, damit ein fehlender Schlüssel
-nicht die ganze MR-Pipeline rot macht.
+    CI/CD -> Pipelines -> "New pipeline" -> Ref = 0.2.0 -> Run
+    danach im Lauf: job deploy ▶   (Tests laufen vorher mit, für genau diesen Tag)
+
+    oder von Hand:  git tag -a 0.3.0 -m "Release 0.3.0" && git push origin 0.3.0
+                    -> GitLab legt die Tag-Pipeline selbst an
+
+Beide Wege deployen den Tag, nie den Branch.
+
+Der Job `deploy` läuft **auf der Tankstelle** (Runner mit Tag `tankstelle`, Shell-Executor)
+und baut dort direkt aus seinem Checkout:
+
+    ./scripts/deploy-release.sh <tag> --repo "$CI_PROJECT_DIR" --commit "$CI_COMMIT_SHA"
+
+Kein `scp`, kein `ssh`, kein Deploy-Schlüssel: Docker, `/srv/challenge-e` und der Baum liegen
+auf derselben Maschine. Wie der Runner eingerichtet wird, steht unten.
 
 ## Versionen
 
@@ -82,6 +92,41 @@ nicht die ganze MR-Pipeline rot macht.
     ./run-task <repo> <issue>                                   # current
 
 Die Version landet in `session.json` und damit im Dashboard — alte Läufe behalten ihre.
+
+## Runner auf der Tankstelle (ohne sudo)
+
+Wenn der Shared Runner die VM nicht erreicht (Port 22 gesperrt), deployt ein eigener
+Projekt-Runner direkt auf der Maschine — dann braucht es weder Key noch SSH.
+
+    GitLab -> Settings -> CI/CD -> Runners -> "New project runner"
+        Tag: tankstelle, "Run untagged jobs" aus   -> Token glrt-…
+
+    # auf der Tankstelle (Binary liegt schon unter ~/.local/bin):
+    ./deploy/install-gitlab-runner-user.sh --token glrt-… --tag tankstelle
+    ./deploy/install-gitlab-runner-user.sh --status
+
+Das Skript registriert mit dem Shell-Executor, installiert den **Benutzer**-Dienst und
+prüft danach den Zustand; ohne Token bricht es mit Erklärung ab. Voraussetzung für
+Dauerbetrieb ist Lingering (`sudo loginctl enable-linger $USER`), das hier bereits gesetzt
+ist.
+
+`deploy` und `run-check` tragen `tags: [tankstelle]` und laufen damit auf der VM; kein
+`scp`, kein Deploy-Schlüssel, keine CI-Variablen. `alpha-tag`, `unit-tests` und `hooks`
+bleiben beim Shared Runner.
+
+Maintainer-Rechte genügen für einen Projekt-Runner; Instanz-Runner (shared) kann nur ein
+Administrator anlegen.
+
+## Einen Lauf aus GitLab starten
+
+Der Job `run-check` (manuell, Tag `tankstelle`) fährt `scripts/vm-check.sh` auf der VM:
+
+    CI/CD -> Pipelines -> New pipeline -> Run  ->  job run-check ▶
+    Variablen:  ITEM=A13 | N5 | leer für alle,  PARALLEL=2,  CHECK_TIMEOUT=900
+
+Ergebnis (`result.json`, Logs je Schritt) liegt danach als **Artefakt** am Job — nichts
+muss mehr von der VM geholt werden. Wer live zusehen will, nimmt den Report-Viewer
+(`ssh -L 8787:127.0.0.1:8787 tankstelle`) — das ist die einzige verbliebene SSH-Nutzung.
 
 ## Grenzen
 

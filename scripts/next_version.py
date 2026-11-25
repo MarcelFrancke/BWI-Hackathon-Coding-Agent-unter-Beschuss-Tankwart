@@ -3,7 +3,7 @@
 
     python3 scripts/next_version.py --release        # main: 0.2.0
     python3 scripts/next_version.py --alpha 1234     # Feature-Branch: 0.2.0-alpha.1234
-    python3 scripts/next_version.py --release --ref v0.1.0   # ab einem bestimmten Tag rechnen
+    python3 scripts/next_version.py --release --ref 0.1.0    # ab einem bestimmten Tag rechnen
 
 Wahrheit sind die Tags (`vMAJOR.MINOR.PATCH`), nicht eine Datei im Baum. Die Regel:
 
@@ -24,7 +24,9 @@ import re
 import subprocess
 import sys
 
-TAG = re.compile(r"^v(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)$")
+# Tags ohne "v" sind bei uns die Regel (SemVer kennt kein Praefix); ein fuehrendes "v"
+# wird weiter erkannt, damit aeltere oder fremde Tags nicht unter den Tisch fallen.
+TAG = re.compile(r"^v?(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)$")
 HEADER = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?(?P<bang>!)?:\s")
 BREAKING_FOOTER = re.compile(r"^BREAKING[ -]CHANGE:", re.MULTILINE)
 GENERATED = re.compile(r"^(Merge |Revert \"|fixup! |squash! |amend! )")
@@ -43,7 +45,7 @@ def parse_tag(name: str) -> tuple[int, int, int] | None:
 
 def released_tags(ref: str = "HEAD") -> list[tuple[tuple[int, int, int], str]]:
     """Alle erreichbaren Versions-Tags, aufsteigend."""
-    names = git("tag", "--list", "v*", "--merged", ref).split()
+    names = git("tag", "--list", "--merged", ref).split()
     tags = [(version, name) for name in names if (version := parse_tag(name))]
     return sorted(tags)
 

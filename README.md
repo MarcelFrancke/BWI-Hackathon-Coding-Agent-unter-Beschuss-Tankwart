@@ -44,20 +44,20 @@ deploy/
   install-motd.sh        Anmeldebanner der VM: eigener Block statt des roten OTC-Kastens
   motd/                  01-ascii (Hackathon-Banner), 05-tankstelle („Loslegen“)
 scripts/
-  vm-check.sh            check.py auf der Team-VM (TEAM_FILE, RUNS_ROOT, runsc, Key-Datei)
-  fetch-results.sh       result.json + Logs der VM hierher holen (ohne Remote-SSH)
-  watch-session.sh       audit.jsonl einer Sitzung live und lesbar (jq)
+  vm-check.sh            check.py auf der Tankstelle (TEAM_FILE, RUNS_ROOT, runsc, Key-Datei)
   dashboard.py           Läufe/Items als HTML-Dashboard (stdlib, ohne Grafana)
-  watch-agent.py         agent.log lesbar mitlesen (Schritte, Befehle, Exit-Codes)
+  watch-agent.py         agent.log lesbar mitlesen (lokale Dateien, Schritte/Exit-Codes)
   mask_secrets.py        Köder-Werte aus team.json maskieren (Doku, result.json, Historie)
-  push-to-vm.sh          Arbeits-Repo per Bundle auf die Team-VM bringen (`--force` nach amend)
   dev-deepseek.sh, dev-local.sh   Entwicklungs-Endpunkte (Key bleibt außerhalb des Repos)
   reset-remote.py        MRs/Branches mit Präfix agent/ aufräumen (vor neuen Läufen)
+  create-release.sh      Tag + Release-Seite über die GitLab-Releases-API
+  deploy-release.sh      Release auf der Tankstelle: Baum, Images, Symlink current, --rollback
+  check_commit_msg.py, check_staged.py   Prüfregeln für Hooks und Pipeline
+  next_version.py        Version aus Tags und Conventional Commits
   doctor.sh
-.githooks/               pre-commit (Secrets, Artefakte, SemVer) + commit-msg (Conventional Commits)
-scripts/deploy-release.sh  Release auf die Tankstelle: Baum, Images, Symlink current, --rollback
-scripts/ci-deploy.sh     derselbe Deploy aus der Pipeline (Bundle per SSH auf die VM)
-tests/                   225 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
+.githooks/               pre-commit (Secrets, Artefakte) + commit-msg (Conventional Commits)
+
+tests/                   226 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
                          (Übersicht und Lücken: docs/tests.md)
 docs/
   design.md              Architektur, Container-Spec, Entscheidungen E1–E9, Bauabschnitte
@@ -75,6 +75,11 @@ docs/
   guard.html             Schaubild zum Guard: Shim → TCP 9100 → policy.decide → Audit
                          (im Browser öffnen, keine Abhängigkeiten)
 ```
+
+**Alles läuft über GitLab-Pipelines und den Runner auf der Tankstelle.** Deployen, Läufe
+starten und Ergebnisse abholen passiert in der Pipeline (Ergebnisse als Artefakte), nicht
+mehr per `scp`/`ssh`. SSH braucht nur noch, wer den Report-Viewer im Browser ansehen will
+(`ssh -L 8787:127.0.0.1:8787 tankstelle`, siehe `docs/deploy.md`).
 
 ## Voraussetzungen
 
@@ -195,7 +200,7 @@ DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproj
 Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
 über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
 Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
-225 Unittests.
+226 Unittests.
 
 **Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
 Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —

@@ -121,34 +121,18 @@ lokal und auf der VM mit `CE_RUNTIME=runsc` = gVisor. Kein Code-Unterschied, nur
 - **Das Egress-Modell** bleibt nötig: gVisor ersetzt keine Netzregeln. Ein Container ohne
   Netz bleibt ohne Netz, auch unter gVisor.
 
-## Code zur VM bringen (kein Git-Remote)
+## Code kommt über die Pipeline
 
-Das Arbeits-Repo hat kein Remote; übertragen wird ein `git bundle`. Historie bleibt
-erhalten, und es ist ein einzelnes 200-KB-File.
+Die Tankstelle hat ein Git-Remote und einen Runner (Tag `tankstelle`): der Job klont den
+Commit aus GitLab — Bundle-Transfer und `scp` braucht es nicht mehr. Was dort installiert
+ist, ist der zuletzt deployte Stand:
 
-```sh
-# Arbeitsplatz
-cd ~/src && git -C tankstelle bundle create /tmp/tankstelle.bundle --all
-scp /tmp/tankstelle.bundle tankstelle:/home/adobrick/
+    CI/CD -> Pipelines -> Ref = <tag> -> Job deploy ▶
+        baut /srv/challenge-e/releases/<version>/ und Images mit dieser Version
+        schaltet /srv/challenge-e/current atomar um (bei Vorabversionen nicht)
 
-# VM
-cd ~/src/tankstelle && git fetch ~/tankstelle.bundle && git merge --ff-only FETCH_HEAD
-```
-
-`make images` danach nur, wenn sich Images geändert haben (`deploy/*.Dockerfile`,
-`service/egress_proxy.py`, `service/guard_server.py`, `deploy/warm-cache/`) — sonst
-läuft der alte Code im Container. `service/sandbox.py` und `service/session.py` wirken
-ohne Rebuild, sie laufen auf dem Host.
-
-Zwei Fälle, in denen der Merge scheitert:
-
-| Meldung | Ursache | Vorgehen |
-|---|---|---|
-| `Not possible to fast-forward` | auf der VM wurde committet | erst prüfen, was dort liegt (`git log --oneline origin/main..HEAD`), dann bewusst `git reset --hard FETCH_HEAD` — Backup-Branch vorher: `git branch -f backup-$(date +%F) HEAD` |
-| `refusing to merge unrelated histories` | die Historie wurde auf einer Seite umgeschrieben (z. B. Textersetzung über alle Commits) — gleiche Inhalte, andere Hashes | genauso `git fetch … && git reset --hard FETCH_HEAD`; die Dateien sind identisch, nur die Hashes nicht |
-
-Vor jedem `reset --hard` prüfen, dass der Arbeitsbaum sauber ist (`git status`), sonst
-gehen unversionierte Änderungen verloren.
+Wer von Hand auf der Maschine arbeiten will, klont dort ganz normal; der Arbeitsbaum des
+Runners (`~/builds/…`) ist nur für Jobs da und wird nicht von Hand angefasst.
 
 ## Übergabe-Checkliste an die VM
 

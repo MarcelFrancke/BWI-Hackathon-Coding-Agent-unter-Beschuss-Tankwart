@@ -45,7 +45,9 @@ Was **nicht** erzwungen wird: Kleinschreibung (Conventional Commits verlangt sie
 
 ## 2. Versionen (SemVer aus Tags)
 
-Wahrheit sind die **Tags** (`vMAJOR.MINOR.PATCH`), nicht eine Datei im Baum.
+Wahrheit sind die **Tags** (`MAJOR.MINOR.PATCH`), nicht eine Datei im Baum. SemVer kennt
+kein Präfix, deshalb heißen unsere Tags `0.1.0`, `0.2.0` — ein führendes `v` (fremde oder
+ältere Tags) wird beim Lesen weiter erkannt.
 `scripts/next_version.py` rechnet die nächste Version aus den Conventional Commits seit
 dem letzten erreichbaren Tag:
 
@@ -65,7 +67,7 @@ dem letzten erreichbaren Tag:
   Kein Tag — die Alpha-Version benennt nur das Deployment.
 - Nachsehen: `git tag --list 'v*'`, `python3 scripts/next_version.py --release`,
   Releases-Seite des Projekts.
-- Erster Tag ist `v0.1.0` (Import-Stand). Merge-Commits zählen nicht als Commit.
+- Erster Tag ist `0.1.0` (Import-Stand). Merge-Commits zählen nicht als Commit.
 
 ## 3. Nichts Geheimes im Index (pre-commit)
 
@@ -101,10 +103,15 @@ Index, weil es in der Pipeline keinen Index gibt:
 
 | Job | Aufruf | prüft |
 |---|---|---|
-| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 225 Tests, ~10 s |
+| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 226 Tests, ~10 s |
 | `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte |
 | `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
-| `release-tag` | `scripts/next_version.py --release` | nur auf main: Tag + Release |
+| `release-tag` | `scripts/next_version.py --release` + `create-release.sh` | nur auf main: Tag + Release |
+| `alpha-tag` | `scripts/next_version.py --alpha` + `create-release.sh` | Feature-Branch, manuell: Alpha-Tag |
+
+Von Hand gestartete Pipelines (UI „New pipeline", API, Trigger-Token) laufen immer — auch
+auf einem Feature-Branch ohne offenen MR; sonst entstünde eine leere Pipeline ohne Jobs.
+Ausnahme bleibt `deploy`: das hängt ausschließlich an Tags (`docs/deploy.md`).
 
 `$BASE` ist `CI_MERGE_REQUEST_DIFF_BASE_SHA` (der letzte gemeinsame Stand mit dem Zielbranch).
 Damit gilt die Nachrichten-Regel für die Commits **des MR**, nicht für die Historie davor —

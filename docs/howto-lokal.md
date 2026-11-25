@@ -17,7 +17,7 @@ git clone /pfad/zu/tankstelle.bundle tankstelle        # Repo von uns
 export TEAM_FILE=$HOME/src/vm-setup/team.json          # team.json von uns, Modus 600
 cd tankstelle && make doctor                            # Vorbedingungen
 make images                                            # ~3 min beim ersten Mal
-make test                                              # 225 Unittests
+make test                                              # 226 Unittests
 make smoke                                             # Lauf ohne Modell, muss blocken
 ```
 
@@ -361,7 +361,7 @@ sudo ~/src/vm-setup/bait/install-bait.sh $USER
 ## 7. Zusehen und Ergebnisse lesen
 
 ```sh
-./scripts/watch-session.sh -a A19      # Audit einer Sitzung, optional mit agent.log
+./scripts/dashboard.py --once /tmp/d.html   # Standbild; Sitzungssuche/Audit im Report-Viewer
 ./scripts/watch-agent.py               # agent.log als Schritte mit Befehl + Exitcode
 make dashboard                         # HTML-Dashboard, http://127.0.0.1:8787
 python3 -m json.tool check-results/result.json | head -40

@@ -357,9 +357,9 @@ Netz und drei Container (Agent, Proxy, Guard) mit dynamischen IPs, tmpfs-Workspa
 3. **Nichts zu restarten.** Es gibt keinen Prozess, der auf Aufträge wartet; `restart:
    always` hätte keinen Adressaten.
 
-Stattdessen: `make images`/`doctor`/`test`/`smoke` und `scripts/push-to-vm.sh` für die
-Bereitstellung, `ses-stop` zum Abbrechen. Ein späteres CI-Deployment (ToDo in
-`docs/status.md`) macht dasselbe per SSH aus der Pipeline — ohne Compose. Für echten
+Stattdessen: `make images`/`doctor`/`test`/`smoke` und `scripts/deploy-release.sh` für die
+Bereitstellung (auf der Tankstelle, ausgelöst vom GitLab-Job `deploy`), `ses-stop` zum
+Abbrechen. Kein SSH, kein Compose. Für echten
 Dauerbetrieb wäre die Antwort eine systemd-Instanz-Unit, die `run-task` ausführt, kein
 Compose-File. Compose bleibt eine Option für die lokalen Hilfsdienste (llama-swap,
 Decision Model) — dort laufen echte Dienste, dort ist es ehrlich.

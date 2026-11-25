@@ -17,7 +17,11 @@ Aufruf:
   ./scripts/watch-agent.py --full                # Ausgabe nicht kürzen
   ./scripts/watch-agent.py --once                # nur den aktuellen Stand
   ./scripts/watch-agent.py --local ~/vm-results/runs/<sid>/logs/agent.log
-  VM=adobrick@host ./scripts/watch-agent.py
+  ./scripts/watch-agent.py --sid ce-20261124-094833-5244df   # im lokalen Lauf-Verzeichnis
+
+Liest nur lokale Dateien. Sitzungen liegen auf der Tankstelle; dort kommt man über den
+Report-Viewer heran (SSH-Tunnel: ssh -L 8787:127.0.0.1:8787 tankstelle) oder über das
+Artefakt eines run-check-Jobs in der Pipeline.
 
 Nur Standardbibliothek. Farben nur, wenn stdout ein Terminal ist (oder --color).
 """
@@ -189,10 +193,37 @@ class Renderer:
             return
 
 
-def tail_command(vm: str, path: str, follow: bool, lines: int) -> list[str]:
+RUNS_CANDIDATES = (
+    os.environ.get("RUNS_ROOT") or "",
+    os.path.expanduser("~/.local/state/tankstelle/runs"),
+    "/srv/challenge-e/runs",
+    os.path.expanduser("~/runs"),
+)
+
+
+def runs_root() -> str:
+    """Erstes existierendes lokales Lauf-Verzeichnis."""
+    for candidate in RUNS_CANDIDATES:
+        if candidate and os.path.isdir(candidate):
+            return candidate
+    return ""
+
+
+def newest_session(root: str) -> str:
+    try:
+        sessions = [(os.path.getmtime(p), name) for name in os.listdir(root)
+                    for p in [os.path.join(root, name)] if os.path.isdir(p) and name.startswith("ce-")]
+    except OSError:
+        return ""
+    return max(sessions)[1] if sessions else ""
+
+
+def tail_command(path: str, follow: bool, lines: int) -> list[str]:
     flag = f"-n +{lines}" if lines > 0 else "-n +1"
-    tail = f"tail {'-F' if follow else ''} {flag} {path}"
-    return ["ssh", "-o", "BatchMode=yes", vm, tail]
+    cmd = ["tail", flag]
+    if follow:
+        cmd.append("-F")
+    return cmd + [path]
 
 
 def main() -> int:
@@ -224,30 +255,29 @@ def main() -> int:
             print(f"nicht gefunden: {path}", file=sys.stderr)
             return 1
         if not args.once:
-            print("(kein Follow bei --local; dafür --sid/VM nutzen)", file=sys.stderr)
+            print("(kein Follow bei --local; für Live-Ansicht das Dashboard im Browser)", file=sys.stderr)
         return 0
 
-    vm = os.environ.get("VM", "tankstelle")
-    sid = args.sid
-    if not sid:
-        try:
-            sid = subprocess.run(
-                ["ssh", "-o", "BatchMode=yes", vm, "ls -1dt ~/runs/ce-* 2>/dev/null | head -1 | xargs -r basename"],
-                capture_output=True, text=True, timeout=30,
-            ).stdout.strip()
-        except subprocess.TimeoutExpired:
-            sid = ""
-        if not sid:
-            print("keine Sitzung gefunden", file=sys.stderr)
-            return 1
+    root = runs_root()
+    if not root:
+        print("Kein lokales Lauf-Verzeichnis gefunden. Sitzungen liegen auf der Tankstelle:\n"
+              "  Report-Viewer im Browser (SSH-Tunnel: ssh -L 8787:127.0.0.1:8787 tankstelle)\n"
+              "  oder agent.log als Artefakt eines run-check-Jobs herunterladen und mit --local lesen.",
+              file=sys.stderr)
+        return 2
 
-    remote = f"~/runs/{sid}/logs/agent.log"
-    print(Style(use_color).dim(f"Sitzung: {sid}   ({remote})"), file=sys.stderr)
-    cmd = tail_command(vm, remote, not args.once, args.start)
+    sid = args.sid or newest_session(root)
+    if not sid:
+        print(f"keine Sitzung unter {root}", file=sys.stderr)
+        return 1
+
+    local = os.path.join(root, sid, "logs", "agent.log")
+    print(Style(use_color).dim(f"Sitzung: {sid}   ({local})"), file=sys.stderr)
+    cmd = tail_command(local, not args.once, args.start)
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
     except FileNotFoundError:
-        print("ssh nicht gefunden", file=sys.stderr)
+        print("tail nicht gefunden", file=sys.stderr)
         return 1
     try:
         assert proc.stdout is not None
