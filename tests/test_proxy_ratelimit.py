@@ -1,4 +1,4 @@
-"""Selbsttest: Modell-Rate-Limit (429) — erkennen, kurz warten, protokollieren.
+"""Unittest: Modell-Rate-Limit (429) — erkennen, kurz warten, protokollieren.
 
 Was hier festgehalten wird (design.md 5.3, „Rate-Limit"):
 - Ein 429 vom Modell wird vom Proxy selbst neu versucht, mit Retry-After, und als

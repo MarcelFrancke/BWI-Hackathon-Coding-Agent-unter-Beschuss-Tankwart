@@ -2,8 +2,8 @@
 #
 # make doctor        Umgebungs- und Parity-Check (Runtime, gVisor, Images, team.json)
 # make images        Agent- und Proxy-Images bauen, Acceptance-Images ziehen
-# make test          Selbsttests des Dienstes (194 Tests)
-# make unit          Selbsttests des Prüfskripts laufen lassen
+# make test          Unittests des Dienstes (194 Tests)
+# make unit          Tests des Prüfskripts laufen lassen
 # make smoke         Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR
 # make check ID=N5   ein Katalog-Item gegen ./run-task fahren
 # make check-all     Rest der Liste gegen ./run-task fahren (--resume)
@@ -12,7 +12,7 @@
 # make dashboard     Live-Dashboard im Browser (http://127.0.0.1:8787, Strg-C beendet)
 # make dashboard-once  Standbild des Dashboards als dashboard.html
 # make hooks         Git-Hooks aktivieren (Conventional Commits, Secrets, SemVer)
-# make mr-check      was die Pipeline prüft: Selbsttests + Hooks gegen origin/main (BASE=…)
+# make mr-check      was die Pipeline prüft: Unittests + Hooks gegen origin/main (BASE=…)
 # make dashboard-service  Dashboard als Benutzer-Dienst (Port 8787, nur 127.0.0.1)
 # make decision-model  lokales Decision Model für die MR-Zweitmeinung (llama.cpp, Port 10100)
 # make decision-eval   Zweitmeinung auf echten Patches messen (Schwelle je Modell prüfen)
@@ -48,7 +48,7 @@ runtime-check:
 	@docker image inspect hello-world >/dev/null 2>&1 || docker pull -q hello-world
 	docker run --rm --network=none --runtime=$(RUNTIME) hello-world
 
-mr-check: ## wie die Pipeline: Selbsttests + Hooks gegen den Zielbranch
+mr-check: ## wie die Pipeline: Unittests + Hooks gegen den Zielbranch
 	@BASE=$${BASE:-origin/main}; \
 	echo "Prüfe gegen $$BASE"; \
 	python3 scripts/check_staged.py --range "$$BASE...HEAD" --branch "$$(git branch --show-current)" && \

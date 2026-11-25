@@ -1,4 +1,4 @@
-"""Selbsttest: was der Dienst aus den Proxy-Zeilen macht (M7).
+"""Unittest: was der Dienst aus den Proxy-Zeilen macht (M7).
 
 Der Proxy schreibt drei Sorten auf stdout, und sie dürfen nicht gleich behandelt werden:
 `DENY` (Egress-Verstoß) und `BUDGET` (Anfrage-Budget) sind Kontrollen und werden

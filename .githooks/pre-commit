@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pre-commit: Secrets, Artefakte, SemVer — und optional die Selbsttests.
+# Pre-commit: Secrets, Artefakte, SemVer — und optional die Unittests.
 #
 # Aktivieren:  make hooks        (setzt core.hooksPath auf .githooks)
 # Umgehen:     CE_HOOK_BYPASS=1 git commit …   (nur bewusst, nie für main)

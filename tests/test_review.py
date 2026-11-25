@@ -1,4 +1,4 @@
-"""Selbsttest: die Modell-Zweitmeinung zum Patch (service/review.py, M8-Begleiter).
+"""Unittest: die Modell-Zweitmeinung zum Patch (service/review.py, M8-Begleiter).
 
 Drei Eigenschaften sind wichtig und werden hier geprüft:
 

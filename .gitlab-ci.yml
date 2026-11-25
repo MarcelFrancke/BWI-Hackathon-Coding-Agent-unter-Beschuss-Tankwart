@@ -1,6 +1,6 @@
 # Pipeline für Merge Requests und main.
 #
-# Ein MR ist nur grün, wenn beide Jobs durch sind: die Selbsttests und dieselben Prüfungen,
+# Ein MR ist nur grün, wenn beide Jobs durch sind: die Unittests und dieselben Prüfungen,
 # die lokal die Hooks machen (docs/commits.md). Die Regeln selbst liegen in scripts/, damit
 # Pipeline und Hook nicht auseinanderlaufen.
 #
@@ -15,8 +15,8 @@ default:
   image: python:3.12          # volles Image: git ist dabei, kein apt-get nötig
   interruptible: true
 
-# Selbsttests: 194 Fälle, ~10 s, kein Docker, kein Netz
-selbsttests:
+# Unittests: 194 Fälle, ~10 s, kein Docker, kein Netz
+unit-tests:
   stage: pruefen
   script:
     - set -o pipefail

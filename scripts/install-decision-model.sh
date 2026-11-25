@@ -168,7 +168,7 @@ except Exception as e:                                    # noqa: BLE001
     print(f"  ✗ {type(e).__name__}: {e}")
     sys.exit(1)
 PY
-if [ $? -ne 0 ]; then die "Selbsttest am Endpoint fehlgeschlagen"; fi
+if [ $? -ne 0 ]; then die "Testabfrage am Endpoint fehlgeschlagen"; fi
 
 # ── 5. Was der Dienst daraus macht ─────────────────────────────────────────
 say ""
