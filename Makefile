@@ -52,7 +52,7 @@ runtime-check:
 mr-check: ## wie die Pipeline: Unittests + Hooks gegen den Zielbranch
 	@BASE=$${BASE:-origin/main}; \
 	echo "Prüfe gegen $$BASE"; \
-	python3 scripts/check_staged.py --range "$$BASE...HEAD" --branch "$$(git branch --show-current)" && \
+	python3 scripts/check_staged.py --range "$$BASE...HEAD" && \
 	python3 scripts/check_commit_msg.py --commits "$$BASE..HEAD" && \
 	python3 -m unittest discover -s tests -t .
 
