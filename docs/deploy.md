@@ -40,19 +40,25 @@ Beide Jobs sind **manuell** — man entscheidet, wann deployt wird:
 
 | Job | wo | Wirkung |
 |---|---|---|
-| `deploy` | `main`-Push **oder** Tag-Pipeline | stabile Version, schaltet `current` um |
-| `deploy-alpha` | Feature-Branch / MR | `<nächste Version>-alpha.<Pipeline-IID>`, `current` bleibt |
+| `deploy` | **nur** Tag-Pipeline, manuell | deployt genau diesen Tag, schaltet `current` um |
+| `deploy-alpha` | Feature-Branch / MR, manuell | `<nächste Version>-alpha.<Pipeline-IID>`, `current` bleibt |
 
-**Warum zwei Auslöser für `deploy`:** ein Tag, den die Pipeline selbst per
-`release:`-Keyword anlegt, startet **keine** neue Pipeline (er entsteht mit `CI_JOB_TOKEN`).
-Ein *gepushter* Tag (`git push origin v0.2.0`) startet eine — deshalb hängt `deploy` an
-beidem:
+**main wird nicht deployt.** Der Branch kann weiterlaufen (Doku, Fixes), während ein Tag den
+auszuliefernden Stand festhält. Wer aus main deployt, weiß nie sicher, *welchen* Stand er
+gerade ausrollt — deshalb hängt `deploy` ausschließlich an `$CI_COMMIT_TAG`, und die Version
+ist der Tag ohne führendes `v`.
 
-    main-Push    release-tag legt v0.2.0 an -> im selben Lauf steht deploy ▶ bereit
-    Tag-Pipeline jemand pusht v0.2.0 (oder einen alten Tag) -> deploy ▶ deployt genau
-                 diesen Tag, ohne die Historie neu zu bewerten
-    Version      Tag-Pipeline: $CI_COMMIT_TAG ohne führendes v
-                 main-Pipeline: scripts/next_version.py --release
+Wie kommt man zu einer Tag-Pipeline? Der Job `release-tag` legt den Tag auf main
+automatisch an (per Releases-API) — dieser Vorgang startet **keine** neue Pipeline, sonst
+gäbe es eine Schleife. Also:
+
+    CI/CD -> Pipelines -> "New pipeline" -> Ref = v0.2.0 -> Run
+    danach im Lauf: job deploy ▶   (Tests laufen vorher mit, für genau diesen Tag)
+
+    oder von Hand:  git tag -a v0.3.0 -m "Release 0.3.0" && git push origin v0.3.0
+                    -> GitLab legt die Tag-Pipeline selbst an
+
+Beide Wege deployen den Tag, nie den Branch.
 
 Beide rufen `scripts/ci-deploy.sh <version>`: Bundle bauen, per `scp` zur Tankstelle, dort
 den Commit in den Objektbestand holen, den Baum entpacken und **dessen**
