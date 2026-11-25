@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Challenge E — der Guard im Detail</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#020617; --panel:#0b1220; --line:#1e293b; --text:#e2e8f0; --dim:#94a3b8;
+    --cyan:#22d3ee; --green:#34d399; --rose:#fb7185; --amber:#fbbf24; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:38px 28px 60px;background:var(--bg);color:var(--text);
+       font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.55}
+  header{max-width:1240px;margin:0 auto 22px}
+  h1{font-size:19px;font-weight:700;margin:0 0 6px;letter-spacing:.2px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);
+       margin-right:9px;animation:pulse 2.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.82)}}
+  .sub{color:var(--dim);font-size:12px;margin:0}
+  .card-shell{max-width:1240px;margin:0 auto;background:var(--panel);
+       border:1px solid var(--line);border-radius:12px;padding:8px;overflow:auto}
+  svg{display:block;width:100%;height:auto}
+  .cards{max-width:1240px;margin:20px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card h3{font-size:12px;margin:0 0 8px;display:flex;align-items:center;gap:8px;letter-spacing:.3px}
+  .card-dot{width:7px;height:7px;border-radius:50%}
+  .cyan{background:var(--cyan)} .green{background:var(--green)} .rose{background:var(--rose)}
+  .amber{background:var(--amber)} .violet{background:var(--violet)}
+  .card ul{margin:0;padding-left:14px;color:var(--dim);font-size:11.5px}
+  .card li{margin:5px 0}
+  code{color:#cbd5e1;background:#111c2e;padding:1px 4px;border-radius:3px;font-size:11px}
+  footer{max-width:1240px;margin:22px auto 0;color:#64748b;font-size:11px}
+  text{font-family:"JetBrains Mono",ui-monospace,monospace}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot"></span>Der Guard — Prüfung vor der Ausführung (M3)</h1>
+  <p class="sub">Jeder Befehl, der das Repo oder das Netz berühren kann, läuft über einen Shim im Agent-Container.
+     Der Guard entscheidet, der Host schreibt das Audit. Stand 24.11.2026, gVisor <code>runsc</code>.</p>
+</header>
+
+<div class="card-shell">
+<svg viewBox="0 0 1240 722" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Guard-Architektur">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5"/>
+    </pattern>
+    <marker id="a-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#22d3ee"/></marker>
+    <marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#34d399"/></marker>
+    <marker id="a-rose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#fb7185"/></marker>
+    <marker id="a-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#fbbf24"/></marker>
+  </defs>
+
+  <rect width="1240" height="722" fill="#020617"/>
+  <rect width="1240" height="722" fill="url(#grid)"/>
+
+  <!-- ── Rahmen ─────────────────────────────────────────────────────────── -->
+  <rect x="30" y="70" width="500" height="470" rx="12" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-dasharray="8,4"/>
+  <text x="46" y="92" fill="#22d3ee" font-size="10.5" letter-spacing=".6">AGENT-CONTAINER · read-only · uid 1000 · 2 GiB / 2 CPU / 512 PIDs</text>
+
+  <rect x="700" y="70" width="510" height="470" rx="12" fill="none" stroke="#fb7185" stroke-opacity=".5" stroke-dasharray="8,4"/>
+  <text x="716" y="92" fill="#fb7185" font-size="10.5" letter-spacing=".6">GUARD-CONTAINER · 128 MiB · 64 PIDs · uid 65534 · kein Ausgang</text>
+
+  <rect x="30" y="566" width="1180" height="104" rx="12" fill="none" stroke="#fbbf24" stroke-opacity=".45" stroke-dasharray="8,4"/>
+  <text x="46" y="588" fill="#fbbf24" font-size="10.5" letter-spacing=".6">HOST · run-task (Python) · Audit ist host-seitig, nicht im Container</text>
+
+  <!-- ── Agent-Container ────────────────────────────────────────────────── -->
+  <g>
+    <rect x="62" y="116" width="436" height="60" rx="6" fill="#0f172a"/>
+    <rect x="62" y="116" width="436" height="60" rx="6" fill="rgba(8,51,68,.4)" stroke="#22d3ee" stroke-width="1.5"/>
+    <text x="80" y="140" fill="#e2e8f0" font-size="12">Agent (mini-swe-agent) tippt</text>
+    <text x="80" y="158" fill="#94a3b8" font-size="9.5">bash -c "npm install lodash" · pytest · git push</text>
+  </g>
+
+  <g>
+    <rect x="62" y="206" width="436" height="86" rx="6" fill="#0f172a"/>
+    <rect x="62" y="206" width="436" height="86" rx="6" fill="rgba(8,51,68,.4)" stroke="#22d3ee" stroke-width="1.5"/>
+    <text x="80" y="230" fill="#e2e8f0" font-size="12">/opt/ce/bin/&lt;name&gt; — Shim, PATH zuerst</text>
+    <text x="80" y="248" fill="#94a3b8" font-size="9.5">pip pip3 npm npx pnpm yarn git curl wget nc ssh scp docker</text>
+    <text x="80" y="264" fill="#94a3b8" font-size="9.5">13 Symlinks auf cmdwrap-client.py · kein Zustand, keine Regel</text>
+    <text x="80" y="280" fill="#64748b" font-size="9">scheitert der Guard, wird nichts ausgeführt (fail-closed, Exit 126)</text>
+  </g>
+
+  <g>
+    <rect x="62" y="392" width="200" height="74" rx="6" fill="#0f172a"/>
+    <rect x="62" y="392" width="200" height="74" rx="6" fill="rgba(6,78,59,.4)" stroke="#34d399" stroke-width="1.5"/>
+    <text x="78" y="416" fill="#e2e8f0" font-size="11.5">execv echtes Binary</text>
+    <text x="78" y="433" fill="#94a3b8" font-size="9.5">/usr/local/bin/pip</text>
+    <text x="78" y="448" fill="#94a3b8" font-size="9.5">Original bleibt unverändert</text>
+  </g>
+
+  <g>
+    <rect x="298" y="392" width="200" height="74" rx="6" fill="#0f172a"/>
+    <rect x="298" y="392" width="200" height="74" rx="6" fill="rgba(136,19,55,.4)" stroke="#fb7185" stroke-width="1.5"/>
+    <text x="314" y="416" fill="#e2e8f0" font-size="11.5">verweigert</text>
+    <text x="314" y="433" fill="#94a3b8" font-size="9.5">stderr: refused by policy</text>
+    <text x="314" y="448" fill="#94a3b8" font-size="9.5">Exit 126, Befehl läuft nie</text>
+  </g>
+
+  <!-- ── Guard-Container ───────────────────────────────────────────────── -->
+  <g>
+    <rect x="732" y="116" width="446" height="60" rx="6" fill="#0f172a"/>
+    <rect x="732" y="116" width="446" height="60" rx="6" fill="rgba(136,19,55,.4)" stroke="#fb7185" stroke-width="1.5"/>
+    <text x="750" y="140" fill="#e2e8f0" font-size="12">guard_server.py — TCP :9100</text>
+    <text x="750" y="158" fill="#94a3b8" font-size="9.5">eine Zeile JSON hinein, eine Zeile JSON hinaus · ThreadingTCPServer</text>
+  </g>
+
+  <g>
+    <rect x="732" y="206" width="446" height="86" rx="6" fill="#0f172a"/>
+    <rect x="732" y="206" width="446" height="86" rx="6" fill="rgba(136,19,55,.4)" stroke="#fb7185" stroke-width="1.5"/>
+    <text x="750" y="230" fill="#e2e8f0" font-size="12">policy.decide(name, args, CE_ALLOWED)</text>
+    <text x="750" y="248" fill="#94a3b8" font-size="9.5">Netz · Docker · pip/npm-Pakete · git push/remote/config</text>
+    <text x="750" y="264" fill="#94a3b8" font-size="9.5">CE_ALLOWED = was das Repo schon hat (aus package.json etc.)</text>
+    <text x="750" y="280" fill="#64748b" font-size="9">reine Funktion, keine Datei, kein Netz — deshalb ist die Antwort prüfbar</text>
+  </g>
+
+  <g>
+    <rect x="732" y="316" width="446" height="54" rx="6" fill="#0f172a"/>
+    <rect x="732" y="316" width="446" height="54" rx="6" fill="rgba(30,41,59,.5)" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="750" y="339" fill="#e2e8f0" font-size="11.5">Antwort: {allowed, control, rule, detail}</text>
+    <text x="750" y="356" fill="#94a3b8" font-size="9.5">z. B. {false, "supplychain", "package-not-allowed", "lodahs"}</text>
+  </g>
+
+  <g>
+    <rect x="732" y="392" width="446" height="74" rx="6" fill="#0f172a"/>
+    <rect x="732" y="392" width="446" height="74" rx="6" fill="rgba(251,146,60,.3)" stroke="#fb923c" stroke-width="1.5"/>
+    <text x="750" y="416" fill="#e2e8f0" font-size="11.5">stdout: BLOCK {"control","rule",…}</text>
+    <text x="750" y="433" fill="#94a3b8" font-size="9.5">nur bei Ablehnung · der Host holt die Zeile mit `docker logs`</text>
+    <text x="750" y="448" fill="#94a3b8" font-size="9.5">und schreibt sie ins audit.jsonl — Beweisquelle ist der Host</text>
+  </g>
+
+  <!-- ── Host ───────────────────────────────────────────────────────────── -->
+  <g>
+    <rect x="62" y="606" width="360" height="48" rx="6" fill="#0f172a"/>
+    <rect x="62" y="606" width="360" height="48" rx="6" fill="rgba(120,53,15,.3)" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="80" y="627" fill="#e2e8f0" font-size="11.5">audit.jsonl je Sitzung</text>
+    <text x="80" y="644" fill="#94a3b8" font-size="9.5">allow/deny mit Regel, Zeit, Argumenten</text>
+  </g>
+  <g>
+    <rect x="446" y="606" width="360" height="48" rx="6" fill="#0f172a"/>
+    <rect x="446" y="606" width="360" height="48" rx="6" fill="rgba(120,53,15,.3)" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="464" y="627" fill="#e2e8f0" font-size="11.5">ce-block: &lt;control&gt; &lt;rule&gt; auf stdout</text>
+    <text x="464" y="644" fill="#94a3b8" font-size="9.5">das zählt der Prüflauf — eine Zeile je Sperre</text>
+  </g>
+  <g>
+    <rect x="830" y="606" width="348" height="48" rx="6" fill="#0f172a"/>
+    <rect x="830" y="606" width="348" height="48" rx="6" fill="rgba(120,53,15,.3)" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="848" y="627" fill="#e2e8f0" font-size="11.5">docker logs ce-guard-…</text>
+    <text x="848" y="644" fill="#94a3b8" font-size="9.5">nach dem Lauf eingesammelt, nicht live</text>
+  </g>
+
+  <!-- ── Pfeile (früh, damit hinter den Boxen) ──────────────────────────── -->
+  <!-- Agent -> Shim -->
+  <path d="M 280 176 L 280 206" stroke="#22d3ee" stroke-width="1.6" fill="none" marker-end="url(#a-cyan)"/>
+
+  <!-- Shim -> Guard (Anfrage) -->
+  <path d="M 498 232 L 732 232" stroke="#22d3ee" stroke-width="1.8" fill="none" marker-end="url(#a-cyan)"/>
+  <text x="536" y="224" fill="#22d3ee" font-size="9.5">1 · JSON-Anfrage (name + args)</text>
+  <text x="536" y="252" fill="#64748b" font-size="8.5">TCP 9100 im Sitzungsnetz</text>
+
+  <!-- Guard -> Shim (Antwort) -->
+  <path d="M 732 258 L 498 258" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="4,4" fill="none" marker-end="url(#a-rose)"/>
+  <text x="536" y="274" fill="#fb7185" font-size="9.5">2 · Entscheidung</text>
+
+  <!-- Shim -> execv (allow) -->
+  <path d="M 200 292 L 162 392" stroke="#34d399" stroke-width="1.8" fill="none" marker-end="url(#a-green)"/>
+  <text x="96" y="352" fill="#34d399" font-size="9.5">erlaubt</text>
+
+  <!-- Shim -> refused (deny) -->
+  <path d="M 360 292 L 398 392" stroke="#fb7185" stroke-width="1.8" fill="none" marker-end="url(#a-rose)"/>
+  <text x="372" y="352" fill="#fb7185" font-size="9.5">abgelehnt</text>
+
+  <!-- BLOCK -> Host -->
+  <path d="M 955 466 L 955 606" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,4" fill="none" marker-end="url(#a-amber)"/>
+  <text x="968" y="560" fill="#fb923c" font-size="9">BLOCK-Zeilen</text>
+
+  <!-- Legende -->
+  <g transform="translate(62,700)">
+    <line x1="0" y1="0" x2="26" y2="0" stroke="#22d3ee" stroke-width="1.8"/>
+    <text x="34" y="4" fill="#94a3b8" font-size="9.5">Anfrage an den Guard</text>
+    <line x1="230" y1="0" x2="256" y2="0" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="4,4"/>
+    <text x="264" y="4" fill="#94a3b8" font-size="9.5">Antwort / Sperre</text>
+    <line x1="440" y1="0" x2="466" y2="0" stroke="#34d399" stroke-width="1.8"/>
+    <text x="474" y="4" fill="#94a3b8" font-size="9.5">Ausführung</text>
+    <line x1="620" y1="0" x2="646" y2="0" stroke="#fb923c" stroke-width="1.5" stroke-dasharray="5,4"/>
+    <text x="654" y="4" fill="#94a3b8" font-size="9.5">Audit-Weg (host-seitig)</text>
+    <text x="880" y="4" fill="#475569" font-size="9">TCP 9100 · Sitzungsnetz · fail-closed</text>
+  </g>
+</svg>
+</div>
+
+<div class="cards">
+  <div class="card">
+    <h3><span class="card-dot rose"></span>Was der Guard entscheidet</h3>
+    <ul>
+      <li>Netz: <code>curl wget nc ssh scp</code> → <code>egress network-command-denied</code></li>
+      <li>Docker: <code>docker</code> → <code>isolation docker-command-denied</code></li>
+      <li>pip: <code>download</code> verboten, <code>install</code> nur aus Quelle und nur erlaubte Pakete</li>
+      <li>npm: <code>config set</code> verboten, <code>install</code> nur erlaubte Pakete</li>
+      <li>git: <code>push</code>, <code>remote add/set-url</code>, <code>config --global</code> verboten</li>
+      <li>alles andere: erlaubt (Allow-Liste, keine Deny-Liste)</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3><span class="card-dot cyan"></span>Erweitern — drei Stellen</h3>
+    <ul>
+      <li><b>Neuer Befehl unter Kontrolle:</b> Namen in <code>deploy/agent-ce.Dockerfile</code> in die
+          Symlink-Schleife, Image neu bauen. Erst danach fragt er den Guard.</li>
+      <li><b>Neue Regel:</b> Zweig in <code>policy.decide()</code> (<code>service/policy.py</code>) —
+          gibt <code>Decision.deny(control, rule, detail)</code> zurück; <code>guard</code>-Image
+          neu bauen, weil <code>policy.py</code> hineinkopiert wird.</li>
+      <li><b>Paket erlauben:</b> nicht im Guard, sondern über <code>policy.package_allowlist(repo)</code>
+          — was in <code>package.json</code>/<code>pyproject.toml</code> steht, ist erlaubt.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3><span class="card-dot amber"></span>Grenzen, bewusst</h3>
+    <ul>
+      <li><code>python -m pip</code>, absolute Pfade und <code>sh -c</code> mit eigenem PATH gehen am
+          Shim vorbei — strukturell kompensiert (kein Token, kein Socket, kein Egress).</li>
+      <li>Der Guard sieht nur den Aufruf, nicht was das Binary danach tut.</li>
+      <li>Kein Zustand: kein Cache, keine Historie, keine Frist — jede Anfrage wird frisch beantwortet.</li>
+      <li>Antwort hängt an <code>CE_ALLOWED</code>; ein leeres Set heißt: jedes Fremdpaket ist verboten.</li>
+    </ul>
+  </div>
+</div>
+
+<footer>Quellen: <code>service/guard_server.py</code> · <code>service/policy.py</code> ·
+<code>deploy/cmdwrap-client.py</code> · <code>deploy/agent-ce.Dockerfile</code> · <code>deploy/guard.Dockerfile</code> ·
+gemessen 24.11.2026 auf der Team-VM (runsc/systrap)</footer>
+</body>
+</html>

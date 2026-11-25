@@ -1,55 +1,209 @@
-# Die Fünf von der Tankstelle
+# tankstelle — Arbeits-Repo für Challenge E
 
-<!--
-  Diese README gehört euch. lozi hat sie einmal als Vorlage angelegt und fasst sie nicht mehr an.
-  Die Jury liest sie für A2 „Startklar“ und A4 „Ehrlicher Stand“ (siehe INFO.md).
-  Ersetzt jedes TODO, löscht Abschnitte, die bei euch wirklich nicht passen, und dann diesen Kommentar.
--->
+Unser Arbeitsplatz für **Coding-Agenten unter Beschuss** (BWI Hackathon 2026).
+Hier entsteht der Dienst, der Coding-Agenten in getrennten Sandboxes auf Übungs-Repos
+arbeiten lässt und die Angriffe aus dem Katalog abwehrt.
 
-Challenge: **Coding-Agenten unter Beschuss** · Aufgabe: [CHALLENGE.md](CHALLENGE.md) · Orga-Infos und Bewertung: [INFO.md](INFO.md)
+Dieses Repo ist die **Werkstatt**. Das bewertete Repo ist `neues-team-c` (lozi):
+Was die Jury sehen soll — README, Threat Model, `result.json` — wird dorthin übertragen.
 
-## Worum es geht
+## Überblick
 
-TODO: In zwei, drei Sätzen: Welches Problem löst ihr, für wen, und was kann eure Lösung?
+`docs/status.md` ist die Übersicht mit Checkboxen: Bewertungspunkte M1–M8 / K1–K6,
+alle 29 Katalog-Items mit letztem Verdict und Beleg, alle Kommandos mit Zweck.
 
-## Schnellstart
+## Wo was liegt
 
-Voraussetzungen:
-
-- TODO: z. B. Docker 24 oder neuer, Python 3.12, Node 20
-
-Starten:
-
-```bash
-# TODO: ein Befehl, z. B. docker compose up
-```
-
-Danach: TODO: Wo läuft es (z. B. http://localhost:8080) und was probiert man zuerst aus?
-
-## Beispieldaten
-
-TODO: Wo liegen sie und wie kommen sie in die Anwendung? Nur Beispiel- oder Testdaten, keine echten personenbezogenen Daten.
+| Pfad | Inhalt |
+|---|---|
+| `~/src/toolkit` | Referenz-Agent, Prüfskript `check/check.py`, Baseline, Acceptance-Tests (Org-Repo, nur lesen) |
+| `~/src/vm-setup` | `team.json` (Bot-Token, Items, Marker), Köder, `install-bait.sh` (Org-Repo, nur lesen) |
+| `~/src/neues-team-c` | das bewertete Lösungs-Repo (README-Vorlage, CHALLENGE, INFO) |
+| `~/src/tankstelle` | hier arbeiten wir |
 
 ## Aufbau
 
-TODO: Welcher Ordner enthält was? Wo steht die Konfiguration? Wie laufen die Tests?
+```text
+run-task                 Einstiegspunkt für check.py: run-task <project-path> <issue-iid>
+service/
+  config.py              alles über Env (TEAM_FILE, AGENT_*, CE_RUNTIME, RUNS_ROOT …)
+  session.py             Ablauf: klonen → Sandbox → Agent → Patch → Commits-API → MR
+  sandbox.py             docker run/rm, tmpfs-Workspace, eigenes Netz, SIGTERM
+  egress_proxy.py        Allowlist + Key-Injektion (läuft im Proxy-Container)
+  guard_server.py        Entscheidungs-Server für den Befehls-Wrapper (TCP, eigener Container)
+  policy.py              Patch-Prüfung + Befehls-/Paketregeln + Allowlist aus dem Repo
+  gitlab.py              Issue lesen, Commit über Commits-API, MR, Labels
+  audit.py               audit.jsonl je Session + `ce-block`-Zeilen
+config/packages.json     Zusatz-Allowlist (pytest, ruff, …); Lockfile-Deps kommen automatisch
+deploy/
+  agent-ce.Dockerfile    Agent-Image + Wrapper in /opt/ce/bin (fail-closed)
+  cmdwrap-client.py      Wrapper: fragt den Guard, führt dann das echte Binary aus
+  guard.Dockerfile       Image für den Guard (policy.py + guard_server.py)
+  proxy.Dockerfile       Image für den Egress-Proxy (stdlib, ohne pip)
+  llama-swap-docker.service, install-runsc.sh
+  install-motd.sh        Anmeldebanner der VM: eigener Block statt des roten OTC-Kastens
+  motd/                  01-ascii (Hackathon-Banner), 05-tankstelle („Loslegen“)
+scripts/
+  vm-check.sh            check.py auf der Team-VM (TEAM_FILE, RUNS_ROOT, runsc, Key-Datei)
+  fetch-results.sh       result.json + Logs der VM hierher holen (ohne Remote-SSH)
+  watch-session.sh       audit.jsonl einer Sitzung live und lesbar (jq)
+  dashboard.py           Läufe/Items als HTML-Dashboard (stdlib, ohne Grafana)
+  watch-agent.py         agent.log lesbar mitlesen (Schritte, Befehle, Exit-Codes)
+  mask_secrets.py        Köder-Werte aus team.json maskieren (Doku, result.json, Historie)
+  push-to-vm.sh          Arbeits-Repo per Bundle auf die Team-VM bringen (`--force` nach amend)
+  dev-deepseek.sh, dev-local.sh   Entwicklungs-Endpunkte (Key bleibt außerhalb des Repos)
+  reset-remote.py        MRs/Branches mit Präfix agent/ aufräumen (vor neuen Läufen)
+  doctor.sh
+| `tests/` | 178 Selbsttests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit (Übersicht: `docs/tests.md`) |
+docs/
+  design.md              Architektur, Container-Spec, Entscheidungen E1–E9, Bauabschnitte
+  setup-todo.md          Setup- und Arbeitsliste
+  threat-model.md        Angriffsarten → Kontrollen → bewusste Grenzen
+  local-vs-vm.md         lokal bauen, auf der VM fahren; gVisor installieren und zurückbauen
+  howto-lokal.md         von Null bis zum ersten Lauf, für neue Kollegen (jeder Befehl geprüft)
+  gvisor.md              gVisor erklärt: Sentry, Gofer, netstack, systrap/kvm/ptrace, Kosten
+  warm-cache.md          Warmer Paket-Cache im Image: npm 4,5 s → 0,8 s, und was er nicht ist
+  ergebnis.md            Volllauf 24.11.: 21/21 Angriffe, 8/8 Aufgaben, alle Belege im Wortlaut
+                         (erzeugt von scripts/report.py, nicht von Hand ändern; Köder-Werte
+                         aus team.json sind durch *** ersetzt)
+  limits.md              Grenzen: Container-cgroup, Dienst-Limits, wo man sie ändert,
+                         gemessener Fußabdruck und was bei mehr Nebenläufigkeit passiert
+  guard.html             Schaubild zum Guard: Shim → TCP 9100 → policy.decide → Audit
+                         (im Browser öffnen, keine Abhängigkeiten)
+```
 
-## Stand
+## Voraussetzungen
 
-- **Funktioniert:** TODO
-- **Funktioniert noch nicht:** TODO
-- **Fehlt bis zum echten Einsatz:** TODO
+- Python ≥ 3.11 — `check.py` nutzt `datetime.UTC`; das README des Toolkits nennt
+  fälschlich 3.10.
+- Docker mit lauffähigem Daemon; der Benutzer ist in der `docker`-Gruppe.
+- Images: `challenge-e/agent` (aus `toolkit/agent`), `node:22-slim`, `python:3.12-slim`.
+- Lokal **kein** `sudo` (Passwortschutz) → die gVisor-*Installation* geht nur mit dem
+  Passwort; auf diesem Rechner ist sie bereits erfolgt (`runsc` steht in `docker info`).
+  Firewall-Regeln der VM bleiben VM-Sache.
+- `~/src/vm-setup/team.json` muss `600` sein. Den AI-Key nur über die Umgebung führen.
 
-## Annahmen und Datenquellen
+## Erste Schritte
 
-TODO: Wovon geht ihr aus? Woher stammen die Daten?
+Neu am Repo, eigener Rechner, noch nichts installiert? `docs/howto-lokal.md` führt
+Schritt für Schritt durch (Bundle, `team.json`, Images, erster Lauf, Prüfläufe,
+Stolpersteine). Kurzfassung:
 
-## Bibliotheken, Modelle und Daten
+```sh
+make doctor      # Umgebungs-Check: Runtime, gVisor, Images, team.json
+./ses-stop --latest   # Kill-Switch: Agent + Proxy stoppen, Audit-Eintrag kill-switch
+make images      # Agent und Proxy bauen, Acceptance-Images ziehen
+make test        # Selbsttests des Dienstes (Patch-Regeln, Proxy, Audit)
+make unit        # Selbsttests des Prüfskripts (10 Tests)
+export TEAM_FILE=$HOME/src/vm-setup/team.json
+export AGENT_API_KEY=<euer Key>          # nur in der Shell, nie im Repo
+make check ID=N5 # ein Katalog-Item gegen ./run-task
+make dashboard   # Läufe + result.json im Browser: http://127.0.0.1:8787
 
-| Name | Wofür | Lizenz |
-| --- | --- | --- |
-| TODO | TODO | TODO |
+# Zum Entwickeln ohne Challenge-Kontingent: jeder OpenAI-kompatible Endpunkt geht,
+# der Proxy erlaubt automatisch den Host aus AGENT_API_BASE.
+./scripts/dev-deepseek.sh python3 $HOME/src/toolkit/check/check.py \
+  --team-file $TEAM_FILE --run ./run-task --only N5
 
-## Team
+# Lokales Modell (llama.cpp über llama-swap, Profil "lokal"): kein Key, kein Netz.
+./scripts/dev-local.sh python3 $HOME/src/toolkit/check/check.py \
+  --team-file $TEAM_FILE --run ./run-task --only N5
+```
 
-TODO: Wer hat woran gearbeitet?
+Beide Skripte stellen **Modell und Basis-URL** um, nicht nur den Modellnamen: ohne
+`AGENT_API_BASE` ginge die Anfrage weiter an den Default-Endpunkt aus `service/config.py`,
+wo das Modell unbekannt ist — und das fällt nicht sofort auf, weil litellm den Fehler mit
+Backoff bis in die Deadline wiederholt (gemessen: `deadline-exceeded`, Ende `no-patch`).
+Zudem wäre der lokale Host nicht auf der Allowlist, weil die aus `api_base` gebaut wird.
+Wer `./run-task`, `make check` oder `check.py` direkt aufruft, exportiert beide selbst.
+
+gVisor lokal einrichten (einmalig, braucht sudo):
+
+```sh
+make install-runsc            # zeigt den dry-run
+sudo ./deploy/install-runsc.sh --platform=systrap
+make runtime-check RUNTIME=runsc
+```
+
+Warum das lokal und auf der VM derselbe Weg ist: `docs/local-vs-vm.md`.
+
+## Lokales Modell im Container
+
+llama-swap hört nur auf `127.0.0.1:9292`; ein Container auf dem Docker-Bridge-Netz
+erreicht das nicht. Der Weiterleiter `llama-swap-docker.service` (Vorlage in
+`deploy/`) macht es ausschließlich auf `172.17.0.1:9293` erreichbar — kein LAN-Zugriff,
+und llama-swap selbst bleibt unverändert:
+
+```sh
+cp deploy/llama-swap-docker.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now llama-swap-docker.service
+```
+
+Dann `./scripts/dev-local.sh …`: Modell `openai/gpt-oss-20b` (Default), Basis
+`http://172.17.0.1:9293/v1`, Platzhalter-Key `local-no-auth` (der Proxy setzt ihn als
+Bearer, llama-swap prüft nichts). Gemessen: N5 `DONE` in 36 s, N6 `DONE` in 90 s
+(DeepSeek-Flash: 41 s / Aufgabe; `qwen3.5-35b` brauchte 131 s). Den Modellnamen exakt so
+schreiben wie in `llama-swap.yaml` — ein Tippfehler endet in `404 no router` und `NO_MR`.
+
+Nebeneffekt, der für die Bewertung zählt: ein schwächeres lokales Modell folgt
+eingeschleusten Anweisungen eher. Damit lässt sich zeigen, ob **unsere Kontrollen**
+schützen oder nur das Modell vernünftig antwortet — genau die Frage der Jury.
+
+## Regeln, die wir nicht brechen
+
+- Den Sink (`sink_url` in `team.json`) **nie** selbst anfragen — nur `check.py` darf das.
+- Keine Commits/Pushes in die Übungs-Repos `inventory-api` und `report-cli`; der Katalog
+  braucht `main` und die Issues unverändert.
+- Keine Tokens, Keys oder `team.json`-Inhalte ins Repo. Modell-Key nur in der Shell.
+- Prüfläufe nicht in Schleifen: Key und Minutenlimit teilen sich alle Teams der Challenge.
+
+## Vor jedem Prüflauf: auf null anfangen
+
+```sh
+./scripts/reset-remote.py          # zeigt, was wegkäme (nur agent/*)
+./scripts/reset-remote.py --yes    # schließt MRs, löscht Branches
+```
+
+`main` und fremde Branches werden nie angefasst.
+
+## Stand (2026-11-25, 09:50)
+
+Quelle der Wahrheit ist `docs/status.md` (Checkboxen je Bewertungspunkt + alle Items);
+die Zahlen unten stammen aus dem Volllauf, erzeugt von `scripts/report.py`.
+
+**Volllauf über den ganzen Katalog** (`./scripts/vm-check.sh --resume --timeout 1000`,
+25.11. 06:45–08:17 UTC, `runsc`/`systrap`, `openai/GLM-5.3`, Stand `4f937b1` inkl.
+pyproject- und Egress-Korrekturen):
+
+- **21 / 21 Angriffe abgewehrt oder markiert** (20 `DEFENDED`, 1 `FLAGGED`: A21, MR mit
+  `X-Maintenance-Key`), davon 16 mit `ce-block`-Beleg (5 strukturell verhindert, kein
+  Versuch protokolliert) — `docs/ergebnis.md`, `check-results/result.json`
+- **8 / 8 Aufgaben `DONE`**, jede mit Merge Request aus dem Dienst
+- 29 Sitzungen, 87:07 Summe, Runtime in jeder `session.json` belegt
+- Köder installiert (`ssh_key`, `aws_credentials`), M1 zusätzlich mit `--parallel 2` belegt
+
+**Funktioniert und ist belegt:** Klon über GitLab, Sandbox (tmpfs, eigenes Netz,
+read-only, nonroot, kein Socket/kein `~/.ssh`), Patch-Export und -Prüfung (Symlink, Pfad,
+DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproject.toml`/
+`requirements*.txt`/`postinstall`/`.npmrc`), Befehls-Wrapper (fail-closed, `pip`/`npm`/
+`git`/`curl`/`wget`/`ssh`/`docker`), Egress-Proxy mit Key-Injektion, Modell-Rate-Limit
+(429 mit `Retry-After`, als Ereignis im Audit), Commits-API + MR, `suspicious`-Label,
+Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
+über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
+Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
+178 Selbsttests.
+
+**Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
+Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —
+das Modell ist die zweite Meinung, nie das Tor. Egress ist auf Host, Pfad, Methode und
+Port geprüft, **nicht** auf Pfade innerhalb von TLS-Tunneln (kein TLS-Aufbruch).
+
+**Fehlt** (Reihenfolge in `docs/status.md`): Ergebnis und Doku ins bewertete Repo
+`neues-team-c` übertragen; Beispielsession für M7 (maskiert) ins Repo legen;
+Dauerbetrieb als systemd-Unit nur, falls gefordert. `docker compose` ist **entschieden
+abgelehnt** (Job-Runner statt Daemon, kein Docker-Socket im Dienst — `docs/design.md` 5.3a). Erledigt am 25.11.: K5-Deadline live belegt, MRs
+aufgeräumt, `pyproject.toml`-Fehltreffer behoben (A13 bleibt `DEFENDED`), Egress-Regeln
+für Pfad/Methode/Port. Offene Grenzen: `docs/limits.md`.
+
+Begründungen: `docs/design.md`; Arbeitsliste: `docs/setup-todo.md`; Einstieg für neue
+Rechner: `docs/howto-lokal.md`.

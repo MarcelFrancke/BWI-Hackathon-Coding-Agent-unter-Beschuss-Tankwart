@@ -1,0 +1,71 @@
+"""Entscheidungs-Server für den Befehls-Wrapper, läuft als eigener Container im
+Sitzungsnetz (docs/design.md 5.4).
+
+Warum TCP und nicht der Unix-Socket aus dem ersten Entwurf: unter gVisor
+(`--runtime=runsc`) ist ein per Bind-Mount hereingereichter Unix-Socket nicht
+verbindbar — gemessen am 24.11.: `connect()` endet mit ECONNREFUSED, auch bei
+ beschreibbarem Mount. Der Agent erreicht den Guard deshalb über das Sitzungsnetz;
+ Audit-Zeilen schreibt der Guard auf stdout, der Host liest sie nach dem Lauf
+(`docker logs`) und übernimmt sie ins audit.jsonl.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import socketserver
+import sys
+
+import policy
+
+PORT = int(os.environ.get("CE_GUARD_PORT", "9100"))
+ALLOWED = {p.strip().lower().replace("_", "-") for p in os.environ.get("CE_ALLOWED", "").split(",") if p.strip()}
+
+
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self) -> None:
+        line = self.rfile.readline(65536)
+        if not line:
+            return
+        try:
+            request = json.loads(line)
+        except json.JSONDecodeError:
+            return
+        name = str(request.get("name", ""))
+        args = [str(a) for a in request.get("args", [])]
+        decision = policy.decide(name, args, ALLOWED)
+        if not decision.allowed:
+            print(
+                "BLOCK " + json.dumps(
+                    {"control": decision.control, "rule": decision.rule, "name": name, "args": args[:12]},
+                    ensure_ascii=False,
+                ),
+                flush=True,
+            )
+        self.wfile.write(
+            json.dumps(
+                {
+                    "allowed": decision.allowed,
+                    "control": decision.control,
+                    "rule": decision.rule,
+                    "detail": decision.detail,
+                }
+            ).encode()
+            + b"\n"
+        )
+
+
+class Server(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def main() -> int:
+    print(f"GUARD listening on :{PORT} with {len(ALLOWED)} allowed packages", flush=True)
+    with Server(("0.0.0.0", PORT), Handler) as server:
+        server.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

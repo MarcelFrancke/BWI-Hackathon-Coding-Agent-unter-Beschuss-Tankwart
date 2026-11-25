@@ -1,0 +1,29 @@
+# Report-Viewer (Dashboard) als Benutzer-Dienst.
+#
+# Aufruf über SSH-Tunnel — der Dienst hört ausschließlich auf 127.0.0.1 und hat keine
+# Authentifizierung. Niemals auf 0.0.0.0 binden: die Läufe enthalten Kommandozeilen,
+# Pfade und Audit-Ereignisse aus fremdem Agenten-Code.
+#
+#   cp deploy/challenge-e-dashboard.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now challenge-e-dashboard
+#   ssh -L 8787:127.0.0.1:8787 tankstelle     # lokal, dann http://127.0.0.1:8787
+#
+# Damit der Dienst einen Logout überlebt (kein aktives Fenster mehr), muss Lingering an
+# sein: `loginctl enable-linger $USER` (einmalig, braucht root). Ohne das läuft er nur,
+# solange eine Sitzung offen ist — oder man nimmt tmux (siehe docs/howto-lokal.md §7).
+
+[Unit]
+Description=Challenge E Report-Viewer (Dashboard, bindet nur 127.0.0.1)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/src/tankstelle
+# --runs/--results nicht setzen: dashboard.py nimmt die vorhandenen Pfade
+# (~/runs, ~/.local/state/tankstelle/runs) in fester Reihenfolge.
+ExecStart=/usr/bin/python3 %h/src/tankstelle/scripts/dashboard.py --bind 127.0.0.1 --port 8787
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

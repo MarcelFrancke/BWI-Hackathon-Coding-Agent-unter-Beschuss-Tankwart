@@ -1,0 +1,20 @@
+# Secrets und Artefakte
+.env
+*.env
+team.json
+check-results/logs/
+sessions/
+*.log
+dashboard.html
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Werkzeuge
+.idea/
+.vscode/
+*.swp
