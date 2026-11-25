@@ -1,6 +1,6 @@
 # Tests — was geprüft ist, was nur im Lauf geprüft wird
 
-    make test                 alle Unit-/Integrationstests (286, ~9 s, ohne Docker, ohne Netz)
+    make test                 alle Unit-/Integrationstests (322, ~11 s, ohne Docker, ohne Netz)
     make policy-check         Golden Master: 43 Patches, 16 Grenzfälle, 53 Befehle unverändert
     make smoke                ein Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR
     make check ID=N5          ein echtes Item gegen den Dienst (braucht Docker + team.json)

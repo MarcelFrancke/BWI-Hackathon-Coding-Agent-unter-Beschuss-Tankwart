@@ -29,7 +29,7 @@ import sys
 TAG = re.compile(r"^v?(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)$")
 HEADER = re.compile(r"^(?P<type>[a-z]+)(?:\((?P<scope>[^)]*)\))?(?P<bang>!)?:\s")
 BREAKING_FOOTER = re.compile(r"^BREAKING[ -]CHANGE:", re.MULTILINE)
-GENERATED = re.compile(r"^(Merge |Revert \"|fixup! |squash! |amend! )")
+GENERATED = re.compile(r"^(Merge |Revert \"|fixup! |squash! |amend! |docs\(changelog\): )")
 
 
 def git(*args: str) -> str:

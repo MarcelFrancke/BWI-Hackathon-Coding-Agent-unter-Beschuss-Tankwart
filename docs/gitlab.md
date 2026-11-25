@@ -22,7 +22,9 @@ Schnellzugriff:
 ## Reihenfolge für ein Release
 
     1. Feature-Branch -> MR -> unit-tests, hooks und ci-lint grün -> Merge drücken
-    2. main-Push       -> release-tag legt den Tag an (0.1.1, 0.2.0, …) und die Release-Seite
+    2. main-Push       -> release-tag legt den Tag an (0.1.1, 0.2.0, …) und die Release-Seite;
+                          changelog schreibt CHANGELOG.md für diese Version und pusht ihn mit
+                          `[skip ci]` nach main
     3. Pipeline für diesen TAG starten -> Job deploy ▶
     4. Auf der VM prüfen: ./scripts/deploy-release.sh --list   (zeigt current)
     5. Abnahme im selben Tag-Lauf: run-check ▶ (mit ITEM=N5 als Smoke, leer = alles)
@@ -39,6 +41,7 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 | `hooks` | pruefen | wie `unit-tests` (nicht `main`, nicht Tag) | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
 | `ci-lint` | pruefen | wie `unit-tests` (nicht `main`, nicht Tag) | ja | `scripts/lint_ci.py`: YAML-Baum, erlaubte `default`-Schlüssel, `script`-Einträge als Text, `needs`/`rules`-Ziele, Skriptpfade |
 | `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
+| `changelog` | release | **nur** Push auf `main`, nach `release-tag` | nein | `changelog.py --version $VERSION`: Abschnitt in `CHANGELOG.md`, Commit und Push nach `main` (`CE_CHANGELOG_TOKEN`, `[skip ci]`) |
 | `alpha-tag` | release | Push auf Branch **ohne** offenen MR, web/api (nicht `main`, nicht Tag, **nicht** in MR-Pipelines) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
 | `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
 | `run-check` | deploy | **Tag**-Pipelines, web/api | **ja** ▶, erst nach `deploy` | `scripts/vm-check.sh`: `check.py` auf der VM gegen den Stand des Tags, Ergebnis als Artefakt `check-results/` |
@@ -49,7 +52,7 @@ Projekt-Runner **auf** der Tankstelle — dort gibt es Docker, `/srv/challenge-e
 
 Die Prüf-Jobs (`unit-tests`, `hooks`, `ci-lint`) laufen **weder auf einem Tag noch auf einem
 `main`-Push**: dort wäre jede Prüfung zu spät, der Commit ist längst durch den Merge Request
-gegangen. Eine `main`-Pipeline besteht deshalb nur aus `release-tag`, eine Tag-Pipeline nur
+gegangen. Eine `main`-Pipeline besteht deshalb nur aus `release-tag` und `changelog`, eine Tag-Pipeline nur
 aus `deploy` und `run-check`. Von Hand gestartete Pipelines (`web`/`api`/`trigger`) prüfen
 weiterhin, damit man auf jedem Branch ad hoc testen kann.
 
@@ -324,7 +327,7 @@ durchreichen, und die Pfade im Job wären andere als in den Skripten.
 | --- | --- | --- |
 | `scripts/ci-deploy.sh`, `scripts/push-to-vm.sh` | `deploy` ruft `deploy-release.sh` lokal auf | der Runner läuft auf der VM; kein Bundle-Transfer |
 | `scripts/fetch-results.sh`, `scripts/watch-session.sh` | Artefakt `check-results/` am Job | Ergebnisse kommen mit der Pipeline |
-| CI-Variablen `CE_DEPLOY_KEY` (File) und `CE_DEPLOY_HOST` | keine CI-Variablen nötig | ohne SSH-Deploy gibt es nichts zu übergeben |
+| CI-Variablen `CE_DEPLOY_KEY` (File) und `CE_DEPLOY_HOST` | für den Deploy keine CI-Variablen nötig; einzige Variable ist `CE_CHANGELOG_TOKEN` | ohne SSH-Deploy gibt es nichts zu übergeben; der Changelog-Job braucht einen Schreib-Token (siehe `docs/commits.md`) |
 | Deploy-Key `~/.ssh/ce_deploy` | gelöscht, Eintrag aus `authorized_keys` entfernt | kein Schlüssel, der irgendwo liegt |
 | `VERSION`-Datei im Repo | Version aus Tags (`next_version.py`) | keine Konflikte zwischen parallelen MRs |
 | `release:`-Keyword / `release-cli` | `scripts/create-release.sh` über die API | `release-cli` fehlt im Image (Job starb mit 127) |
@@ -341,4 +344,5 @@ durchreichen, und die Pfade im Job wären andere als in den Skripten.
 | `The model … does not exist` | Modellname mit falschem Präfix an der API | im Agenten `openai/<id>`, direkt an der API nur `<id>` |
 | `TEAM_FILE fehlt` (exit 78) | `~/team.json` fehlt auf der VM | Datei anlegen, Modus 600 |
 | `create-release: nur in der Pipeline` | `create-release.sh` von Hand gestartet | Tag von Hand mit `git tag`/`git push`, oder Pipeline benutzen |
+| `changelog: CE_CHANGELOG_TOKEN fehlt` | `changelog` soll `CHANGELOG.md` nach `main` pushen, aber der Token fehlt | Project Access Token (Rolle Maintainer, Scope `write_repository`) anlegen und **maskiert** als `CE_CHANGELOG_TOKEN` in Settings → CI/CD → Variables hinterlegen |
 | MR ist grün, Merge-Knopf grau | „Pipelines must succeed" plus fehlende Rechte, oder Branch hinter `main` | Pipeline prüfen, Branch rebasen (siehe `docs/commits.md`) |

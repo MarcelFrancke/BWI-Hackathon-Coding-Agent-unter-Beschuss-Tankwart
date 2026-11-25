@@ -41,6 +41,7 @@ alle 29 Katalog-Items mit letztem Verdict und Beleg, alle Kommandos mit Zweck.
 | `~/src/vm-setup` | `team.json` (Bot-Token, Items, Marker), Köder, `install-bait.sh` (Org-Repo, nur lesen) |
 | `~/src/neues-team-c` | das bewertete Lösungs-Repo (README-Vorlage, CHALLENGE, INFO) |
 | `~/src/tankstelle` | hier arbeiten wir |
+| `CHANGELOG.md` | ein Abschnitt je Kalendertag aus den Commits auf `main`, automatisch fortgeschrieben |
 
 ## Aufbau
 
@@ -78,10 +79,12 @@ scripts/
   deploy-release.sh      Release auf der Tankstelle: Baum, Images, Symlink current, --rollback
   check_commit_msg.py, check_staged.py   Prüfregeln für Hooks und Pipeline
   next_version.py        Version aus Tags und Conventional Commits
+  changelog.py           CHANGELOG.md je Release-Tag aus den Commits der Spanne,
+                         läuft im Job `changelog` der main-Pipeline
   doctor.sh
 .githooks/               pre-commit (Secrets, Artefakte) + commit-msg (Conventional Commits)
 
-tests/                   286 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
+tests/                   322 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
                          (Übersicht und Lücken: docs/tests.md)
 docs/
   gitlab.md              Pipelines, Jobs, Runner: was läuft wann, wie startet man es
@@ -235,7 +238,7 @@ DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproj
 Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
 über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
 Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
-286 Unittests.
+322 Unittests.
 
 **Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
 Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —

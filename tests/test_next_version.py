@@ -97,6 +97,17 @@ class EndToEndTest(unittest.TestCase):
         version, _ = nv.next_version()
         self.assertEqual(f"{version}-alpha.1234", "0.2.0-alpha.1234")
 
+    def test_changelog_commit_hebt_die_version_nicht(self):
+        # Die Pipeline schreibt nach jedem Release CHANGELOG.md und pusht den Commit
+        # auf main. Er darf das naechste Release nicht selbst um ein PATCH heben.
+        self.git("init", "-q")
+        self.commit("feat: erster Aufbau")
+        self.git("tag", "0.1.0")
+        self.commit("docs(changelog): Eintrag fuer 0.1.0")
+        self.assertEqual(nv.next_version()[0], "0.1.1")   # nicht 0.1.2
+        self.commit("docs: echte Doku")
+        self.assertEqual(nv.next_version()[0], "0.1.1")
+
 
 if __name__ == "__main__":
     unittest.main()
