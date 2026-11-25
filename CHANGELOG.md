@@ -8,6 +8,61 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.9.1 — 2026-11-25
+
+### Behoben
+
+- `changelog`: ohne Push-Token vor dem Commit abbrechen (`24fc13a`)
+
+## 0.9.0 — 2026-11-25
+
+### Neu
+
+- `ci`: RUN_ONLY erlaubt Tag-Pipelines ohne Deploy (`f76d2dc`)
+
+### Doku
+
+- `gitlab`: Nebenwirkung paralleler Laeufe auf ~/src/tankstelle (`e2f5577`)
+
+## 0.8.1 — 2026-11-25
+
+### Behoben
+
+- `ci`: Changelog-Job nimmt VERSION als Variable, nicht als Datei (`572b924`)
+
+## 0.8.0 — 2026-11-25
+
+### Neu
+
+- `ci`: Alpha-Teilmengen parallel, Laeufe auf ihre Version gepinnt (`d7e6c73`)
+
+### Doku
+
+- `ci`: PARALLEL gruppiert nur N*, Angriffe laufen zuerst allein (`b55d092`)
+
+## 0.7.1 — 2026-11-25
+
+### Behoben
+
+- `changelog`: nur stabile Releases, Vorabversionen ablehnen (`4b0f777`)
+
+## 0.7.0 — 2026-11-25
+
+### Neu
+
+- `ci`: Changelog-Job schreibt CHANGELOG.md nach jedem Release (`656b3f7`)
+
+### Doku
+
+- `commits`: Changelog-Token und Protected-Branch-Einstellung (`8ecd19a`)
+- Changelog-Weg ueber die Pipeline beschreiben (`2f063af`)
+
+## 0.6.3 — 2026-11-25
+
+### Doku
+
+- `status`: Uebergabe — Deploy 0.6.x und Volllauf offen (`847dccd`)
+
 ## 0.6.2 — 2026-11-25
 
 ### Behoben
