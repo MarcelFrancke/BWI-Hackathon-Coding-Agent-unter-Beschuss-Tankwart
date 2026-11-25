@@ -67,16 +67,33 @@ fi
 echo "Bundle $BRANCH ($(echo "$COMMIT" | cut -c1-8)) für Release $VERSION"
 git bundle create "$BUNDLE" --all >/dev/null
 
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
+# Der Hinweis "connection is not using a post-quantum key exchange" betrifft das
+# Schlüssel*austausch*verfahren, nicht den Schlüssel: der Server (OpenSSH 9.6) bietet
+# noch kein PQ-KEX an. Abschalten nur, wenn der Client die Option kennt (ab 9.6).
+if ssh -o WarnWeakCrypto=no -G 127.0.0.1 >/dev/null 2>&1; then
+  SSH_OPTS+=(-o WarnWeakCrypto=no)
+fi
+
+# Leere Argumente verschwinden, wenn ssh sie zusammensetzt — deshalb Platzhalter.
+case "${NO_CURRENT:-}" in
+  --no-current) CURRENT_ARG=no-current ;;
+  *)            CURRENT_ARG=keep ;;
+esac
+ROOT_ARG=${REMOTE_ROOT:--}
+
 echo "Übertrage nach $HOST"
-scp -q -i "$KEYFILE" -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
-  "$BUNDLE" "$HOST:/tmp/ce-deploy-$$.bundle"
+scp -q -i "$KEYFILE" "${SSH_OPTS[@]}" "$BUNDLE" "$HOST:/tmp/ce-deploy-$$.bundle"
 
 echo "Deploye auf $HOST"
-ssh -i "$KEYFILE" -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$HOST" \
-  bash -s -- "$VERSION" "$COMMIT" "$NO_CURRENT" "$REMOTE_REPO" "/tmp/ce-deploy-$$.bundle" "$REMOTE_ROOT" <<'REMOTE'
+ssh -i "$KEYFILE" "${SSH_OPTS[@]}" "$HOST" \
+  bash -s -- "$VERSION" "$COMMIT" "$CURRENT_ARG" "$REMOTE_REPO" "/tmp/ce-deploy-$$.bundle" "$ROOT_ARG" <<'REMOTE'
 set -euo pipefail
-VERSION=$1; COMMIT=$2; NO_CURRENT=$3; REPO=$4; BUNDLE=$5; ROOT=$6
+VERSION=$1; COMMIT=$2; CURRENT=$3; REPO=$4; BUNDLE=$5; ROOT=$6
+[ "$ROOT" = "-" ] && ROOT=""
 [ -n "$ROOT" ] && export CE_ROOT="$ROOT"
+EXTRA=""
+[ "$CURRENT" = "no-current" ] && EXTRA=--no-current
 eval REPO="$REPO"                      # ~ erst auf der VM auflösen
 cd "$REPO"
 git fetch -q "$BUNDLE" '+refs/heads/*:refs/remotes/ci/*'
@@ -84,5 +101,5 @@ git fetch -q "$BUNDLE" '+refs/heads/*:refs/remotes/ci/*'
 work=$(mktemp -d)
 trap 'rm -rf "$work" "$BUNDLE"' EXIT
 git archive "$COMMIT" | tar -x -C "$work"
-"$work/scripts/deploy-release.sh" "$VERSION" --repo "$REPO" --commit "$COMMIT" ${NO_CURRENT:+"$NO_CURRENT"}
+"$work/scripts/deploy-release.sh" "$VERSION" --repo "$REPO" --commit "$COMMIT" $EXTRA
 REMOTE
