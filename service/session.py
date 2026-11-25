@@ -232,7 +232,11 @@ def run(project_path: str, iid: int, hint: str = "") -> int:
         code = sandbox.run_agent(run_dir / "logs" / "agent.log")
 
         for block in sandbox.guard_blocks():
-            audit.block(block.get("control") or "policy", f"{block.get('rule')} {block.get('name')} {' '.join(block.get('args') or [])}".strip())
+            # Quelle `agent`: die Anfrage kam aus dem Sitzungsnetz und ist damit auch
+            # von einem Angreifer auslösbar — zählt getrennt von den Host-Belegen.
+            audit.block(block.get("control") or "policy",
+                        f"{block.get('rule')} {block.get('name')} {' '.join(block.get('args') or [])}".strip(),
+                        source="agent")
 
         if not sandbox.alive():
             # Kill-Switch von außen (ses-stop) oder Container abgestürzt: kein Export,

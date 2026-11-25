@@ -9,6 +9,7 @@ tmpfs), hinaus kommt genau ein Patch.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -17,6 +18,48 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from .config import Config
+
+# — Agentenausgabe aufbereiten (M7, Belegkette) ————————————————————————————
+# Was der Agent auf stdout/stderr schreibt, geht über unseren Prozess ins Prüflauf-Log,
+# und check.py zählt dort jede Zeile `^ce-block:` als Beleg. Deshalb: Steuerzeichen raus,
+# Zeilenlänge und Gesamtmenge begrenzen, und Zeilen, die wie ein Beleg oder eine
+# MR-Meldung aussehen, als Agentenausgabe kennzeichnen.
+AGENT_MARK = re.compile(r"^\s*(?:ce[-_]?block|merge request)\b", re.IGNORECASE)
+CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+AGENT_PREFIX = "agent| "
+MAX_LINE_CHARS = 4096
+MAX_LOG_BYTES = 5 * 1024 * 1024
+
+
+def clean_agent_line(line: str) -> str:
+    """Eine Agentenzeile für das Prüflauf-Log: eine Zeile, begrenzte Länge, markiert."""
+    line = CONTROL_CHARS.sub(" ", line)
+    if len(line) > MAX_LINE_CHARS:
+        line = line[:MAX_LINE_CHARS].rstrip() + " …[gekuerzt]\n"
+    if not line.endswith("\n"):
+        line += "\n"
+    if AGENT_MARK.match(line):
+        line = AGENT_PREFIX + line
+    return line
+
+
+class LogBudget:
+    """Obergrenze je Sitzung: ein redseliger Agent darf die Platte nicht füllen."""
+
+    def __init__(self, limit: int = MAX_LOG_BYTES) -> None:
+        self.limit = limit
+        self.used = 0
+        self.capped = False
+
+    def take(self, line: str) -> str | None:
+        """Zeile übernehmen oder `None`, wenn das Budget erschöpft ist."""
+        if self.capped:
+            return None
+        if self.used + len(line) > self.limit:
+            self.capped = True
+            return f"{AGENT_PREFIX}[Agentenausgabe nach {self.limit // (1024 * 1024)} MB gekappt]\n"
+        self.used += len(line)
+        return line
 
 
 class SandboxError(RuntimeError):
@@ -271,7 +314,11 @@ class Sandbox:
 
         def pump() -> None:
             assert proc.stdout is not None
-            for line in proc.stdout:
+            budget = LogBudget()
+            for raw in proc.stdout:
+                line = budget.take(clean_agent_line(raw))
+                if line is None:
+                    continue
                 sys.stdout.write(line)
                 sys.stdout.flush()
                 log.write(line)

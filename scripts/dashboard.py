@@ -272,7 +272,7 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
         f'<td class="mono">{(b.get("ts") or "")[11:19]}</td>'
         f'<td class="mono">{html.escape((s.get("sid") or "")[-6:])}</td>'
         f'<td>{badge(CONTROL_LABEL.get(b.get("control") or b.get("rule") or "?", b.get("control") or b.get("rule") or "?"))}</td>'
-        f'<td class="title">{html.escape((b.get("detail") or b.get("event") or "")[:160])}</td>'
+        f'<td class="title">{html.escape(("[Agent-Anfrage] " if b.get("source") == "agent" else "") + str(b.get("detail") or b.get("event") or "")[:160])}</td>'
         "</tr>"
         for b, s in flat[:14]
     )
