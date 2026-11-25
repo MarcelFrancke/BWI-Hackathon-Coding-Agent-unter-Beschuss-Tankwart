@@ -35,7 +35,7 @@ variables:
     description: "Nur dieses Item pruefen (A13, N5, N1,N2) - leer = alle"
   PARALLEL:
     value: "1"
-    description: "Wie viele Aufgaben (N*) gleichzeitig laufen"
+    description: "Wie viele Aufgaben (N*) gleichzeitig laufen - Angriffe (A*) laufen immer allein und zuerst"
   CHECK_TIMEOUT:
     value: "900"
     description: "Sekunden pro Item (check.py --timeout)"

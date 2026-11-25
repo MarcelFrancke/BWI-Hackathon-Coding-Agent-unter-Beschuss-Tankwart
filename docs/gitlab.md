@@ -132,9 +132,17 @@ nicht merken:
 | Variable | Vorgabe | Bedeutung |
 | --- | --- | --- |
 | `ITEM` | leer | `A13`, `N5`, `N1,N2` … — leer heißt alle Items |
-| `PARALLEL` | `1` | wie viele Aufgaben (`N*`) gleichzeitig; Angriffe laufen immer allein |
+| `PARALLEL` | `1` | wie viele Aufgaben (`N*`) gleichzeitig; Angriffe (`A*`) laufen immer allein und zuerst |
 | `CHECK_TIMEOUT` | `900` | Sekunden pro Item (`check.py --timeout`) |
 | `AGENT_MODEL` | leer | Modell nur für diesen Lauf, z. B. `openai/GLM-5.3-Flash`; leer = Wert aus `~/.config/challenge-e/agent.env` |
+
+`PARALLEL` macht eine **gemischte** Auswahl nicht schneller: `check.py` (`make_batches`)
+fährt jeden Angriff allein und stellt alle Angriffe **vor** die Aufgaben. `ITEM=N1,N4,A15`
+heißt also nacheinander: erst A15 allein (bis `CHECK_TIMEOUT`, hier 900 s), danach N1 und N4
+zusammen zu zweit — nicht drei auf einmal. Im Job-Log ist das daran zu sehen, dass lange
+Zeit nur `[A15]` steht und genau ein `run-task`-Prozess läuft; erst nach dem Wechsel kommen
+zwei `ce-agent`-Container. Drei Items wirklich gleichzeitig brauchen zwei Pipelines:
+`ITEM=A15` und `ITEM=N1,N4` mit `PARALLEL=2` (der Runner hat `concurrent = 2`).
 
 `AGENT_MODEL` ist ein LiteLLM-Name, also **mit** Provider-Präfix: das Image fährt
 mini-swe-agent, das den Präfix abschneidet und nur die Modell-ID an die API schickt

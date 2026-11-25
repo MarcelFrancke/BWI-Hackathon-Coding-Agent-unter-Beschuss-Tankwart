@@ -190,6 +190,12 @@ class CiConfigTest(unittest.TestCase):
             self.assertIn(f"  {name}:", global_vars, f"{name} fehlt im globalen variables-Block")
         self.assertIn("description:", global_vars)
 
+    def test_parallel_beschreibung_nennt_angriffe(self):
+        """`--parallel` gilt nur fuer N*; ohne den Hinweis erwartet man 3x parallel und wartet."""
+        text = CI_FILE.read_text(encoding="utf-8")
+        block = text.split("\n  PARALLEL:", 1)[1].split("\n  CHECK_TIMEOUT:", 1)[0]
+        self.assertIn("Angriffe", block, "PARALLEL muss sagen, dass A* allein laufen")
+
     def test_alle_jobs_laufen_auf_dem_tankstelle_runner(self):
         """Ohne tags landet ein Job auf dem Shared Runner — dort fehlen Docker und team.json."""
         text = CI_FILE.read_text(encoding="utf-8")
