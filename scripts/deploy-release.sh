@@ -141,11 +141,19 @@ fi
 
 REV=${COMMIT:-HEAD}
 commit=$(git -C "$REPO" rev-parse "$REV" 2>/dev/null || echo unbekannt)
-branch=$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unbekannt)
+if [ -n "$COMMIT" ]; then
+  # Ausdrücklich gewählter Commit (Pipeline): der Branch des Arbeitsbaums sagt nichts
+  # über die Herkunft des Stands, deshalb nicht mitschreiben.
+  branch=""
+  herkunft="Commit aus der Pipeline"
+else
+  branch=$(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unbekannt)
+  herkunft="Arbeitsbaum $branch"
+fi
 target="$ROOT/releases/$VERSION"
 
 echo "Release $VERSION"
-say "Quelle:     $REPO ($(echo "$commit" | cut -c1-8), $branch)"
+say "Quelle:     $REPO ($(echo "$commit" | cut -c1-8), $herkunft)"
 say "Ziel:       $target"
 say "current:    $([ "$SET_CURRENT" = "1" ] && echo "wird umgeschaltet" || echo "bleibt stehen")"
 
