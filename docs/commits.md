@@ -113,8 +113,10 @@ Von Hand gestartete Pipelines (UI „New pipeline", API, Trigger-Token) laufen i
 auf einem Feature-Branch ohne offenen MR; sonst entstünde eine leere Pipeline ohne Jobs.
 Ausnahme bleibt `deploy`: das hängt ausschließlich an Tags (`docs/deploy.md`).
 
-Auf einem **Tag** laufen `unit-tests`, `hooks` und `ci-lint` nicht: dort wäre jede Prüfung zu
-spät, der Commit ist längst gemergt. Tag-Pipelines bestehen nur aus `deploy` und `run-check`.
+Auf einem **Tag** und auf einem **`main`-Push** laufen `unit-tests`, `hooks` und `ci-lint`
+nicht: dort wäre jede Prüfung zu spät, der Commit ist längst durch den Merge Request
+gegangen. `main`-Pipelines bestehen nur aus `release-tag`, Tag-Pipelines nur aus `deploy`
+und `run-check`.
 
 `$BASE` ist `CI_MERGE_REQUEST_DIFF_BASE_SHA` (der letzte gemeinsame Stand mit dem Zielbranch).
 Damit gilt die Nachrichten-Regel für die Commits **des MR**, nicht für die Historie davor —
