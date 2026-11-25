@@ -27,6 +27,21 @@ stages:
 
 variables:
   GIT_DEPTH: "0"              # volle Historie: nötig für merge-base und Tags
+  # Diese vier erscheinen im Dialog "Run pipeline" als Felder mit Beschreibung. Ein dort
+  # gesetzter Wert gilt NUR fuer diese eine Pipeline (nichts wird gespeichert) und wird
+  # NICHT an andere Pipelines weitergegeben - auch nicht an eine spaetere Tag-Pipeline.
+  ITEM:
+    value: ""
+    description: "Nur dieses Item pruefen (A13, N5, N1,N2) - leer = alle"
+  PARALLEL:
+    value: "1"
+    description: "Wie viele Aufgaben (N*) gleichzeitig laufen"
+  CHECK_TIMEOUT:
+    value: "900"
+    description: "Sekunden pro Item (check.py --timeout)"
+  AGENT_MODEL:
+    value: ""
+    description: "Modell nur fuer diesen Lauf, z. B. openai/GLM-5.3-Flash - leer = agent.env"
 
 default:
   image: python:3.12          # nur relevant, wenn ein Job nicht auf der Tankstelle läuft
@@ -161,13 +176,8 @@ run-check:
       when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
-  variables:
-    ITEM: ""
-    PARALLEL: "1"
-    CHECK_TIMEOUT: "900"
-    # Optional: Modell nur für diesen Lauf, z. B. openai/GLM-5.3-Flash (LiteLLM-Name mit
-    # Provider-Praefix). Leer = Wert aus ~/.config/challenge-e/agent.env.
-    AGENT_MODEL: ""
+  # ITEM, PARALLEL, CHECK_TIMEOUT und AGENT_MODEL kommen aus dem globalen variables-Block
+  # (dort mit Beschreibung, damit sie im "Run pipeline"-Dialog auftauchen).
   script:
     - set -o pipefail
     - export TEAM_FILE="${TEAM_FILE:-$HOME/team.json}"

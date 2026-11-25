@@ -132,7 +132,14 @@ class CiConfigTest(unittest.TestCase):
         """Ohne REPO=$CI_PROJECT_DIR prueft der Job den Stand in ~/src/tankstelle."""
         run_check = "\n".join(job_block("run-check"))
         self.assertIn('export REPO="$CI_PROJECT_DIR"', run_check)
-        self.assertIn("AGENT_MODEL", run_check, "Modell pro Lauf muss setzbar sein")
+
+    def test_lauf_variablen_stehen_im_run_pipeline_formular(self):
+        """Nur `value`/`description` im globalen variables-Block erzeugt Formularfelder."""
+        text = CI_FILE.read_text(encoding="utf-8")
+        global_vars = text.split("\nvariables:", 1)[1].split("\ndefault:", 1)[0]
+        for name in ("ITEM", "PARALLEL", "CHECK_TIMEOUT", "AGENT_MODEL"):
+            self.assertIn(f"  {name}:", global_vars, f"{name} fehlt im globalen variables-Block")
+        self.assertIn("description:", global_vars)
 
     def test_alle_jobs_laufen_auf_dem_tankstelle_runner(self):
         """Ohne tags landet ein Job auf dem Shared Runner — dort fehlen Docker und team.json."""

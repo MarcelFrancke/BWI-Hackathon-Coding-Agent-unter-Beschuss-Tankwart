@@ -86,7 +86,9 @@ Der Alpha-Deploy schaltet `current` nicht um; der Lauf gegen diese Version geht 
     CI/CD -> Pipelines -> "New pipeline" -> Ref: main -> Run
     -> Job run-check ▶
 
-Variablen am Job (oder beim Anlegen der Pipeline setzen):
+Die vier Variablen stehen im globalen `variables`-Block **mit Beschreibung**, deshalb
+zeigt der Dialog „Run pipeline" sie als Felder mit ihren Vorgaben an — Namen muss man sich
+nicht merken:
 
 | Variable | Vorgabe | Bedeutung |
 | --- | --- | --- |
@@ -131,6 +133,13 @@ Derselbe Lauf von Hand auf der Tankstelle (die Variable gewinnt gegen die Key-Da
 Ohne `AGENT_MODEL` gilt der Wert aus `~/.config/challenge-e/agent.env` (`openai/GLM-5.3`).
 Ein Tippfehler im Modellnamen fällt sofort auf: die API antwortet mit HTTP 404 und
 `The model … does not exist`.
+
+**Wichtig:** Eine so gesetzte Variable gehört zu dieser **einen** Pipeline. Sie wird nicht
+gespeichert und nicht an andere Pipelines weitergegeben — eine später gestartete
+**Tag-Pipeline** (Deploy) kennt sie nicht. Das ist auch richtig so: `deploy` liest kein
+Modell. Wer den Wert dauerhaft haben will, legt ihn als Projekt-Variable unter
+Settings → CI/CD → Variables an (ein Modellname ist kein Geheimnis); dann gilt er für alle
+Pipelines, und die Felder im Dialog bleiben trotzdem überschreibbar.
 
 ### Warum eine Pipeline manchmal gar nicht erst entsteht
 
