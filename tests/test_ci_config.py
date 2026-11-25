@@ -102,6 +102,16 @@ class CiConfigTest(unittest.TestCase):
             self.assertIn("rules", keys, f"{name} hat keine rules")
             self.assertIn("stage", keys, f"{name} hat keine stage")
 
+    def test_alle_jobs_laufen_auf_dem_tankstelle_runner(self):
+        """Ohne tags landet ein Job auf dem Shared Runner — dort fehlen Docker und team.json."""
+        text = CI_FILE.read_text(encoding="utf-8")
+        default_block = text.split("\ndefault:", 1)[1].split("\nunit-tests:", 1)[0]
+        self.assertIn("tankstelle", default_block, "default: tags: [tankstelle] fehlt")
+        for job in ("unit-tests", "hooks", "release-tag", "deploy", "alpha-tag", "run-check"):
+            text = "\n".join(blocks(job))
+            self.assertNotIn("tags:", text.replace("# ", ""),
+                             f"{job} setzt eigene tags und umgeht damit den Default")
+
     def test_manuell_gestartete_pipelines_kommen_durch(self):
         """UI "New pipeline" (web/api/trigger) muss auf jedem Branch Jobs erzeugen."""
         blocks = {}

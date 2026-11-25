@@ -30,8 +30,11 @@ variables:
   GIT_DEPTH: "0"              # volle Historie: nötig für merge-base und Tags
 
 default:
-  image: python:3.12          # volles Image: git ist dabei, kein apt-get nötig
+  image: python:3.12          # nur relevant, wenn ein Job nicht auf der Tankstelle läuft
   interruptible: true
+  # Alle Jobs laufen auf dem Projekt-Runner der Tankstelle (Shell-Executor): dort liegen
+  # docker, /srv/challenge-e, team.json und das Repo. Der Shared Runner wird nicht genutzt.
+  tags: [tankstelle]
   before_script:
     - git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*" || true
 
@@ -106,7 +109,6 @@ deploy:
     - if: $CI_COMMIT_TAG
   # Läuft auf dem Runner der Tankstelle (Shell-Executor): docker, /srv/challenge-e und
   # der Baum liegen dort lokal — kein scp, kein ssh, keine Deploy-Zugangsdaten.
-  tags: [tankstelle]
   environment:
     name: production
     # Report-Viewer ist nur über den SSH-Tunnel erreichbar (siehe docs/deploy.md)
@@ -145,7 +147,6 @@ alpha-tag:
 # Was der Job erzeugt, liegt im Pipeline-Artefakt — nichts muss abgeholt werden.
 run-check:
   stage: deploy
-  tags: [tankstelle]
   when: manual
   rules:
     - if: $CI_COMMIT_TAG
