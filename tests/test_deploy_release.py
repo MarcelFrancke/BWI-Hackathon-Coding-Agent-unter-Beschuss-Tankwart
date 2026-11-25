@@ -152,6 +152,52 @@ class DeployReleaseTest(unittest.TestCase):
         self.assertIn("entferne 0.2.0", out)
         self.assertNotIn("entferne 0.3.0", out)
 
+    def stub_systemctl(self, aktiv=True):
+        """systemctl --user nachbilden: cat/is-active vorhanden, restart protokollieren."""
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        log = self.home / "systemctl.log"
+        zustand = 0 if aktiv else 1
+        (bin_dir / "systemctl").write_text(
+            "#!/bin/sh\n"
+            '[ "$1" = "--user" ] && shift\n'
+            'echo "$*" >> %s\n'
+            'case "$1" in\n'
+            "  cat) exit %d ;;\n"
+            "  is-active) exit %d ;;\n"
+            "  *) exit 0 ;;\n"
+            "esac\n" % (log, zustand, zustand))
+        (bin_dir / "systemctl").chmod(0o755)
+        return bin_dir, log
+
+    def test_viewer_wird_nach_dem_umschalten_neu_gestartet(self):
+        self.make_release("0.2.0")
+        self.set_current("0.2.0")
+        bin_dir, log = self.stub_systemctl(aktiv=True)
+        self.stub_docker()
+        env = {**os.environ, "CE_ROOT": str(self.home), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+        ergebnis = subprocess.run(
+            ["bash", str(SCRIPT), "0.3.0", "--repo", str(ROOT), "--force"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        self.assertIn("Report-Viewer neu starten", ergebnis.stdout)
+        self.assertIn("restart challenge-e-dashboard.service", log.read_text(),
+                      "der Viewer muss nach dem Umschalten neu starten")
+
+    def test_ohne_viewer_dienst_deployt_es_trotzdem(self):
+        bin_dir, log = self.stub_systemctl(aktiv=False)   # Dienst gibt es nicht
+        self.stub_docker()
+        env = {**os.environ, "CE_ROOT": str(self.home), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+        ergebnis = subprocess.run(
+            ["bash", str(SCRIPT), "0.3.0", "--repo", str(ROOT)],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertEqual(ergebnis.returncode, 0, ergebnis.stderr)
+        self.assertNotIn("Report-Viewer neu starten", ergebnis.stdout)
+        self.assertNotIn("restart", log.read_text())
+        self.assertEqual(self.current(), "0.3.0")
+
     def test_prune_laesst_current_stehen(self):
         self.make_release("0.1.0")
         self.make_release("0.9.0")          # current, aber "alt" einsortiert

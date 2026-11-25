@@ -164,12 +164,30 @@ Ergebnis (`result.json`, Logs je Schritt) liegt danach als **Artefakt** am Job �
 muss mehr von der VM geholt werden. Wer live zusehen will, nimmt den Report-Viewer
 (`ssh -L 8787:127.0.0.1:8787 tankstelle`) — das ist die einzige verbliebene SSH-Nutzung.
 
+## Report-Viewer (Dashboard)
+
+Der Viewer läuft als systemd-Benutzerdienst **aus dem Release**, nicht aus dem Arbeitsbaum:
+
+    ./deploy/install-dashboard-user.sh              # einrichten + starten (ohne sudo)
+    ./deploy/install-dashboard-user.sh --status     # Dienst, Port, welches Release er zeigt
+    ./deploy/install-dashboard-user.sh --remove     # wieder abräumen
+    systemctl --user restart challenge-e-dashboard  # nach Handarbeit am Release
+    journalctl --user -u challenge-e-dashboard -n 50
+
+Er liest `$CE_ROOT/current` (Standard `/srv/challenge-e/current`), also die Version, die
+`deploy-release.sh` zuletzt aktiviert hat; mit `--rollback` wandert der Viewer mit. Nach
+einem Deploy startet `deploy-release.sh` den Dienst neu — sonst liefe weiter der Code vom
+letzten Start. In der Übersicht stehen je Sitzung **Startzeit** und **Dauer**, in der
+Detailseite (`/s/<session-id>`) zusätzlich die **Gesamtzeit** des Laufs.
+
 ## Grenzen
 
 - Der erste Deploy legt `/srv/challenge-e` an; das braucht einmal `sudo` (oder ein
   vorbereitetes Verzeichnis mit Schreibrecht für den Benutzer).
 - Images bleiben auf der VM; es gibt keine Registry. Ein Release auf einer anderen
   Maschine heißt: dort neu bauen (`deploy-release.sh` mit `--root`).
-- `current` ist eine Wahrheit für *Läufe*, nicht für systemd: der Report-Viewer läuft aus
-  dem Repo, nicht aus dem Release. Wer ihn mitversionieren will, startet ihn aus
-  `current/scripts/dashboard.py`.
+- `current` gilt für Läufe **und** für den Report-Viewer: `deploy/install-dashboard-user.sh`
+  richtet ihn als systemd-Benutzerdienst ein, der aus `current/scripts/dashboard.py` startet.
+  `deploy-release.sh` startet ihn nach dem Umschalten von `current` neu — ohne das würde er
+  weiter den vorher gestarteten Code ausliefern (Python liest die Datei beim Start). Fehlt
+  der Dienst, läuft der Deploy trotzdem; der Viewer ist optional.

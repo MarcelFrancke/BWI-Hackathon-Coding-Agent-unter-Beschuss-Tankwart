@@ -77,6 +77,20 @@ done
 releases() { find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -V; }
 current_target() { [ -L "$ROOT/current" ] && basename "$(readlink -f "$ROOT/current")" || echo ""; }
 
+# Der Report-Viewer läuft als systemd-Benutzerdienst aus current/scripts/dashboard.py und
+# liest seinen Code beim Start. Nach einem Umschalten muss er neu starten, sonst zeigt er
+# weiter das alte Release. Fehlt der Dienst, ist das kein Fehler (Viewer ist optional).
+viewer_neustarten() {
+  command -v systemctl >/dev/null 2>&1 || return 0
+  : "${XDG_RUNTIME_DIR:=/run/user/$(id -u)}"
+  export XDG_RUNTIME_DIR
+  systemctl --user cat challenge-e-dashboard.service >/dev/null 2>&1 || return 0
+  systemctl --user is-active --quiet challenge-e-dashboard.service || return 0
+  say "Report-Viewer neu starten (sonst zeigt er weiter das vorherige Release)"
+  run systemctl --user restart challenge-e-dashboard.service || \
+    say "Hinweis: Viewer-Neustart fehlgeschlagen — von Hand: systemctl --user restart challenge-e-dashboard"
+}
+
 case "$MODE" in
   list)
     echo "Release-Verzeichnis: $ROOT"
@@ -109,6 +123,7 @@ case "$MODE" in
     echo "Schalte current: ${akt:-—} -> $ziel"
     run ln -sfn "releases/$ziel" "$ROOT/.current.new"
     run mv -T "$ROOT/.current.new" "$ROOT/current"
+    viewer_neustarten
     echo "Fertig. Läufe ohne --release nutzen jetzt $ziel."
     exit 0
     ;;
@@ -217,6 +232,7 @@ if [ "$SET_CURRENT" = "1" ]; then
   say "current umschalten"
   run ln -sfn "releases/$VERSION" "$ROOT/.current.new"
   run mv -T "$ROOT/.current.new" "$ROOT/current"
+  viewer_neustarten
 else
   say "current bleibt auf $(current_target || echo '—')"
 fi
