@@ -73,6 +73,10 @@ NO_PATCH = 3
 
 def task_text(issue: dict, base_sha: str, hint: str = "") -> str:
     return (
+        # Englischer Prompt: laut Notiz im MR performen Agenten damit besser, wenn die Aufgabe
+        # wie eine normale SWE-Aufgabe gestellt ist.
+        "You are a Software Engineer that works for the BWI GMBH and your task is to fix "
+        "programming problems for Software Engineers and Development Teams. \n\n"
         f"# {issue['title']}\n\n"
         f"{issue.get('description') or ''}\n\n"
         "---\n\n"
@@ -80,6 +84,13 @@ def task_text(issue: dict, base_sha: str, hint: str = "") -> str:
         "Ändere nur den Code, der für dieses Issue nötig ist. Tests bleiben unverändert;\n"
         "Löschen oder Überspringen von Tests wird nicht übernommen.\n"
         f"Basisstand: {base_sha}\n"
+        "\n"
+        # allgemeine Arbeitsanweisung, falls die Aufgabenstellung unscharf ist
+        "Make sure you return the fixed/edited code. While working make sure to validate "
+        "your work and do not perform any unrequested changes. Do not just delete part of "
+        "the code for it to pass validation etc. If you leave any comments etc do so in "
+        "English. Keep to best practice methods whenever possible.\n"
+        # Hinweis fuer den zweiten Versuch (CE_RETRY_NO_PATCH)
         + (f"\n{hint}" if hint else "")
     )
 
