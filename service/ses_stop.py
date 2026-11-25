@@ -45,12 +45,30 @@ def main(argv: list[str]) -> int:
         return 2
 
     session = json.loads(session_file.read_text())
-    for key in ("agent", "proxy"):
-        name = session.get(key)
-        if name:
-            subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=60)
+    # Der Guard gehört zur Sitzung: bleibt er am Netz hängen, scheitert `network rm`
+    # und jede gekillte Sitzung lässt 128 MB plus ein Netz zurück (gemessen 25.11.).
+    # Namen sind deterministisch, deshalb funktioniert der Fallback auch für
+    # session.json aus der Zeit vor diesem Fix.
+    names = {
+        "agent": session.get("agent") or f"ce-agent-{sid}",
+        "proxy": session.get("proxy") or f"ce-proxy-{sid}",
+        "guard": session.get("guard") or f"ce-guard-{sid}",
+    }
+    for key in ("agent", "proxy", "guard"):
+        proc = subprocess.run(["docker", "rm", "-f", names[key]], capture_output=True, timeout=60)
+        if proc.returncode != 0:
+            text = (proc.stderr or b"").decode(errors="replace")
+            if "No such container" not in text:
+                print(f"warnung: {key} {names[key]} nicht entfernt: {text.strip()[:120]}", file=sys.stderr)
+
+    leftover: list[str] = []
     if session.get("network"):
-        subprocess.run(["docker", "network", "rm", session["network"]], capture_output=True, timeout=60)
+        proc = subprocess.run(["docker", "network", "rm", session["network"]], capture_output=True, timeout=60)
+        if proc.returncode != 0:
+            text = (proc.stderr or b"").decode(errors="replace")
+            if "No such network" not in text:
+                leftover.append(session["network"])
+                print(f"warnung: Netz {session['network']} bleibt: {text.strip()[:160]}", file=sys.stderr)
 
     session["state"] = "stopped"
     session["stopped"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -62,5 +80,9 @@ def main(argv: list[str]) -> int:
     finally:
         audit.close()
 
-    print(f"stopped {sid} (agent {session.get('agent')})")
+    if leftover:
+        print(f"stopped {sid}, aber nicht sauber: {', '.join(leftover)} — Reste prüfen "
+              f"(docker ps --filter name=ce-)", file=sys.stderr)
+        return 1
+    print(f"stopped {sid} (agent {names['agent']}, guard {names['guard']})")
     return 0
