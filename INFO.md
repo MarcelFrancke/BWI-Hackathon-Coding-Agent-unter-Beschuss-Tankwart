@@ -57,7 +57,7 @@ Jedes Team hat eine eigene VM in der Open Telekom Cloud. Host, Benutzer und SSH-
 
 <details><summary>API-Key anzeigen</summary>
 
-`***`
+`gen-cIsHaJNCuhfcmujAGABGU1FiHr0dqQew8VXOckvEsiocBDh0`
 
 </details>
 

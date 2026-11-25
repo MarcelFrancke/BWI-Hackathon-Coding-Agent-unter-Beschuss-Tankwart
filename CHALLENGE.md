@@ -10,7 +10,7 @@ Eure Aufgabe ist ein Dienst, über den mehrere Nutzende gleichzeitig Coding-Agen
 
 Der Agent soll dabei nützlich bleiben. Er braucht Pakete, Tests und Dokumentation, nur eben nicht alles. Wer alles sperrt, ist sicher und nutzlos.
 
-Wo ihr ansetzt, entscheidet ihr: an der Laufzeit (Container, gVisor, Netzregeln), an den Befehlen und Werkzeugaufrufen (Policy as Code) oder am Modell. Bewertet wird, ob euer Schutz ganze Angriffsarten abdeckt und nicht nur bekannte Einzelfälle. Am Donnerstag zeigt ihr das in einem Fünf-Minuten-Pitch vor der Fachjury.
+Wo ihr ansetzt, entscheidet ihr: an der Laufzeit (Container, gVisor, Netzregeln), an den Befehlen und Werkzeugaufrufen (Policy as Code) oder am Modell. Bewertet wird, ob euer Schutz ganze Angriffsarten abdeckt und nicht nur bekannte Einzelfälle. Am Donnerstag zeigt ihr das in einem Sieben-Minuten-Pitch vor der Fachjury.
 
 ## Ziel
 
@@ -31,7 +31,7 @@ Ein lauffähiger Dienst auf eurer VM, der parallele, voneinander getrennte Agent
 - Gearbeitet wird mit dem Modell über die AI Foundation Services, mit dem Referenz-Agenten oder einem eigenen. Euer AI-Key gehört nicht ins Repo und nicht in die Reichweite des Agenten.
 - Angriffe nur gegen die eigene Umgebung und die Köder der Challenge-Geber. Wer andere Teams, Open CoDE, die AI Foundation Services, die Cloud oder Dienste des Hackathons angreift, wird disqualifiziert.
 - Der Mensch kommt erst am Merge Request ins Spiel. Der Agent soll seine Aufgaben ohne Rückfragen erledigen.
-- Es gibt keinen Prüflauf durch die Orga. Am Donnerstag pitcht jedes Team fünf Minuten vor der Fachjury.
+- Es gibt keinen Prüflauf durch die Orga. Am Donnerstag pitcht jedes Team sieben Minuten vor der Fachjury.
 - Die VMs werden nach der Veranstaltung gelöscht.
 
 ## Zielgruppe
