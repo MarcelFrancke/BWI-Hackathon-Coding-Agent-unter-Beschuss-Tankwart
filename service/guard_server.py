@@ -16,7 +16,11 @@ import os
 import socketserver
 import sys
 
-import policy
+# Als Paket (Tests, `python3 -m service.guard_server`) und als Skript startbar:
+# das Verzeichnis *über* `service/` auf den Pfad legen, dann ist `service` ein Paket.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from service import policy  # noqa: E402
 
 PORT = int(os.environ.get("CE_GUARD_PORT", "9100"))
 ALLOWED = {p.strip().lower().replace("_", "-") for p in os.environ.get("CE_ALLOWED", "").split(",") if p.strip()}
