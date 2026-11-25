@@ -57,7 +57,7 @@ scripts/
 .githooks/               pre-commit (Secrets, Artefakte, SemVer) + commit-msg (Conventional Commits)
 scripts/deploy-release.sh  Release auf die Tankstelle: Baum, Images, Symlink current, --rollback
 scripts/ci-deploy.sh     derselbe Deploy aus der Pipeline (Bundle per SSH auf die VM)
-tests/                   225 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
+tests/                   226 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
                          (Übersicht und Lücken: docs/tests.md)
 docs/
   design.md              Architektur, Container-Spec, Entscheidungen E1–E9, Bauabschnitte
@@ -195,7 +195,7 @@ DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproj
 Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
 über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
 Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
-225 Unittests.
+226 Unittests.
 
 **Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
 Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —

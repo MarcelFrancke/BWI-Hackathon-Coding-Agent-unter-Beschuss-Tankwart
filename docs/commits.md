@@ -103,10 +103,14 @@ Index, weil es in der Pipeline keinen Index gibt:
 
 | Job | Aufruf | prüft |
 |---|---|---|
-| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 225 Tests, ~10 s |
+| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 226 Tests, ~10 s |
 | `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte |
 | `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
 | `release-tag` | `scripts/next_version.py --release` | nur auf main: Tag + Release |
+
+Von Hand gestartete Pipelines (UI „New pipeline", API, Trigger-Token) laufen immer — auch
+auf einem Feature-Branch ohne offenen MR; sonst entstünde eine leere Pipeline ohne Jobs.
+Ausnahme bleibt `deploy`: das hängt ausschließlich an Tags (`docs/deploy.md`).
 
 `$BASE` ist `CI_MERGE_REQUEST_DIFF_BASE_SHA` (der letzte gemeinsame Stand mit dem Zielbranch).
 Damit gilt die Nachrichten-Regel für die Commits **des MR**, nicht für die Historie davor —

@@ -43,6 +43,9 @@ Beide Jobs sind **manuell** — man entscheidet, wann deployt wird:
 | `deploy` | **nur** Tag-Pipeline, manuell | deployt genau diesen Tag, schaltet `current` um |
 | `deploy-alpha` | Feature-Branch / MR, manuell | `<nächste Version>-alpha.<Pipeline-IID>`, `current` bleibt |
 
+`deploy-alpha` erscheint auch in einer von Hand gestarteten Pipeline („New pipeline" auf dem
+Feature-Branch) — praktisch, wenn man einen Zwischenstand ohne neuen Push ausrollen will.
+
 **main wird nicht deployt.** Der Branch kann weiterlaufen (Doku, Fixes), während ein Tag den
 auszuliefernden Stand festhält. Wer aus main deployt, weiß nie sicher, *welchen* Stand er
 gerade ausrollt — deshalb hängt `deploy` ausschließlich an `$CI_COMMIT_TAG`, und die Version **ist** der Tag
