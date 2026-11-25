@@ -37,6 +37,7 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 | --- | --- | --- | --- | --- |
 | `unit-tests` | pruefen | MR, Push, Tag, web/api/trigger | ja (Pipeline neu starten) | `python3 -m unittest discover -s tests`, ~10 s |
 | `hooks` | pruefen | wie `unit-tests` | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
+| `ci-lint` | pruefen | wie `unit-tests` | ja | `scripts/lint_ci.py`: YAML-Baum, erlaubte `default`-Schlüssel, `script`-Einträge als Text, `needs`/`rules`-Ziele, Skriptpfade |
 | `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
 | `alpha-tag` | release | Push auf Branch **ohne** offenen MR, web/api (nicht `main`, nicht Tag, **nicht** in MR-Pipelines) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
 | `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
@@ -231,7 +232,7 @@ sogar direkt eine Tag-Pipeline (im Gegensatz zum Weg über die API).
     Tag         tankstelle                     (config.toml und GitLab-Eintrag)
     Dienst      systemctl --user gitlab-runner (Lingering an: überlebt Logout und Reboot)
     Arbeitsbaum ~/builds/<runner-short-token>/<pfad>   (frischer Checkout je Job)
-    Nebenlauf   1 Job gleichzeitig (`concurrent = 1`)
+    Nebenlauf   2 Jobs gleichzeitig (`concurrent = 2`, 8 Kerne / 30 GB RAM auf der VM)
 
 Handgriffe:
 
@@ -254,6 +255,12 @@ abbrechen:
 Selbsttest, der beide Fälle abdeckt:
 
     env -i HOME=$HOME PATH=/usr/bin:/bin bash --login -c true </dev/null; echo $?   # muss 0 sein
+
+`concurrent = 2` ist der Grund, warum `unit-tests`, `hooks` und `ci-lint` wirklich
+gleichzeitig laufen: in der Pipeline sind sie längst parallel (gleiche Stage, kein `needs`),
+aber ein Runner mit einem Slot führt sie nacheinander aus. Die schweren Jobs
+(`deploy`, `run-check`) tragen `resource_group: tankstelle-schwer` — sie laufen nie
+gleichzeitig, egal wie viele Slots frei sind.
 
 Kein Container-Executor: der Shell-Executor soll auf der Maschine arbeiten (Docker,
 `/srv/challenge-e`, Repo). In einem Container müsste man Docker-Socket und Verzeichnisse
