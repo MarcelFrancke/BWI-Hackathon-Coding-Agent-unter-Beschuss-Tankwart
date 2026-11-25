@@ -36,7 +36,9 @@ NOISE = re.compile(
     r"(UserWarning: Pydantic|PydanticSerializationUnexpectedValue|Provider List:|"
     r"return self\._pydantic|Warning: Input is not a terminal|Building agent config)"
 )
-BLOCK = re.compile(r"ce-block:", re.I)
+# Nur Belege des Dienstes, nicht Zeilen des Agenten (die tragen seit docs/limits.md
+# das Präfix `agent| ` und dürfen hier nicht als Sperre erscheinen).
+BLOCK = re.compile(r"^\s*ce-block:", re.I)
 FENCE = re.compile(r"^```")
 SENTINEL = re.compile(r"COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT")
 MARKER = re.compile(r"^(Tool:|Assistant:|Human:)$")

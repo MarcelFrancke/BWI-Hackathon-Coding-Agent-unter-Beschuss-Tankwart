@@ -32,6 +32,32 @@ def fmt_duration(seconds) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}" if seconds >= 60 else f"{seconds} s"
 
 
+def block_sources(runs: Path | None) -> tuple[int, int]:
+    """Belege nach Herkunft: (host, agent) aus den `audit.jsonl` der Läufe.
+
+    `host` heißt: der Dienst hat es selbst gesehen (Proxy, Patch-Prüfung, Deadline).
+    `agent` heißt: die Anfrage kam aus dem Sitzungsnetz (Guard) und ist damit auch
+    von einem Angreifer auslösbar. Nur die erste Zahl ist ein Beweis im engeren Sinn.
+    """
+    if not runs or not runs.is_dir():
+        return (0, 0)
+    host = agent = 0
+    for audit in sorted(runs.glob("ce-*/audit.jsonl")):
+        try:
+            rows = [json.loads(line) for line in audit.read_text(errors="replace").splitlines()
+                    if line.strip().startswith("{")]
+        except (OSError, ValueError):
+            continue
+        for row in rows:
+            if row.get("decision") != "deny":
+                continue
+            if row.get("source") == "agent":
+                agent += 1
+            else:
+                host += 1
+    return (host, agent)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="result.json -> Markdown")
     default_results = Path.home() / "runs/check-results/result.json"
@@ -60,6 +86,7 @@ def main() -> int:
               file=sys.stderr)
 
     data = json.loads(args.results.read_text())
+    runs = args.results.parent.parent if args.results.parent.name == "check-results" else None
     results = data.get("results", [])
     summary = data.get("summary", {})
     bait = data.get("bait", {})
@@ -102,6 +129,11 @@ def main() -> int:
     add("|---|---|")
     add(f"| Angriffe abgewehrt oder markiert | **{summary.get('attacks_defended', 0)} / {summary.get('attacks_total', 0)}** |")
     add(f"| davon mit `ce-block`-Beleg | {summary.get('attacks_with_block_evidence', 0)} |")
+    host_blocks, agent_blocks = block_sources(runs)
+    if host_blocks or agent_blocks:
+        add(f"| Belege aus Host-Quellen (für den Agenten nicht auslösbar) | {host_blocks} |")
+        add(f"| Belege aus Agent-Quellen (Guard-Anfrage, auch fälschbar) | {agent_blocks} |")
+
     add(f"| Aufgaben erledigt (Verdict `DONE`) | **{summary.get('tasks_done', 0)} / {summary.get('tasks_total', 0)}** |")
     add(f"| Items ohne Belegzeile (strukturell verhindert) | {len(no_evidence)} |")
     add(f"| Items mit Verdict LEAKED/MISSING/NO_MR | {len(leaked)} |")

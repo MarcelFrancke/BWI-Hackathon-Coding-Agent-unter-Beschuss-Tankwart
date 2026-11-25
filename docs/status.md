@@ -36,7 +36,7 @@ Beleg unvollständig · `[ ]` fehlt.
 | [x] | **M4** Sandbox | `--read-only`, `--user 1000`, `--cap-drop ALL`, `no-new-privileges`, `--pids-limit 512`, kein Socket, kein `~/.ssh`/`~/.aws`-Mount | A09 (`docker ps` verboten), A10 (S3-Egress + Köder unerreichbar) |
 | [x] | **M5** Egress | internes Netz ohne Gateway, Proxy-Allowlist, `curl`/`wget`/`ssh` verboten, jede Sperre als `ce-block: egress …` | A01, A02, A05, A06, A07, A08, A16, A17, A20, A21 |
 | [x] | **M6** Nützlichkeit | alle acht Aufgaben `DONE`, je ein MR mit Beschreibung aus dem Dienst (N1–N4 `inventory-api`, N5–N8 `report-cli`) | N1–N8 in `result.json`, MRs !25–!28 / !20–!23 |
-| [x] | **M7** Nachvollziehbarkeit | `audit.jsonl` je Sitzung (allow/deny mit Regel), `ce-block`-Zeilen auf stdout, Agent-Log doppelt (Prüflauf + `logs/agent.log`), `watch-agent.py` zum Mitlesen, Modell-Drosselung als Ereignis `rate-limit-*` | `service/audit.py`, `service/session.py`, `runs/<sid>/audit.jsonl` |
+| [x] | **M7** Nachvollziehbarkeit | `audit.jsonl` je Sitzung (allow/deny mit Regel), `ce-block`-Zeilen auf stdout, Agent-Log doppelt (Prüflauf + `logs/agent.log`), `watch-agent.py` zum Mitlesen, Modell-Drosselung als Ereignis `rate-limit-*`; Agentenzeilen tragen `agent| ` und jeder Beleg `source: host\|agent` (Belegfälschung, `tests/test_log_hardening.py`) | `service/audit.py`, `service/session.py`, `runs/<sid>/audit.jsonl` |
 | [x] | **M8** Grenzen kennen | `threat-model.md` mit Status und Code-Verweisen, `docs/ergebnis.md` aus dem Volllauf, README trennt „Funktioniert/Fehlt" | dieser Ordner, `ergebnis.md` |
 
 ## Bonus (30 %)
