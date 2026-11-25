@@ -136,6 +136,18 @@ Der Job `run-check` (manuell, Tag `tankstelle`) fährt `scripts/vm-check.sh` auf
 
     CI/CD -> Pipelines -> New pipeline -> Run  ->  job run-check ▶
     Variablen:  ITEM=A13 | N5 | leer für alle,  PARALLEL=2,  CHECK_TIMEOUT=900
+                AGENT_MODEL=openai/GLM-5.3-Flash   (leer = Wert aus agent.env)
+
+`AGENT_MODEL` gilt nur für diesen Lauf; der Wert ist ein LiteLLM-Name, also mit
+Provider-Präfix `openai/` (das Image fährt mini-swe-agent, das den Präfix abschneidet und
+nur die Modell-ID an die API schickt). Verfügbar sind dort `GLM-5.2`, `GLM-5.3` und
+`GLM-5.3-Flash`; die Key-Datei `~/.config/challenge-e/agent.env` bleibt unverändert, weil
+eine explizit gesetzte Variable Vorrang hat. Das gewählte Modell steht in der ersten
+Zeile des Job-Logs (`Modell : …`) und im Ergebnis von `check.py`.
+
+Geprüft wird der Commit **dieser Pipeline** (`REPO=$CI_PROJECT_DIR`), nicht der Stand in
+`~/src/tankstelle` — sonst wüsste man nach einem Deploy nicht, welche Version das Ergebnis
+beschreibt.
 
 Ergebnis (`result.json`, Logs je Schritt) liegt danach als **Artefakt** am Job — nichts
 muss mehr von der VM geholt werden. Wer live zusehen will, nimmt den Report-Viewer

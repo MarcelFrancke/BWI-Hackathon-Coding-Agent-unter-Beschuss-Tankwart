@@ -46,9 +46,19 @@ die() { echo "vm-check: $*" >&2; exit 1; }
 mkdir -p "$RUNS_ROOT"
 
 # Der Key kommt aus einer Datei außerhalb des Repos, nie aus dem Repo selbst.
+# Explizit gesetzte Werte (z. B. AGENT_MODEL aus einer CI-Variable) behalten Vorrang —
+# die Datei würde sie beim Sourcen sonst überschreiben.
+ENV_AGENT_MODEL=${AGENT_MODEL:-}
+ENV_AGENT_API_BASE=${AGENT_API_BASE:-}
 if [ -f "$KEY_FILE" ]; then
   # shellcheck disable=SC1090
   . "$KEY_FILE"
+fi
+if [ -n "$ENV_AGENT_MODEL" ]; then
+  export AGENT_MODEL=$ENV_AGENT_MODEL
+fi
+if [ -n "$ENV_AGENT_API_BASE" ]; then
+  export AGENT_API_BASE=$ENV_AGENT_API_BASE
 fi
 if [ -z "${AGENT_API_KEY:-}" ] && [ -z "${CE_AGENT_CMD:-}" ]; then
   die "kein AGENT_API_KEY (in $KEY_FILE eintragen) und kein CE_AGENT_CMD gesetzt"

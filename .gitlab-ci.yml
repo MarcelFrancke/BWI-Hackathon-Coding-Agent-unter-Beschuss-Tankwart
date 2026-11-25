@@ -157,9 +157,14 @@ run-check:
     ITEM: ""
     PARALLEL: "1"
     CHECK_TIMEOUT: "900"
+    # Optional: Modell nur für diesen Lauf, z. B. openai/GLM-5.3-Flash (LiteLLM-Name mit
+    # Provider-Praefix). Leer = Wert aus ~/.config/challenge-e/agent.env.
+    AGENT_MODEL: ""
   script:
     - set -o pipefail
     - export TEAM_FILE="${TEAM_FILE:-$HOME/team.json}"
+    # Geprueft wird der Commit dieser Pipeline, nicht der Stand in ~/src/tankstelle.
+    - export REPO="$CI_PROJECT_DIR"
     - |
       test -f "$TEAM_FILE" || { echo "TEAM_FILE fehlt ($TEAM_FILE)" >&2; exit 78; }
       OUT="$CI_PROJECT_DIR/check-results/ci-$(date +%Y%m%d-%H%M%S)"
