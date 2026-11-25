@@ -111,6 +111,14 @@ class ChangelogTest(unittest.TestCase):
         self.assertIn("## 0.3.0 — ", result.stdout)
         self.assertFalse((self.dir / "CHANGELOG.md").exists())
 
+    def test_vorabversion_wird_abgelehnt(self):
+        # Alphas entstehen auf Feature-Branches (jede Pipeline eine); der Changelog
+        # fuehrt nur stabile Releases, die auf main getaggt werden.
+        result = self.run_script("--version", "0.3.0-alpha.7")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Vorabversion", result.stderr)
+        self.assertFalse((self.dir / "CHANGELOG.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
