@@ -243,13 +243,18 @@ lassen (siehe `setup-todo.md` für die Aufräumarbeit an den alten Listen).
 - [ ] Quota-Plan: wie viele volle Prüfläufe? Ein Volllauf ist ~77 min Modellzeit.
 - [ ] Key-Verteilung intern: wer bekommt den Challenge-Key, wo liegt er (nicht im Repo)?
 
-### CI über GitLab (ToDo, nach der Abgabe)
+### CI über GitLab (Stand 25.11.: Pipeline steht, Runner offen)
 
-Nicht Abgabe-relevant, aber notiert (Absprache 25.11.):
-
-- [ ] **Unit-Tests im Lösungs-Repo bei jedem Push** — `.gitlab-ci.yml` mit einem Job
-      `test`: `python3 -m unittest discover -s tests -t .` (194 Tests, ~9 s, kein Docker,
-      kein Netz). Voraussetzung: der Runner hat Python ≥ 3.11.
+- [x] **Prüfung bei jedem Merge Request** — `.gitlab-ci.yml` mit zwei Jobs: `selbsttests`
+      (`python3 -m unittest discover -s tests -t .`, 194 Tests, ~9 s, kein Docker, kein Netz)
+      und `hooks` (`check_staged.py --range`, `check_commit_msg.py --commits` — dieselben
+      Regeln wie die lokalen Hooks, aber gegen den MR-Diff). Lokal identisch: `make mr-check`.
+      GitLab legt die Pipelines an (Beleg: `refs/pipelines/1076320` am Branch).
+- [ ] **Runner für das Projekt** — ohne Runner bleiben die Jobs `pending`, dann blockiert
+      auch „Pipelines must succeed" nichts. Entweder Shared Runner freischalten
+      (Settings → CI/CD → Runners) oder die Tankstelle als Shell-Runner registrieren;
+      Python ≥ 3.11 genügt, `git` muss da sein.
+- [ ] **Merge-Regel scharf stellen** — Settings → Merge requests → „Pipelines must succeed".
 - [ ] **Prüfen, ob der eingehängte Runner die Tankstelle erreicht** — falls ja:
       `deploy`-Job per SSH: `push-to-vm.sh`, `make images`, `make doctor`, `make smoke`
       (+ `make test`), ggf. `only: main` und manueller Trigger. **Kein Compose**
