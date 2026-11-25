@@ -9,7 +9,8 @@
 # ausgelieferten Stands und nicht die, die zufällig im Arbeitsbaum der VM liegt.
 #
 # Voraussetzungen (CI-Variablen, im UI gesetzt — hier stehen keine Schlüssel):
-#   CE_DEPLOY_KEY    privater SSH-Schlüssel, maskiert und geschützt
+#   CE_DEPLOY_KEY    privater SSH-Schlüssel — entweder als Variablentyp "File"
+#                    (dann steht hier ein Pfad) oder als Text
 #   CE_DEPLOY_HOST   Ziel, z. B. "tankstelle" oder nutzer@host
 #   CE_DEPLOY_USER   optional, falls nicht im Host enthalten
 #   REMOTE_REPO      optional, Standard: ~/src/tankstelle auf der VM
@@ -48,8 +49,17 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 KEYFILE="$work/deploy_key"
 BUNDLE="$work/repo.bundle"
-printf '%s\n' "$KEY" > "$KEYFILE"
+if [ -f "$KEY" ]; then
+  # Variablentyp "File": der Runner legt den Schlüssel als temporäre Datei ab
+  cp "$KEY" "$KEYFILE"
+else
+  printf '%s\n' "$KEY" > "$KEYFILE"
+fi
 chmod 600 "$KEYFILE"
+if ! grep -q 'PRIVATE KEY' "$KEYFILE"; then
+  echo "ci-deploy: CE_DEPLOY_KEY sieht nicht wie ein privater Schlüssel aus (kein PRIVATE KEY)" >&2
+  exit 78
+fi
 
 echo "Bundle $BRANCH ($(echo "$COMMIT" | cut -c1-8)) für Release $VERSION"
 git bundle create "$BUNDLE" --all >/dev/null
