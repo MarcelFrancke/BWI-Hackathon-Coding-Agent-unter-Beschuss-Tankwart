@@ -180,6 +180,19 @@ einem Deploy startet `deploy-release.sh` den Dienst neu — sonst liefe weiter d
 letzten Start. In der Übersicht stehen je Sitzung **Startzeit** und **Dauer**, in der
 Detailseite (`/s/<session-id>`) zusätzlich die **Gesamtzeit** des Laufs.
 
+Der Kopf der Detailseite verlinkt neben dem **Merge Request** auch das **Ursprungs-Issue**
+(`<projekt>/-/issues/<item>`, Item = Issue-Nummer aus `session.json`). Den Host nimmt der
+Viewer aus der MR-URL der Sitzung, damit Issue und MR auf derselben GitLab-Instanz landen;
+kennt eine Sitzung keinen MR, gilt `GITLAB_URL` (Standard `https://gitlab.opencode.de`).
+Ohne vollständigen Projektpfad in `session.json` entfällt der Link — geraten wird nichts.
+
+Darunter stehen die Fakten (Start, Gesamtzeit, Schritte, Modell, Blöcke) in einer Leiste und
+der Knopf **↻ Aktualisieren**: er lädt dieselbe Seite neu (session.json, audit.jsonl und
+agent.log werden frisch gelesen) und behält die Scrollposition; der Stempel **Stand**
+daneben sagt, wie alt der Blick ist. Automatisch lädt die Detailseite bewusst nicht neu —
+das tut nur die Übersicht (Pause-Knopf, Standard an). Die Sitzungs-ID steht im Log des
+Jobs `run-check` (siehe `docs/gitlab.md`) und als `sessions.txt` im Artefakt.
+
 ## Grenzen
 
 - Der erste Deploy legt `/srv/challenge-e` an; das braucht einmal `sudo` (oder ein
