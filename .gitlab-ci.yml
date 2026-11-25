@@ -90,21 +90,30 @@ release-tag:
     name: "v$VERSION"
     description: "Automatisch aus den Conventional Commits abgeleitet (scripts/next_version.py)."
 
-# Stabil auf die Tankstelle: manuell auf main, schaltet "current" um.
+# Stabil auf die Tankstelle: manuell, schaltet "current" um.
+# Zwei Ausloeser, weil ein von der Pipeline erzeugter Tag keine neue Pipeline startet:
+#   * Tag-Pipeline (git push origin v0.2.0) -> deployt genau diesen Tag
+#   * main-Pipeline nach dem Release-Job    -> deployt die gerade berechnete Version
 # Voraussetzung: CE_DEPLOY_KEY und CE_DEPLOY_HOST als CI-Variablen (docs/deploy.md).
 deploy:
   stage: deploy
   when: manual
   rules:
+    - if: $CI_COMMIT_TAG
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
   environment:
     name: production
     url: "http://$CE_DEPLOY_HOST:8787"
   script:
     - set -o pipefail
-    - VERSION=$(python3 scripts/next_version.py --release)
-    - 'echo "Stabile Version $VERSION"'
-    - ./scripts/ci-deploy.sh "$VERSION"
+    - |
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        VERSION="${CI_COMMIT_TAG#v}"
+      else
+        VERSION=$(python3 scripts/next_version.py --release)
+      fi
+      echo "Deploye Version $VERSION"
+      ./scripts/ci-deploy.sh "$VERSION"
 
 # Alpha aus einem Feature-Branch: manuell, eigenes Release, "current" bleibt unangetastet.
 deploy-alpha:
