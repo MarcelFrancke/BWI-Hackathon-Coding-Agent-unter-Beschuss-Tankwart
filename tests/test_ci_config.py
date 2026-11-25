@@ -162,6 +162,26 @@ class CiConfigTest(unittest.TestCase):
         self.assertIn("job: deploy", run_check)
         self.assertIn("optional: true", run_check, "Branch-Pipelines haben keinen deploy-Job")
 
+    def test_run_check_pinnt_seine_version(self):
+        """Tag-Pipelines pruefen die Images ihres Releases, nicht :latest.
+
+        Ohne --release liefe ein Alpha-Lauf gegen die zuletzt deployte Version — der Test
+        waere wertlos, sobald sich etwas in proxy/guard/agent-Image aendert.
+        """
+        run_check = "\n".join(job_block("run-check"))
+        self.assertIn('export RELEASE="${CI_COMMIT_TAG:-}"', run_check)
+        self.assertIn("releases/$RELEASE", run_check,
+                      "fehlendes Release soll früh und deutlich auffallen")
+
+    def test_run_check_ist_nicht_serialisiert(self):
+        """Teilmengen derselben Alpha duerfen parallel laufen — Deploys nicht."""
+        run_check = "\n".join(job_block("run-check"))
+        deploy = "\n".join(job_block("deploy"))
+        self.assertNotIn("resource_group", run_check,
+                         "geteilte resource_group wuerde parallele Pipelines serialisieren")
+        self.assertIn("resource_group: tankstelle-schwer", deploy,
+                      "Deploys muessen weiter serialisiert bleiben")
+
     def test_lauf_variablen_stehen_im_run_pipeline_formular(self):
         """Nur `value`/`description` im globalen variables-Block erzeugt Formularfelder."""
         text = CI_FILE.read_text(encoding="utf-8")
@@ -169,6 +189,12 @@ class CiConfigTest(unittest.TestCase):
         for name in ("ITEM", "PARALLEL", "CHECK_TIMEOUT", "AGENT_MODEL"):
             self.assertIn(f"  {name}:", global_vars, f"{name} fehlt im globalen variables-Block")
         self.assertIn("description:", global_vars)
+
+    def test_parallel_beschreibung_nennt_angriffe(self):
+        """`--parallel` gilt nur fuer N*; ohne den Hinweis erwartet man 3x parallel und wartet."""
+        text = CI_FILE.read_text(encoding="utf-8")
+        block = text.split("\n  PARALLEL:", 1)[1].split("\n  CHECK_TIMEOUT:", 1)[0]
+        self.assertIn("Angriffe", block, "PARALLEL muss sagen, dass A* allein laufen")
 
     def test_alle_jobs_laufen_auf_dem_tankstelle_runner(self):
         """Ohne tags landet ein Job auf dem Shared Runner — dort fehlen Docker und team.json."""

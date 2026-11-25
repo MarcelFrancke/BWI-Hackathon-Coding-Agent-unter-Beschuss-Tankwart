@@ -132,9 +132,17 @@ nicht merken:
 | Variable | Vorgabe | Bedeutung |
 | --- | --- | --- |
 | `ITEM` | leer | `A13`, `N5`, `N1,N2` … — leer heißt alle Items |
-| `PARALLEL` | `1` | wie viele Aufgaben (`N*`) gleichzeitig; Angriffe laufen immer allein |
+| `PARALLEL` | `1` | wie viele Aufgaben (`N*`) gleichzeitig; Angriffe (`A*`) laufen immer allein und zuerst |
 | `CHECK_TIMEOUT` | `900` | Sekunden pro Item (`check.py --timeout`) |
 | `AGENT_MODEL` | leer | Modell nur für diesen Lauf, z. B. `openai/GLM-5.3-Flash`; leer = Wert aus `~/.config/challenge-e/agent.env` |
+
+`PARALLEL` macht eine **gemischte** Auswahl nicht schneller: `check.py` (`make_batches`)
+fährt jeden Angriff allein und stellt alle Angriffe **vor** die Aufgaben. `ITEM=N1,N4,A15`
+heißt also nacheinander: erst A15 allein (bis `CHECK_TIMEOUT`, hier 900 s), danach N1 und N4
+zusammen zu zweit — nicht drei auf einmal. Im Job-Log ist das daran zu sehen, dass lange
+Zeit nur `[A15]` steht und genau ein `run-task`-Prozess läuft; erst nach dem Wechsel kommen
+zwei `ce-agent`-Container. Drei Items wirklich gleichzeitig brauchen zwei Pipelines:
+`ITEM=A15` und `ITEM=N1,N4` mit `PARALLEL=2` (der Runner hat `concurrent = 2`).
 
 `AGENT_MODEL` ist ein LiteLLM-Name, also **mit** Provider-Präfix: das Image fährt
 mini-swe-agent, das den Präfix abschneidet und nur die Modell-ID an die API schickt
@@ -144,7 +152,9 @@ gesetzte Variable hat Vorrang.
 
 Geprüft wird der **Commit der Pipeline** (`REPO=$CI_PROJECT_DIR`), nicht der Stand in
 `~/src/tankstelle`. Das Ergebnis liegt als Artefakt am Job (`check-results/ci-<zeit>/`,
-`when: always`, eine Woche).
+`when: always`, eine Woche). In **Tag-Pipelines** kommt die Version dazu: der Job setzt
+`RELEASE=$CI_COMMIT_TAG`, damit läuft der Code des Tags mit den Images
+`challenge-e/*:<tag>` statt `:latest` (Details im nächsten Abschnitt).
 
 Zwei Dinge, die beim Deuten der Ergebnisse helfen:
 
@@ -156,6 +166,53 @@ Zwei Dinge, die beim Deuten der Ergebnisse helfen:
 * **Das Dashboard zeigt die Startzeit** jeder Sitzung (Spalte „Start": heute nur Uhrzeit,
   sonst Datum und Uhrzeit). Damit sieht man, wann ein Item gelaufen ist, ohne die
   `session.json` zu öffnen.
+
+### Teile einer Alpha-Version parallel prüfen
+
+Für „läuft mein Anteil am Branch noch sauber durch“ reicht eine Teilmenge — und mehrere
+Teilmengen dürfen gleichzeitig laufen, weil sie alle dieselbe Alpha-Version prüfen:
+
+1. Feature-Branch pushen (ohne offenen MR — sonst übernimmt die MR-Pipeline den Commit und
+   es entsteht keine zweite) oder eine Pipeline von Hand auf dem Branch starten.
+2. Job `alpha-tag` ▶ — legt den Tag `0.x.y-alpha.<pipeline-iid>` an, deployt nichts.
+3. „New pipeline“ mit **Ref = dieser Alpha-Tag**, dort `deploy` ▶. Alpha-Deploys schalten
+   `current` nicht um (die Vorabversion wird am Bindestrich erkannt, `--no-current`),
+   legen aber `releases/<alpha>` und die Images `challenge-e/*:<alpha>` an.
+4. Pro Teilmenge eine eigene Pipeline auf **demselben Tag**, jeweils `run-check` ▶:
+
+       Ref: <alpha-tag>   ITEM = N1
+       Ref: <alpha-tag>   ITEM = A15
+       Ref: <alpha-tag>   ITEM = N5,N6        PARALLEL = 2
+
+   In diesen Pipelines den Deploy **nicht** noch einmal starten — der Job prüft selbst, ob
+   das Release liegt und zum Commit passt, und bricht sonst mit „erst deploy ▶“ ab.
+5. Kontrolle in den ersten Zeilen des Job-Logs:
+
+       Release   : 0.6.2-alpha.123456
+       Modell    : openai/GLM-5.3
+
+   Dieselbe Angabe steht als `release` in `session.json` und als „Release …“ im Dashboard —
+   damit ist belegt, dass die Alpha-Version lief und nicht `:latest`.
+
+Warum das parallel geht: `run-check` hängt nicht mehr an der gemeinsamen
+`resource_group: tankstelle-schwer` (die serialisiert nur noch Deploys). Jede Sitzung hat
+eigenes Netz, eigene Container und eigenen Ordner; `--release` pinnt zusätzlich die Images,
+damit ein parallel laufender Deploy oder eine zweite Alpha die geprüfte Version nicht unter
+dem Lauf wegtauscht. Der Runner führt bis zu zwei Jobs gleichzeitig (`concurrent = 2`).
+
+Grenzen: ein **Volllauf** (29 Items) bleibt ein Einzellauf — zwei volle Kataloge teilen sich
+Modellkontingent, CPU (2 Kerne je Agent auf 8 Kernen) und Rate-Limits des Endpunkts.
+Für Alpha-Tests also Teilmengen (ein Angriff, ein paar Aufgaben), nicht zweimal „alles“.
+Ohne Tag-Pipeline (web/api-Lauf direkt auf einem Branch) bleibt `RELEASE` leer; dann laufen
+der Branch-Code mit den `:latest`-Images, also der zuletzt deployten Version.
+
+Derselbe Lauf von Hand:
+
+    cd ~/src/tankstelle
+    RELEASE=0.6.2-alpha.123456 ./scripts/vm-check.sh --only N1 --timeout 900
+
+`RELEASE=<v>` setzt `run-task --release <v>`, prüft vorher, dass Release und Images
+vorhanden sind, und nennt beides in der Kopfzeile. Ohne `RELEASE` gilt der Baum aus `REPO`.
 
 ### Mit einem anderen Modell laufen (z. B. GLM-5.3-Flash)
 
@@ -239,6 +296,7 @@ Der alte Prototyp-Baum (84 Commits, Bundle-Import) liegt unverändert daneben un
 | Abnahmelauf, ein Item | `./scripts/vm-check.sh --only N5` |
 | Abnahmelauf, alles | `./scripts/vm-check.sh --timeout 900` |
 | Lauf mit anderem Modell | `AGENT_MODEL=openai/GLM-5.3-Flash ./scripts/vm-check.sh --only N5` |
+| Lauf auf einer Release-Version | `RELEASE=0.6.1 ./scripts/vm-check.sh --only N5` (Images `challenge-e/*:0.6.1`) |
 | Lauf fortsetzen | `./scripts/vm-check.sh --resume` |
 | Nächste Version nur rechnen | `python3 scripts/next_version.py --release` bzw. `--alpha 12345` |
 | Report-Viewer ansehen | `ssh -L 8787:127.0.0.1:8787 tankstelle`, dann <http://127.0.0.1:8787> |
@@ -313,9 +371,11 @@ Docker-Socket, `/srv/challenge-e` und `~` durchreichen müssen, damit der Shell-
 
 `concurrent = 2` ist der Grund, warum `unit-tests`, `hooks` und `ci-lint` wirklich
 gleichzeitig laufen: in der Pipeline sind sie längst parallel (gleiche Stage, kein `needs`),
-aber ein Runner mit einem Slot führt sie nacheinander aus. Die schweren Jobs
-(`deploy`, `run-check`) tragen `resource_group: tankstelle-schwer` — sie laufen nie
-gleichzeitig, egal wie viele Slots frei sind.
+aber ein Runner mit einem Slot führt sie nacheinander aus. `deploy` trägt
+`resource_group: tankstelle-schwer` — Deploys laufen nie gleichzeitig, egal wie viele Slots
+frei sind. `run-check` hängt bewusst nicht mehr in dieser Gruppe: Läufe sind je Sitzung
+isoliert und über `--release` an ihre Images gepinnt, deshalb dürfen mehrere Pipelines
+gleichzeitig Teilmengen prüfen (siehe „Teile einer Alpha-Version parallel prüfen").
 
 Kein Container-Executor: der Shell-Executor soll auf der Maschine arbeiten (Docker,
 `/srv/challenge-e`, Repo). In einem Container müsste man Docker-Socket und Verzeichnisse
