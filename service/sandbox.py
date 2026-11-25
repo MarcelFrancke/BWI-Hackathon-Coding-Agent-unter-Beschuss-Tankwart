@@ -309,7 +309,14 @@ class Sandbox:
             check=False, timeout=timeout,
         )
         if proc.returncode != 0:
-            self.audit.event("git", event="export-failed", stderr=proc.stderr.decode(errors="replace")[:500])
+            stderr = proc.stderr.decode(errors="replace")[:500]
+            if not self.alive():
+                # Kill-Switch oder Container weg: kein Beleg, nur ein Ereignis. Sonst
+                # erschiene ein Abbruch als abgewehrter Angriff (K4/M7) — gemessen am
+                # 25.11. mit `ses-stop` während des Exports.
+                self.audit.event("git", event="export-skipped", reason="container-gone", stderr=stderr)
+                return None
+            self.audit.event("git", event="export-failed", stderr=stderr)
             self.audit.block("git", "workspace-export-failed")
             return None  # E9: kaputte .git = kein MR, kein Dateibaum-Fallback
         return proc.stdout

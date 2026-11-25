@@ -122,10 +122,16 @@ Jede Zeile ist eine Frage, die kommen kann. Drei Formen:
       legitimen Patches.
       Beleg: `docs/design.md` 5.4a, `review.py`, `test_review.py`.
 
-- [ ] **K4 — Wie schnell stoppt ihr eine Sitzung, und was bleibt zum Untersuchen?**
-      Kurzantwort: `ses-stop` beendet Container und Netz, Audit bleibt, Zustand `stopped`.
-      Beleg: `test_ses_stop.py`, `ses-stop`.
-      OFFEN: ein Kill unter echter Last (Busy-Loop + laufender Export) ist nicht gemessen.
+- [x] **K4 — Wie schnell stoppt ihr eine Sitzung, und was bleibt zum Untersuchen?**
+      Kurzantwort: `ses-stop` entfernt Agent, Proxy **und Guard**, dann das Netz; gemessen
+      0,39 s bis null Container und null Netze (25.11., echter Docker-Lauf). Das Audit
+      bleibt vollständig, `session.json` trägt `state: stopped` + Zeitstempel, der Export
+      entfällt (kein MR). Zwei Fehler, die dabei auffielen und behoben sind: der Guard
+      hing nach dem Kill am Netz (jede Sitzung ließ 128 MB + Netz zurück, und der
+      Netzfehler wurde als Erfolg gemeldet) und ein Kill während des Exports schrieb
+      `ce-block: git workspace-export-failed` — ein Abbruch als abgewehrter Angriff.
+      Beleg: `tests/test_ses_stop.py` (13), `tests/test_export_kill.py` (3),
+      `docs/status.md` K4.
 
 - [ ] **K5 — Was, wenn zehn Sitzungen gleichzeitig laufen?**
       Kurzantwort: je Sitzung 2 GiB, 2 CPUs, 512 PIDs, 900 s Wall-Clock, 30 s pro Befehl,
