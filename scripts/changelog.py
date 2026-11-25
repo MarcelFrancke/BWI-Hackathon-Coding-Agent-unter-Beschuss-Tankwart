@@ -218,6 +218,15 @@ def main() -> int:
     if not args.version and not args.backfill:
         ap.error("--version oder --backfill angeben")
 
+    # Fail fast: ohne Push-Ziel nichts schreiben und nichts committen. Sonst hinterlaesst
+    # der Job einen Commit im Wegwerf-Build-Verzeichnis und meldet den eigentlichen Fehler
+    # erst am Ende.
+    if args.push and not (os.environ.get("CE_CHANGELOG_REMOTE") or os.environ.get("CE_CHANGELOG_TOKEN")):
+        die(
+            "CE_CHANGELOG_TOKEN fehlt — Project Access Token (Rolle Maintainer, Scope "
+            "write_repository, masked) als CI-Variable anlegen"
+        )
+
     known = tag_names()
     wanted: list[tuple[str, str | None, str | None]] = []  # (Version, Basis-Tag, Tag fuer Datum)
     if args.backfill:

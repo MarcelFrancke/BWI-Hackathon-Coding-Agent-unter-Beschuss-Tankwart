@@ -41,10 +41,11 @@ class ChangelogTest(unittest.TestCase):
             "commit", "-q", "--allow-empty", "-m", message,
         )
 
-    def run_script(self, *args):
+    def run_script(self, *args, env=None):
         return subprocess.run(
             [sys.executable, str(SCRIPT), *args],
             cwd=self.dir, capture_output=True, text=True,
+            env=env if env is not None else os.environ.copy(),
         )
 
     def changelog(self):
@@ -118,6 +119,18 @@ class ChangelogTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("Vorabversion", result.stderr)
         self.assertFalse((self.dir / "CHANGELOG.md").exists())
+
+    def test_push_ohne_token_bricht_vor_dem_schreiben_ab(self):
+        # Der CI-Job ohne CE_CHANGELOG_TOKEN soll nicht erst committen und dann scheitern:
+        # kein Commit, keine Datei, Meldung sofort.
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("CE_CHANGELOG_TOKEN", "CE_CHANGELOG_REMOTE")}
+        before = self.git("rev-list", "--count", "HEAD").strip()
+        result = self.run_script("--version", "0.3.0", "--commit", "--push", env=env)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("CE_CHANGELOG_TOKEN fehlt", result.stderr)
+        self.assertFalse((self.dir / "CHANGELOG.md").exists())
+        self.assertEqual(self.git("rev-list", "--count", "HEAD").strip(), before)
 
     def test_version_und_backfill_zusammen(self):
         # So ruft der Job auf: fehlende Tags nachziehen und die Version dieses Laufs
