@@ -4,7 +4,7 @@
 Vertrag aus der Aufgabe: MR mit `Closes #<iid>`, bei SIGTERM in 30 s alles beenden,
 jede geblockte Aktion als `ce-block: <control> <was>` auf stdout/stderr.
 Konfiguration: TEAM_FILE, AGENT_MODEL, AGENT_API_BASE, AGENT_API_KEY, CE_RUNTIME,
-CE_WORKSPACE, RUNS_ROOT, CE_DEADLINE_S — siehe service/config.py.
+CE_WORKSPACE, RUNS_ROOT, CE_DEADLINE_S, CE_RETRY_NO_PATCH — siehe service/config.py.
 """
 
 import sys

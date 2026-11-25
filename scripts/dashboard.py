@@ -137,6 +137,16 @@ def load_results(results_file: Path) -> tuple[dict, dict]:
         return {}, {}
 
 
+def fmt_when(ts) -> str:
+    """Startzeit einer Sitzung: heute nur die Uhrzeit, sonst Datum und Uhrzeit."""
+    if not ts:
+        return "–"
+    when = datetime.fromtimestamp(ts)
+    if when.date() == datetime.now().date():
+        return when.strftime("%H:%M:%S")
+    return when.strftime("%d.%m. %H:%M")
+
+
 def fmt_duration(seconds) -> str:
     if seconds is None:
         return "–"
@@ -238,8 +248,9 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
                         if elapsed is not None else html.escape(label))
         sess_rows.append(
             "<tr>"
-            f'<td class="mono sid"><a href="/s/{html.escape(s["sid"])}">{html.escape(s["sid"])}</a></td>' 
-            f'<td>{html.escape(meta)}</td>'
+            f'<td class="mono sid"><a href="/s/{html.escape(s["sid"])}">{html.escape(s["sid"])}</a></td>'
+            f'<td class="mono">{fmt_when(s["started_ts"])}</td>'
+            f'<td>{html.escape(meta)}</td>' 
             f'<td>{outcome_html}</td>' 
             f'<td class="mono">{html.escape(s.get("runtime") or "–")}'
             f'{"/" + html.escape(s["platform"]) if s.get("platform") else ""}</td>' 
@@ -337,7 +348,7 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
 
   <h2>Sitzungen (aus session.json + audit.jsonl)</h2>
   <div class="tw"><table>
-    <thead><tr><th>Sitzung</th><th>Item</th><th>Ausgang</th><th>Runtime</th><th class="num">Dauer</th>
+    <thead><tr><th>Sitzung</th><th>Start</th><th>Item</th><th>Ausgang</th><th>Runtime</th><th class="num">Dauer</th>
     <th></th><th class="num">Blöcke</th><th>Kontrollen</th><th>MR</th></tr></thead>
     <tbody>{''.join(sess_rows) or '<tr><td colspan="9" class="empty">keine Sitzungen gefunden</td></tr>'}</tbody>
   </table></div>

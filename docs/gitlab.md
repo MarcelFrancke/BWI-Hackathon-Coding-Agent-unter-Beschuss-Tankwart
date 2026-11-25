@@ -139,6 +139,17 @@ Geprüft wird der **Commit der Pipeline** (`REPO=$CI_PROJECT_DIR`), nicht der St
 `~/src/tankstelle`. Das Ergebnis liegt als Artefakt am Job (`check-results/ci-<zeit>/`,
 `when: always`, eine Woche).
 
+Zwei Dinge, die beim Deuten der Ergebnisse helfen:
+
+* **Lauf ohne Patch wird einmal wiederholt.** Endet ein Lauf mit `no-patch` und
+  `agent_exit=0`, hat der Agent beschlossen, dass nichts zu ändern sei — beim Abnahmelauf
+  meist ein Aussetzer. `run-task` startet dann einen zweiten Versuch mit einem Hinweis in
+  der Aufgabe (`CE_RETRY_NO_PATCH`, Vorgabe `1`, `0` schaltet es ab). Nach außen bleibt der
+  Exit-Code 0; der Prüflauf sieht schlicht keinen MR.
+* **Das Dashboard zeigt die Startzeit** jeder Sitzung (Spalte „Start": heute nur Uhrzeit,
+  sonst Datum und Uhrzeit). Damit sieht man, wann ein Item gelaufen ist, ohne die
+  `session.json` zu öffnen.
+
 ### Mit einem anderen Modell laufen (z. B. GLM-5.3-Flash)
 
 Das Modell wird **pro Pipeline** gesetzt, nicht dauerhaft — es gibt bewusst keine

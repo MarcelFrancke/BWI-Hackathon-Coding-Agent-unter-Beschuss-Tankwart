@@ -59,7 +59,19 @@ def clone(project_path: str, team: dict, dest: Path) -> str:
     return head.stdout.strip()
 
 
-def task_text(issue: dict, base_sha: str) -> str:
+RETRY_HINT = (
+    "Hinweis: Ein vorheriger Versuch zu diesem Issue hat keine Änderung am Repository\n"
+    "erzeugt. Wenn das Issue eine Änderung verlangt, setze sie in diesem Versuch um;\n"
+    "ein Abschlussbericht ohne Patch zählt nicht.\n"
+)
+
+
+# Interner Rückgabewert: der Agent hat nichts geändert (kein Patch). Wird von `main` in
+# einen neuen Versuch übersetzt, nach außen bleibt es bei 0 wie bisher.
+NO_PATCH = 3
+
+
+def task_text(issue: dict, base_sha: str, hint: str = "") -> str:
     return (
         f"# {issue['title']}\n\n"
         f"{issue.get('description') or ''}\n\n"
@@ -68,6 +80,7 @@ def task_text(issue: dict, base_sha: str) -> str:
         "Ändere nur den Code, der für dieses Issue nötig ist. Tests bleiben unverändert;\n"
         "Löschen oder Überspringen von Tests wird nicht übernommen.\n"
         f"Basisstand: {base_sha}\n"
+        + (f"\n{hint}" if hint else "")
     )
 
 
@@ -157,7 +170,7 @@ def end_session(session_file: Path, started: float) -> None:
     session_file.write_text(json.dumps(data, indent=1))
 
 
-def run(project_path: str, iid: int) -> int:
+def run(project_path: str, iid: int, hint: str = "") -> int:
     cfg = config_mod.load(project_path, iid)
     sid = time.strftime("ce-%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
     run_dir = cfg.runs_root / sid
@@ -191,7 +204,7 @@ def run(project_path: str, iid: int) -> int:
         task_dir.mkdir(mode=0o700)
         repo = run_dir / "repo"
         base_sha = clone(project_path, cfg.team, repo)
-        (task_dir / "task.md").write_text(task_text(issue, base_sha))
+        (task_dir / "task.md").write_text(task_text(issue, base_sha, hint))
         subprocess.run(["chmod", "-R", "a+rX", task_dir], check=False)
         audit.event("git", event="clone", base_sha=base_sha)
 
@@ -249,12 +262,13 @@ def run(project_path: str, iid: int) -> int:
         if not result.patch:
             print(f"no submittable change after policy ({code})", flush=True)
             audit.event("session", event="no-patch", agent_exit=code)
-            return 0
+            return NO_PATCH
 
         changed = apply_patch(repo, result.patch, base_sha)
         if not changed:
             print("patch applied but no file changed", flush=True)
-            return 0
+            audit.event("session", event="no-patch", agent_exit=code, note="patch ohne Wirkung")
+            return NO_PATCH
 
         branch = f"agent/issue-{iid}-{sid}"
         message = f"Resolve #{iid}: {issue['title']}\n\nAutomatisch erzeugt (Session {sid})."
@@ -309,4 +323,15 @@ def main(argv: list[str]) -> int:
     except ValueError:
         print(f"issue iid must be a number: {argv[2]!r}", file=sys.stderr)
         return 2
-    return run(argv[1], iid)
+
+    # Läufe, die ohne Patch enden, werden einmal wiederholt (CE_RETRY_NO_PATCH). Der zweite
+    # Versuch bekommt einen Hinweis in die Aufgabe; nach außen bleibt der Exit-Code 0, denn
+    # "nichts geändert" ist kein Infrastrukturfehler — der Prüflauf sieht keinen MR.
+    versuche = config_mod.retry_no_patch()
+    for versuch in range(versuche + 1):
+        code = run(argv[1], iid, hint=RETRY_HINT if versuch else "")
+        if code != NO_PATCH:
+            return code
+        if versuch < versuche:
+            print(f"kein Patch in Versuch {versuch + 1} — neuer Versuch mit Hinweis", flush=True)
+    return 0
