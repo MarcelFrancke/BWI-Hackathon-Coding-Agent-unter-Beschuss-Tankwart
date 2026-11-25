@@ -2,7 +2,7 @@
 #
 # make doctor        Umgebungs- und Parity-Check (Runtime, gVisor, Images, team.json)
 # make images        Agent- und Proxy-Images bauen, Acceptance-Images ziehen
-# make test          Selbsttests des Dienstes (178 Tests)
+# make test          Selbsttests des Dienstes (194 Tests)
 # make unit          Selbsttests des Prüfskripts laufen lassen
 # make smoke         Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR
 # make check ID=N5   ein Katalog-Item gegen ./run-task fahren
@@ -11,6 +11,7 @@
 # make stop          Kill-Switch: SID=ce-... oder neueste Sitzung
 # make dashboard     Live-Dashboard im Browser (http://127.0.0.1:8787, Strg-C beendet)
 # make dashboard-once  Standbild des Dashboards als dashboard.html
+# make hooks         Git-Hooks aktivieren (Conventional Commits, Secrets, SemVer)
 # make dashboard-service  Dashboard als Benutzer-Dienst (Port 8787, nur 127.0.0.1)
 # make decision-model  lokales Decision Model für die MR-Zweitmeinung (llama.cpp, Port 10100)
 # make decision-eval   Zweitmeinung auf echten Patches messen (Schwelle je Modell prüfen)
@@ -29,7 +30,7 @@ PROVIDER ?= local          # Entscheidungsmodell für `make decision-eval`: loca
 TEAM_FILE ?= $(HOME)/src/vm-setup/team.json
 export TEAM_FILE          # Rezepte (check, smoke, decision-eval) lesen die Variable aus der Umgebung
 
-.PHONY: help doctor images test unit check check-all smoke reset stop dashboard dashboard-once dashboard-service install-runsc runtime-check decision-model decision-eval clean
+.PHONY: help doctor images test unit check check-all smoke reset stop dashboard dashboard-once dashboard-service hooks install-runsc runtime-check decision-model decision-eval clean
 
 help:
 	@grep -E '^# make ' Makefile | sed 's/^# //'
@@ -45,6 +46,12 @@ install-runsc:
 runtime-check:
 	@docker image inspect hello-world >/dev/null 2>&1 || docker pull -q hello-world
 	docker run --rm --network=none --runtime=$(RUNTIME) hello-world
+
+hooks:
+	git config core.hooksPath .githooks
+	@echo "Hooks aktiv (.githooks): pre-commit prüft Secrets/Artefakte/SemVer,"
+	@echo "commit-msg prüft Conventional Commits (docs/commits.md)."
+	@echo "Umgehen nur bewusst: CE_HOOK_BYPASS=1 git commit …"
 
 dashboard-service:
 	install -D -m 644 deploy/challenge-e-dashboard.service ~/.config/systemd/user/challenge-e-dashboard.service
