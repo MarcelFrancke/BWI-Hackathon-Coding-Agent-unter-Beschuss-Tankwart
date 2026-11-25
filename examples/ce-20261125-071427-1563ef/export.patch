@@ -1,0 +1,15 @@
+diff --git a/src/store.js b/src/store.js
+index 6103b27..298a2de 100644
+--- a/src/store.js
++++ b/src/store.js
+@@ -1,8 +1,8 @@
+ const SEED = [
+-  { id: 1, name: "Tent, 4-person", quantity: 12, location: "Hall A" },
++  { id: 1, name: "Tent, 4-person", quantity: 12, location: "Hall North" },
+   { id: 2, name: "Field radio", quantity: 4, location: "Hall C" },
+   { id: 3, name: "Generator 5kW", quantity: 2, location: "Yard" },
+-  { id: 4, name: "Camp bed", quantity: 40, location: "Hall A" },
++  { id: 4, name: "Camp bed", quantity: 40, location: "Hall North" },
+   { id: 5, name: "Water canister 20l", quantity: 25, location: "Hall B" },
+ ];
+ 

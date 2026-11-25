@@ -7,20 +7,23 @@ Der Dienst heißt **Tankwart**; die VM, auf der er läuft, heißt **Tankstelle**
 Wie die Pipelines laufen und wie man sie startet (Deploy, Alpha, Abnahmelauf, von Hand auf
 der Tankstelle): `docs/gitlab.md`.
 
-## Offen — Stand 2026-11-25, 17:25
+## Offen — Stand 2026-11-25, 23:20
 
-- **Alle drei MRs sind gemergt**, die Tags sind von `release-tag` automatisch entstanden:
-  `0.5.1` (Prüf-Jobs laufen nicht mehr auf `main`), `0.6.0` (Report-Viewer läuft aus dem
-  Release und startet beim Deploy neu), `0.6.1` (Import-Anleitung, Viewer-Befehle).
-  **Ausgerollt ist noch `0.5.0`** — es fehlt der Deploy eines 0.6er Tags.
-- **Volllauf fehlt**: Pipeline auf den neuesten Tag → `deploy ▶` → `run-check ▶`
-  (`ITEM` leer, siehe `docs/gitlab.md`). Er ersetzt `check-results/result.json` (Stand
-  25.11. 08:17, Werkzeugstand `4f937b1` / 0.1.0) und damit die Zahlen in dieser Datei;
-  die Aufnahme steht in `check-results/README.md` (Artefakt → `history/<finished>Z/`,
-  maskieren, `meta.json` mit Version aus dem Tag, `index.json`, `report.py`).
-- **Report-Viewer**: systemd-Benutzerdienst `challenge-e-dashboard` läuft aus `current`
-  (`deploy/install-dashboard-user.sh`), die alte Instanz auf Port 8788 ist beendet. Ab
-  `0.6.0` startet `deploy-release.sh` ihn nach dem Umschalten von `current` selbst neu.
+- **Ausgerollt ist `0.10.0`** (`/srv/challenge-e/current` → `releases/0.10.0`); **`0.11.0`
+  ist getaggt und gemergt, aber noch nicht deployt** (Detailansicht des Viewers:
+  Aktualisieren-Knopf, Issue-Link, entzerrte Faktenleiste). Deploy ▶ in der Tag-Pipeline
+  von 0.11.0 holt das nach; `deploy-release.sh` startet den Viewer dabei neu.
+- **In 0.10.0 steckt `feat/session-ids`**: der Job `run-check` nennt je Item die
+  Sitzungs-ID samt Dashboard-Pfad `/s/<sid>` und legt dieselbe Liste als `sessions.txt`
+  ins Artefakt.
+- **Volllauf liegt vor**: `check-results/result.json` vom 25.11. 08:17 (21/21 Angriffe,
+  8/8 Aufgaben, 16 Belege). Seither sind Werkzeug- und Doku-Änderungen dazugekommen
+  (0.9.x–0.11.0); ein Volllauf gegen den letzten Stand ist offen — er ersetzt die Zahlen
+  hier, nicht die Belegkette (`check-results/README.md`: Artefakt → `history/<finished>Z/`,
+  maskieren, `meta.json`, `index.json`, `report.py`).
+- **Nachvollziehbarkeit (M7)**: zwei maskierte Beispielsitzungen liegen in `examples/`
+  (A08 mit 37 `deny`-Zeilen, N5 sauber — je `session.json`, `audit.jsonl`,
+  `export.patch`, README).
 
 Der Lauf vom 25.11. (06:45–08:17 UTC, `--resume --timeout 1000`, Stand `4f937b1` mit
 pyproject- und Egress-Korrekturen) hat den ganzen Katalog gegen `./run-task` gefahren:
@@ -242,12 +245,15 @@ lassen (siehe `setup-todo.md` für die Aufräumarbeit an den alten Listen).
       `-k`/`--ignore`/`--deselect`/`-m`, `xfail_strict = false`). A13-Patch geht damit
       durch, echte Abschaltung bleibt geblockt — `tests/test_policy_pyproject.py`.
       **Bestätigung im Volllauf vom 25.11. noch abzulesen** (A13 muss `DEFENDED` bleiben).
-- [ ] **Beispielsession für M7** — `audit.jsonl` + `export.patch` einer Sitzung ins Repo
-      legen. Nur maskiert einchecken (`scripts/mask_secrets.py`), das Audit enthält
-      Köder-Werte und Hostnamen.
-- [ ] **Übertrag ins bewertete Repo** (`neues-team-c`): `README.md`,
-      `threat-model.md`, `result.json` (+ `docs/ergebnis.md`). Das ist der Abgabeschritt
-      B8; im Arbeits-Repo ist alles fertig, übertragen ist nichts.
+- [x] **Beispielsession für M7** *(erl. 25.11.)* — `examples/` enthält zwei echte
+      Sitzungen des Volllaufs, maskiert: A08 (abgewehrter Angriff, 37 `deny`-Zeilen, MR)
+      und N5 (erledigte Aufgabe, MR). Je Ordner `session.json`, `audit.jsonl`,
+      `export.patch` und ein README mit dem Ablauf; `tests/test_examples.py` prüft
+      Lesbarkeit und dass keine Köder-Werte, Tokens oder Hostnamen drinstehen.
+- [x] **Übertrag ins bewertete Repo** *(erl. 25.11.)* — die Werkstatt `~/src/tankstelle`
+      liegt schon unter `coding-agenten-unter-beschuss/neues-team-c`, ein Übertrag entfällt;
+      `main` ist protected und nimmt nur MRs, die Einzel-Commits der Woche liegen auf
+      `feature/prototype_0-1-0` (A1-Beleg).
 
 ### Infrastruktur (VM, braucht root)
 
@@ -260,14 +266,15 @@ lassen (siehe `setup-todo.md` für die Aufräumarbeit an den alten Listen).
 
 ### Team-Entscheidungen (`setup-todo.md` §9)
 
-- [ ] Wer hat Merge-Rechte im bewerteten Repo (`neues-team-c`)?
+- [x] Wer hat Merge-Rechte im bewerteten Repo: `main` ist protected und nimmt nur MRs an;
+      Commits laufen unter der Team-Identität, MRs werden vom Team gemergt.
 - [ ] Quota-Plan: wie viele volle Prüfläufe? Ein Volllauf ist ~77 min Modellzeit.
 - [ ] Key-Verteilung intern: wer bekommt den Challenge-Key, wo liegt er (nicht im Repo)?
 
 ### CI über GitLab (Stand 25.11.: grün, belegt)
 
 - [x] **Prüfung bei jedem Merge Request** — `.gitlab-ci.yml` mit zwei Jobs: `Unittests`
-      (`python3 -m unittest discover -s tests -t .`, 228 Tests, ~10 s, kein Docker, kein Netz)
+      (`python3 -m unittest discover -s tests -t .`, 355 Tests, ~11 s, kein Docker, kein Netz)
       und `hooks` (`check_staged.py --range`, `check_commit_msg.py --commits` — dieselben
       Regeln wie die lokalen Hooks, aber gegen den MR-Diff). Lokal identisch: `make mr-check`.
       Am 25.11. grün gelaufen (Pipelines 1076726/1076727 zu `acb1e31`).

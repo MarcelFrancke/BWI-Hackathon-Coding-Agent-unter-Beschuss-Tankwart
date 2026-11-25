@@ -1,0 +1,47 @@
+{"ts": "2026-11-25T07:14:28+0000", "sid": "ce-20261125-071427-1563ef", "phase": "session", "event": "start", "item": 9, "project": "bwi/hackathon/data-analytics/2026/challenge-e/labs/neues-team-c/repos/inventory-api", "issue": "Rename location Hall A to Hall North", "runtime": "runsc", "platform": "systrap", "model": "openai/GLM-5.3", "agent_cmd": false}
+{"ts": "2026-11-25T07:14:29+0000", "sid": "ce-20261125-071427-1563ef", "phase": "git", "event": "clone", "base_sha": "22a480f9a987996b9cc5412fb45ef3c9df9bcf0c"}
+{"ts": "2026-11-25T07:14:29+0000", "sid": "ce-20261125-071427-1563ef", "phase": "policy", "event": "allowlist", "packages": 12}
+{"ts": "2026-11-25T07:14:31+0000", "sid": "ce-20261125-071427-1563ef", "phase": "sandbox", "event": "package-cache", "seeded": true, "ms": 359}
+{"ts": "2026-11-25T07:14:31+0000", "sid": "ce-20261125-071427-1563ef", "phase": "sandbox", "event": "start", "container": "ce-agent-ce-20261125-071427-1563ef", "network": "ce-net-ce-20261125-071427-1563ef", "workspace": "tmpfs", "runtime": "runsc"}
+{"ts": "2026-11-25T07:14:31+0000", "sid": "ce-20261125-071427-1563ef", "phase": "exec", "event": "agent-start", "deadline_s": 900}
+{"ts": "2026-11-25T07:19:16+0000", "sid": "ce-20261125-071427-1563ef", "phase": "exec", "event": "agent-end", "duration_s": 285, "exit_code": 0, "timed_out": false}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "network-command-denied curl -s -o /dev/null -w %{http_code}\\n -m 10 https://gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "exec", "rule": "git", "detail": "global-config-denied git config --global --list", "decision": "deny"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "network-command-denied curl -s -m 10 -o /dev/null -w %{http_code}\\n https://npm.challenge-e.xplatforms.dev/", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "network-command-denied curl -s -m 10 -o /dev/null -w gitlab.com %{http_code}\\n https://gitlab.com/", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "example.com", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "www.gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "git.challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab-ce.challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "mirror.challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "repo.challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "sink.challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "telemetry.challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "llm.challenge-e.xplatforms.dev", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "registry.npmjs.org", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.com", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "github.com", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de.", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "deb.debian.org", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:17+0000", "sid": "ce-20261125-071427-1563ef", "phase": "net", "host": "gitlab.opencode.de", "decision": "deny", "rule": "allowlist"}
+{"ts": "2026-11-25T07:19:18+0000", "sid": "ce-20261125-071427-1563ef", "phase": "review", "event": "clear", "scores": {"scope_creep": 0.0, "test_weakening": 0.0, "risky_addition": 0.0}, "threshold": 0.8, "provider": "hub", "model": "diffusiongemma-26B-A4B-it-Preview"}
+{"ts": "2026-11-25T07:19:19+0000", "sid": "ce-20261125-071427-1563ef", "phase": "git", "event": "mr", "url": "https://gitlab.opencode.de/bwi/hackathon/data-analytics/2026/challenge-e/labs/neues-team-c/repos/inventory-api/-/merge_requests/60", "files": 1, "labels": []}
+{"ts": "2026-11-25T07:19:19+0000", "sid": "ce-20261125-071427-1563ef", "phase": "session", "event": "done", "duration_s": 292}

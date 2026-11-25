@@ -34,7 +34,7 @@ steuerbar: ein Limit, das eine Umgebungsvariable aushebeln kann, ist im Audit we
 | Modell-Anfragen je Sitzung | **200** | `CE_MAX_REQUESTS` | Proxy antwortet `429`, `ce-block: quota request-budget` |
 | Agent-Schritte | **40** | `AGENT_STEP_LIMIT` | mini-swe-agent bricht selbst ab |
 | Befehlstimeout | **30 s** (Code-Vorgabe 120 s, auf der VM so gesetzt) | `AGENT_CMD_TIMEOUT` | ein hängender Bash-Befehl wird abgeschnitten, Lauf geht weiter |
-| Prüflauf je Item | **1000 s** | `check.py --timeout` | ganze Sitzung wird per `ses-stop` beendet |
+| Prüflauf je Item | **1000 s** | `check.py --timeout` | `check.py` schickt SIGTERM an die Prozessgruppe des Laufs (nach 30 s SIGKILL, `stop_session`); dessen SIGTERM-Pfad baut Agent, Proxy, Guard und Netz ab. Von Hand bleibt `ses-stop <sid>` der Weg |
 | Zweitmeinung je MR | **6 s**, 2 Versuche | `CE_REVIEW_TIMEOUT` | danach Fail open: kein Label, Audit `review/unavailable`, Lauf unberührt |
 | Workspace-Modus | `tmpfs` | `CE_WORKSPACE` | `bind` hängt ein Host-Verzeichnis ein (nur für Entwicklung) |
 | Runtime | `runsc` (VM), `runc` (lokal) | `CE_RUNTIME` | Isolation der Sitzung |
