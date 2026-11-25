@@ -35,9 +35,9 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 
 | Job | Stage | Läuft automatisch | Auch von Hand startbar | Was er tut |
 | --- | --- | --- | --- | --- |
-| `unit-tests` | pruefen | MR, Push, Tag, web/api/trigger | ja (Pipeline neu starten) | `python3 -m unittest discover -s tests`, ~10 s |
-| `hooks` | pruefen | wie `unit-tests` | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
-| `ci-lint` | pruefen | wie `unit-tests` | ja | `scripts/lint_ci.py`: YAML-Baum, erlaubte `default`-Schlüssel, `script`-Einträge als Text, `needs`/`rules`-Ziele, Skriptpfade |
+| `unit-tests` | pruefen | MR, Push (nicht Tag), web/api/trigger | ja (Pipeline neu starten) | `python3 -m unittest discover -s tests`, ~10 s |
+| `hooks` | pruefen | wie `unit-tests` (nicht Tag) | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
+| `ci-lint` | pruefen | wie `unit-tests` (nicht Tag) | ja | `scripts/lint_ci.py`: YAML-Baum, erlaubte `default`-Schlüssel, `script`-Einträge als Text, `needs`/`rules`-Ziele, Skriptpfade |
 | `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
 | `alpha-tag` | release | Push auf Branch **ohne** offenen MR, web/api (nicht `main`, nicht Tag, **nicht** in MR-Pipelines) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
 | `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
@@ -46,6 +46,11 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 Alle Jobs tragen `tags: [tankstelle]` (gesetzt in `default:`) und laufen damit auf dem
 Projekt-Runner **auf** der Tankstelle — dort gibt es Docker, `/srv/challenge-e`,
 `~/team.json` und das Repo. Der Shared Runner wird nicht genutzt.
+
+Die Prüf-Jobs (`unit-tests`, `hooks`, `ci-lint`) laufen **nicht** auf einem Tag: dort wäre
+jede Prüfung zu spät — der Commit ist längst durch MR und `main` gegangen. Eine Tag-Pipeline
+besteht deshalb nur aus `deploy` und `run-check`. (Ausnahme: wer einen Tag von Hand auf einen
+ungeprüften Commit pusht, bekommt keine Vorprüfung — Tags setzen wir über `release-tag`.)
 
 `main` wird nie deployt: ein Branch läuft weiter, ein Tag hält den Stand fest. Wer aus
 `main` deployt, weiß nie sicher, welchen Stand er ausrollt.

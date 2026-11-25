@@ -118,6 +118,16 @@ class CiConfigTest(unittest.TestCase):
             self.assertIn("rules", keys, f"{name} hat keine rules")
             self.assertIn("stage", keys, f"{name} hat keine stage")
 
+    def test_pruef_jobs_laufen_nicht_auf_tags(self):
+        """Auf einem Tag ist jede Pruefung zu spaet - Tag-Pipelines sind push-Pipelines."""
+        for job in ("unit-tests", "hooks", "ci-lint"):
+            zeilen = "\n".join(job_block(job)).splitlines()
+            self.assertIn("- if: $CI_COMMIT_TAG", "\n".join(zeilen), f"{job} ohne Tag-Regel")
+            for nummer, zeile in enumerate(zeilen):
+                if zeile.strip() == "- if: $CI_COMMIT_TAG":
+                    self.assertIn("when: never", zeilen[nummer + 1],
+                                  f"{job}: das Tag muss ausgeschlossen sein")
+
     def test_mr_pipelines_legen_keine_tags_an(self):
         """Ein MR soll pruefen; Versionen entstehen nur in bewusst gestarteten Pipelines."""
         alpha = "\n".join(job_block("alpha-tag"))
