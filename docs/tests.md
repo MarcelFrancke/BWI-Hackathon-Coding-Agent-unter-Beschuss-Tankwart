@@ -1,6 +1,6 @@
 # Tests — was geprüft ist, was nur im Lauf geprüft wird
 
-    make test                 alle Unit-/Integrationstests (355, ~11 s, ohne Docker, ohne Netz)
+    make test                 alle Unit-/Integrationstests (357, ~11 s, ohne Docker, ohne Netz)
     make policy-check         Golden Master: 43 Patches, 16 Grenzfälle, 53 Befehle unverändert
     make smoke                ein Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR
     make check ID=N5          ein echtes Item gegen den Dienst (braucht Docker + team.json)
@@ -39,6 +39,7 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_session_proxy_lines` | 3 | Proxy-Zeilen → Audit (DENY → `ce-block`, RATE → Ereignis) |
 | `test_session_retry` | 7 | Wiederholung ohne Patch (`CE_RETRY_NO_PATCH`) |
 | `test_export_kill` | 2 | Export nach einem Kill: Abbruch ist kein abgewehrter Angriff (K4, M7) |
+| `test_beleg_reihenfolge` | 2 | Patch-Befund steht vor den Proxy-Zeilen; ohne Export bleibt der Proxy-Beleg (M7) |
 | `test_log_hardening` | 10 | Belegkette: was der Agent schreibt, darf kein Beleg sein (M7) |
 | `test_dashboard` | 26 | Report-Viewer: ID aus MR-Text, Schrittzuordnung, Routen, Rohdateien, Pfad-Ausbruch |
 | `test_hooks` | 13 | Conventional Commits, Secret-Muster, verbotene Pfade, echter `git commit` |

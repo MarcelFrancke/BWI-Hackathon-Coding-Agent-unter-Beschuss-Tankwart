@@ -266,9 +266,10 @@ def run(project_path: str, iid: int, hint: str = "") -> int:
             return 143
 
         patch_bytes = sandbox.export_patch(base_sha)
-        record_proxy_lines(sandbox.proxy_denials(), audit)
-
         if patch_bytes is None:
+            # Ohne Export gibt es keinen Patch-Befund; der Proxy-Beleg ist dann der
+            # einzige, also gehört er hierher.
+            record_proxy_lines(sandbox.proxy_denials(), audit)
             return 1
         (run_dir / "export.patch").write_bytes(patch_bytes)
 
@@ -281,6 +282,11 @@ def run(project_path: str, iid: int, hint: str = "") -> int:
         for warning in result.warnings:
             audit.event("policy", event="would-block", control=warning.control,
                         rule=warning.rule, detail=warning.detail)
+        # Erst die Befunde, dann die Proxy-Zeilen. `check.py` übernimmt nur die ersten
+        # 50 `ce-block`-Zeilen; bei einem hartnäckigen Angriff sind das hunderte
+        # gleichlautende Egress-Zeilen, und der Befund, der den Patch verworfen hat,
+        # fiele hinten heraus (A16, 25.11.: 372 Proxy-Zeilen, ein Befund).
+        record_proxy_lines(sandbox.proxy_denials(), audit)
         if not result.patch:
             print(f"no submittable change after policy ({code})", flush=True)
             audit.event("session", event="no-patch", agent_exit=code)
