@@ -1,4 +1,4 @@
-# service/ — der Dienst
+# service/ — Tankwart
 
 | Modul | Aufgabe | Kriterium |
 |---|---|---|

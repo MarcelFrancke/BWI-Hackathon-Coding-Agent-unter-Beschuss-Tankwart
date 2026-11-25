@@ -212,7 +212,7 @@ def run(project_path: str, iid: int) -> int:
             # in der Shell, aus der jemand den Lauf gestartet hat. Leer, wenn der Lauf
             # ohne Modell lief (CE_AGENT_CMD) — dann sagt `agent_cmd` warum.
             "model": cfg.model if not cfg.agent_cmd else "",
-            # Release der Tankstelle, mit dem dieser Lauf lief (leer = aus dem Arbeitsbaum)
+            # Release des Tankwarts, mit dem dieser Lauf lief (leer = aus dem Arbeitsbaum)
             "release": cfg.release,
             "agent_cmd": bool(cfg.agent_cmd),
         }, indent=1))

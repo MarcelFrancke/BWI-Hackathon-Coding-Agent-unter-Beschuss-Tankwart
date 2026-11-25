@@ -1,4 +1,4 @@
-# tankstelle — Arbeitsziele
+# Tankwart — Arbeitsziele
 #
 # make doctor        Umgebungs- und Parity-Check (Runtime, gVisor, Images, team.json)
 # make images        Agent- und Proxy-Images bauen, Acceptance-Images ziehen
