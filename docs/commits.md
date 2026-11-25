@@ -145,6 +145,14 @@ die Gruppen folgen den Typen aus Abschnitt 1. Geschrieben wird das in der **Pipe
 | Commit | `docs(changelog): Eintrag fuer 0.6.2`, `[skip ci]` im Rumpf |
 | Push | direkt auf `main` mit `CE_CHANGELOG_TOKEN` — Project Access Token, Rolle Maintainer, Scope `write_repository`, als CI-Variable **maskiert** (CI_JOB_TOKEN darf nicht schreiben, main nimmt nur MRs an) |
 
+Einmal einrichten (ohne das bleibt der Job rot):
+
+1. **Project Access Token** anlegen (Settings → Access tokens: Rolle Maintainer, Scope
+   `write_repository`) und als CI-Variable `CE_CHANGELOG_TOKEN` hinterlegen, **maskiert**.
+2. **Protected branch `main`** (Settings → Repository → Protected branches): den Token
+   unter „Allowed to push and merge" aufnehmen. Steht dort „No one", lehnt GitLab den Push
+   auch mit Maintainer-Token ab — der Token allein genügt nicht.
+
 Drei Regeln, die den Aufbau erklären:
 
 - **Keine Schleife:** `[skip ci]` im Commit verhindert, dass der Push wieder eine
