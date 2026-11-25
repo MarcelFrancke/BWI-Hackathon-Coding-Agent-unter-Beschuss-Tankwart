@@ -97,7 +97,8 @@ release-tag:
 # Stabil auf die Tankstelle: nur aus einer TAG-Pipeline, manuell, schaltet "current" um.
 # main wird nicht deployt: der Branch kann weiterlaufen, waehrend ein Tag den Stand
 # festhaelt. Pipeline fuer einen Tag starten: CI/CD -> Pipelines -> "New pipeline",
-# Ref = v0.2.0 (oder den Tag von Hand pushen). Voraussetzung: CE_DEPLOY_KEY, CE_DEPLOY_HOST.
+# Ref = 0.2.0 (oder den Tag von Hand pushen). Keine CI-Variablen nötig: der Job läuft auf
+# der Tankstelle und baut dort direkt.
 deploy:
   stage: deploy
   when: manual
@@ -108,7 +109,8 @@ deploy:
   tags: [tankstelle]
   environment:
     name: production
-    url: "http://$CE_DEPLOY_HOST:8787"
+    # Report-Viewer ist nur über den SSH-Tunnel erreichbar (siehe docs/deploy.md)
+    url: "http://127.0.0.1:8787"
   script:
     - set -o pipefail
     - |
