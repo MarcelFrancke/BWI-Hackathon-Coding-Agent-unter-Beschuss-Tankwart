@@ -68,7 +68,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-[ -d "$ROOT" ] || [ "$DRY" = "1" ] || die "$ROOT fehlt — einmal anlegen: sudo install -d -o \"\$USER\" $ROOT"
+[ -d "$ROOT" ] || [ "$DRY" = "1" ] || die "$ROOT fehlt. Einmal anlegen: sudo install -d -o \"\$USER\" -g \"\$USER\" $ROOT
+  Ohne sudo geht auch ein eigenes Verzeichnis: CE_ROOT=\$HOME/challenge-e (auch als CI-Variable setzbar)"
 releases() { find "$ROOT/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort -V; }
 current_target() { [ -L "$ROOT/current" ] && basename "$(readlink -f "$ROOT/current")" || echo ""; }
 

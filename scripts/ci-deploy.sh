@@ -44,6 +44,9 @@ fi
 COMMIT=$(git rev-parse HEAD)
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 REMOTE_REPO=${REMOTE_REPO:-\$HOME/src/tankstelle}
+# Optional: Wurzel der Releases auf der VM (Standard /srv/challenge-e).
+# Praktisch, wenn kein sudo zur Hand ist: CE_ROOT=/home/adobrick/challenge-e
+REMOTE_ROOT=${CE_ROOT:-}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -70,9 +73,10 @@ scp -q -i "$KEYFILE" -o BatchMode=yes -o StrictHostKeyChecking=accept-new \
 
 echo "Deploye auf $HOST"
 ssh -i "$KEYFILE" -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$HOST" \
-  bash -s -- "$VERSION" "$COMMIT" "$NO_CURRENT" "$REMOTE_REPO" "/tmp/ce-deploy-$$.bundle" <<'REMOTE'
+  bash -s -- "$VERSION" "$COMMIT" "$NO_CURRENT" "$REMOTE_REPO" "/tmp/ce-deploy-$$.bundle" "$REMOTE_ROOT" <<'REMOTE'
 set -euo pipefail
-VERSION=$1; COMMIT=$2; NO_CURRENT=$3; REPO=$4; BUNDLE=$5
+VERSION=$1; COMMIT=$2; NO_CURRENT=$3; REPO=$4; BUNDLE=$5; ROOT=$6
+[ -n "$ROOT" ] && export CE_ROOT="$ROOT"
 eval REPO="$REPO"                      # ~ erst auf der VM auflösen
 cd "$REPO"
 git fetch -q "$BUNDLE" '+refs/heads/*:refs/remotes/ci/*'
