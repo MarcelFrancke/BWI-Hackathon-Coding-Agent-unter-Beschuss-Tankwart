@@ -133,6 +133,13 @@ class CiConfigTest(unittest.TestCase):
         run_check = "\n".join(job_block("run-check"))
         self.assertIn('export REPO="$CI_PROJECT_DIR"', run_check)
 
+    def test_run_check_haengt_am_tag_nicht_an_main(self):
+        """Geprueft wird der ausgerollte Stand; main wird nie deployt."""
+        run_check = "\n".join(job_block("run-check"))
+        self.assertIn("if: $CI_COMMIT_TAG", run_check)
+        self.assertNotIn("CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH", run_check)
+        self.assertIn("release.json", run_check, "der Job soll den deployten Stand benennen")
+
     def test_lauf_variablen_stehen_im_run_pipeline_formular(self):
         """Nur `value`/`description` im globalen variables-Block erzeugt Formularfelder."""
         text = CI_FILE.read_text(encoding="utf-8")

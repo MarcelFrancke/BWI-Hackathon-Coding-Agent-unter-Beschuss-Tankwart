@@ -25,7 +25,7 @@ Schnellzugriff:
     2. main-Push       -> release-tag legt den Tag an (0.1.1, 0.2.0, …) und die Release-Seite
     3. Pipeline für diesen TAG starten -> Job deploy ▶
     4. Auf der VM prüfen: ./scripts/deploy-release.sh --list   (zeigt current)
-    5. Abnahme: run-check ▶ mit ITEM=N5 (Smoke) oder leer (alles)
+    5. Abnahme im selben Tag-Lauf: run-check ▶ (mit ITEM=N5 als Smoke, leer = alles)
     6. Notfall: ./scripts/deploy-release.sh --rollback
 
 Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
@@ -40,7 +40,7 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 | `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
 | `alpha-tag` | release | Push auf Branch **ohne** offenen MR, web/api (nicht `main`, nicht Tag, **nicht** in MR-Pipelines) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
 | `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
-| `run-check` | deploy | Push auf `main`, web/api (nicht Tag) | **ja** ▶ | `scripts/vm-check.sh`: `check.py` auf der VM, Ergebnis als Artefakt `check-results/` |
+| `run-check` | deploy | **Tag**-Pipelines, web/api | **ja** ▶ | `scripts/vm-check.sh`: `check.py` auf der VM gegen den Stand des Tags, Ergebnis als Artefakt `check-results/` |
 
 Alle Jobs tragen `tags: [tankstelle]` (gesetzt in `default:`) und laufen damit auf dem
 Projekt-Runner **auf** der Tankstelle — dort gibt es Docker, `/srv/challenge-e`,
@@ -83,8 +83,25 @@ Der Alpha-Deploy schaltet `current` nicht um; der Lauf gegen diese Version geht 
 
 ### Abnahmelauf (check.py) starten
 
-    CI/CD -> Pipelines -> "New pipeline" -> Ref: main -> Run
+Der Lauf gehört in die **Tag-Pipeline**, also zu dem Stand, der ausgerollt wird (oder schon
+ist) — nicht auf `main`, denn `main` wird nie deployt:
+
+    CI/CD -> Pipelines -> "New pipeline"
+      Ref:  0.2.0            (der Tag)
+    -> Run
+    -> Job deploy ▶          (falls noch nicht geschehen)
     -> Job run-check ▶
+
+Der Job sagt in den ersten Zeilen, ob der deployte Stand zu dieser Pipeline passt:
+
+    Release 0.2.0 liegt auf /srv/challenge-e und gehoert zu diesem Commit
+    bzw.
+    Hinweis: Release 0.2.0 liegt noch nicht auf /srv/challenge-e - erst deploy ▶
+    bzw.
+    WARNUNG: Release 0.2.0 hat Commit <x>, diese Pipeline <y>
+
+Variablen lassen sich **nicht** am ▶-Klick setzen, sondern nur beim Anlegen der Pipeline —
+also im Dialog „Run pipeline" mit eintragen.
 
 Die vier Variablen stehen im globalen `variables`-Block **mit Beschreibung**, deshalb
 zeigt der Dialog „Run pipeline" sie als Felder mit ihren Vorgaben an — Namen muss man sich
@@ -113,7 +130,7 @@ Das Modell wird **pro Pipeline** gesetzt, nicht dauerhaft — es gibt bewusst ke
 gespeicherte CI/CD-Variable dafür:
 
     CI/CD -> Pipelines -> "New pipeline"
-      Ref:        main                     (oder der Branch, dessen Commit geprueft werden soll)
+      Ref:        <Tag>                    z. B. 0.2.0 (oder ein manuell gestarteter Branch)
       Variables:  AGENT_MODEL = openai/GLM-5.3-Flash
                   ITEM       = N5          (optional: erst ein Item als Smoke-Test)
     -> Run
