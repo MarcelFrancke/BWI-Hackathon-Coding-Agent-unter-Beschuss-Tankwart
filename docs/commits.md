@@ -133,6 +133,25 @@ arbeitet (Settings → CI/CD → Runners). Der Projekt-Runner der Tankstelle üb
 (`tags: [tankstelle]`); Zustand und Dienst: `docs/gitlab.md`. Fällt er aus, bleiben die Jobs
 `pending` — dann prüft `make mr-check` von Hand, und „Pipelines must succeed" greift nicht.
 
+## 4. Changelog (`CHANGELOG.md`)
+
+Ein Abschnitt je Kalendertag (Europe/Berlin), neueste zuerst. Quelle sind die Commits auf
+`main` — Merge-Commits erscheinen nicht, die Gruppen folgen den Typen aus Abschnitt 1.
+Geschrieben von `scripts/changelog.py`, aufgerufen von einem Hermes-Cronjob auf dem
+Notebook (täglich 00:20; verpasste Läufe holt Hermes beim nächsten Start einmal nach):
+
+    scripts/changelog.py --sync --check     # zeigen, was dazukäme
+    scripts/changelog.py --sync             # ergänzen, committen, MR aktualisieren
+    scripts/changelog.py --date 2026-11-25  # einen Tag neu erzeugen
+
+Warum ein eigener Worktree: `main` nimmt nur Merge Requests an. Das Skript arbeitet deshalb
+in `~/src/tankstelle-changelog` auf dem Branch `docs/changelog` und schiebt mit
+`-o merge_request.create` einen offenen MR nach `main` an; der Arbeitsbaum `~/src/tankstelle`
+bleibt unangetastet. Bestehende Abschnitte bleiben stehen — der laufende Tag wird am
+Folgetag final nachgezogen. Fremde Änderungen im Worktree oder ein Rebase-Konflikt brechen
+ab, bevor etwas geschrieben wird; ein offen gebliebener `CHANGELOG.md`-Rest wird vor dem
+Rebase verworfen und neu erzeugt.
+
 ## Warum kein `pre-commit`-Framework
 
 Es kann viel, braucht aber `pip` und Netzzugang beim ersten Lauf. Unsere Hooks sind zwei
