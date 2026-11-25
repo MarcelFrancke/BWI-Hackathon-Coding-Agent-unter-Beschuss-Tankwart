@@ -103,7 +103,7 @@ Index, weil es in der Pipeline keinen Index gibt:
 
 | Job | Aufruf | prüft |
 |---|---|---|
-| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 226 Tests, ~10 s |
+| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 228 Tests, ~10 s |
 | `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte |
 | `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
 | `release-tag` | `scripts/next_version.py --release` + `create-release.sh` | nur auf main: Tag + Release |
@@ -124,8 +124,9 @@ Denselben Lauf gibt es lokal:
 
 Damit ein MR wirklich blockiert, sind zwei Einstellungen nötig (Einmalarbeit im UI):
 **Settings → Merge requests → „Pipelines must succeed"** und ein Runner, der für das Projekt
-arbeitet (Settings → CI/CD → Runners). Ohne Runner bleiben die Jobs `pending` — dann prüft
-`make mr-check` von Hand, und „Pipelines must succeed" greift nicht.
+arbeitet (Settings → CI/CD → Runners). Der Projekt-Runner der Tankstelle übernimmt alle Jobs
+(`tags: [tankstelle]`); Zustand und Dienst: `docs/gitlab.md`. Fällt er aus, bleiben die Jobs
+`pending` — dann prüft `make mr-check` von Hand, und „Pipelines must succeed" greift nicht.
 
 ## Warum kein `pre-commit`-Framework
 

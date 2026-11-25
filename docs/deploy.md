@@ -1,5 +1,9 @@
 # Deployen: Release-Verzeichnis, `current`-Symlink, Rollback
 
+> Wie man einen Deploy, eine Alpha-Version oder einen Abnahmelauf **startet** — in GitLab
+> oder von Hand auf der Tankstelle — steht in `docs/gitlab.md`. Hier geht es um den
+> Mechanismus dahinter.
+
 Ein Release ist ein **Verzeichnis mit dem Baum des Commits plus Images mit der Version im
 Tag**. Was gerade läuft, sagt ein Symlink. Mehr braucht es nicht — der Dienst ist ein
 Job-Runner, es gibt keinen laufenden Server, dessen Verkehr man umleiten müsste.
@@ -95,8 +99,9 @@ Die Version landet in `session.json` und damit im Dashboard — alte Läufe beha
 
 ## Runner auf der Tankstelle (ohne sudo)
 
-Wenn der Shared Runner die VM nicht erreicht (Port 22 gesperrt), deployt ein eigener
-Projekt-Runner direkt auf der Maschine — dann braucht es weder Key noch SSH.
+Alle Jobs laufen auf einem eigenen Projekt-Runner direkt auf der Maschine — dann braucht
+es weder Key noch SSH, und die Befehle finden Docker, `/srv/challenge-e` und das Repo dort,
+wo sie erwartet werden. Einrichtung, Dienst und Fehlersuche: `docs/gitlab.md`.
 
     GitLab -> Settings -> CI/CD -> Runners -> "New project runner"
         Tag: tankstelle, "Run untagged jobs" aus   -> Token glrt-…

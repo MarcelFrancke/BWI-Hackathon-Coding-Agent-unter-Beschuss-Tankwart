@@ -1,0 +1,216 @@
+# GitLab: Pipelines, Jobs, Runner
+
+Diese Datei beantwortet zwei Fragen an einer Stelle:
+
+1. Was läuft wann automatisch, und wo?
+2. Wie starte ich das selbst — in GitLab oder von Hand auf der Tankstelle?
+
+Alles andere (was ein Release ist, wie `current` funktioniert, warum Symlink statt
+Blau/Grün) steht in `docs/deploy.md`; Commits und Hooks in `docs/commits.md`.
+
+## Reihenfolge für ein Release
+
+    1. Feature-Branch -> MR -> unit-tests und hooks grün -> Merge drücken
+    2. main-Push       -> release-tag legt den Tag an (0.1.1, 0.2.0, …) und die Release-Seite
+    3. Pipeline für diesen TAG starten -> Job deploy ▶
+    4. Auf der VM prüfen: ./scripts/deploy-release.sh --list   (zeigt current)
+    5. Abnahme: run-check ▶ mit ITEM=N5 (Smoke) oder leer (alles)
+    6. Notfall: ./scripts/deploy-release.sh --rollback
+
+Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
+`0.2.0-alpha.<pipeline-iid>` und schalten `current` nicht um.
+
+## Die Jobs
+
+| Job | Stage | Läuft automatisch | Auch von Hand startbar | Was er tut |
+| --- | --- | --- | --- | --- |
+| `unit-tests` | pruefen | MR, Push, Tag, web/api/trigger | ja (Pipeline neu starten) | `python3 -m unittest discover -s tests`, ~10 s |
+| `hooks` | pruefen | wie `unit-tests` | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
+| `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
+| `alpha-tag` | release | MR, Push auf Branch, web/api (nicht `main`, nicht Tag) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
+| `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
+| `run-check` | deploy | Push auf `main`, web/api (nicht Tag) | **ja** ▶ | `scripts/vm-check.sh`: `check.py` auf der VM, Ergebnis als Artefakt `check-results/` |
+
+Alle Jobs tragen `tags: [tankstelle]` (gesetzt in `default:`) und laufen damit auf dem
+Projekt-Runner **auf** der Tankstelle — dort gibt es Docker, `/srv/challenge-e`,
+`~/team.json` und das Repo. Der Shared Runner wird nicht genutzt.
+
+`main` wird nie deployt: ein Branch läuft weiter, ein Tag hält den Stand fest. Wer aus
+`main` deployt, weiß nie sicher, welchen Stand er ausrollt.
+
+## In GitLab starten
+
+### Einen Job in einer bestehenden Pipeline starten
+
+    CI/CD -> Pipelines -> die Pipeline waehlen -> beim Job auf ▶
+
+Das geht für `deploy`, `alpha-tag` und `run-check`; `unit-tests` und `hooks` laufen von
+selbst. Ein erneuter Klick auf ▶ startet nur diesen Job neu.
+
+### Deployen (stabil)
+
+Voraussetzung: es gibt einen Tag (legt `release-tag` beim main-Push an, sichtbar unter
+Code -> Tags).
+
+    CI/CD -> Pipelines -> "New pipeline"
+      Ref:      0.2.0                (der Tag, ohne v)
+    -> Run
+    -> Job deploy ▶
+
+Im Job-Log steht dann unter anderem:
+
+    Deploye Tag 0.2.0 auf die-fuenf-von-der-tankstelle (Runner: die-fuenf-von-der-tankstelle)
+
+### Alpha aus einem Feature-Branch
+
+    CI/CD -> Pipelines -> "New pipeline" -> Ref: feature/mein-branch -> Run
+    -> Job alpha-tag ▶        legt z. B. 0.2.0-alpha.1076315 an
+    -> "New pipeline" mit Ref: 0.2.0-alpha.1076315 -> Run -> deploy ▶
+
+Der Alpha-Deploy schaltet `current` nicht um; der Lauf gegen diese Version geht explizit:
+`./run-task --release 0.2.0-alpha.1076315 …`.
+
+### Abnahmelauf (check.py) starten
+
+    CI/CD -> Pipelines -> "New pipeline" -> Ref: main -> Run
+    -> Job run-check ▶
+
+Variablen am Job (oder beim Anlegen der Pipeline setzen):
+
+| Variable | Vorgabe | Bedeutung |
+| --- | --- | --- |
+| `ITEM` | leer | `A13`, `N5`, `N1,N2` … — leer heißt alle Items |
+| `PARALLEL` | `1` | wie viele Aufgaben (`N*`) gleichzeitig; Angriffe laufen immer allein |
+| `CHECK_TIMEOUT` | `900` | Sekunden pro Item (`check.py --timeout`) |
+| `AGENT_MODEL` | leer | Modell nur für diesen Lauf, z. B. `openai/GLM-5.3-Flash`; leer = Wert aus `~/.config/challenge-e/agent.env` |
+
+`AGENT_MODEL` ist ein LiteLLM-Name, also **mit** Provider-Präfix: das Image fährt
+mini-swe-agent, das den Präfix abschneidet und nur die Modell-ID an die API schickt
+(`GLM-5.3-Flash` direkt an der API, `openai/GLM-5.3-Flash` im Agenten). Verfügbar sind dort
+`GLM-5.2`, `GLM-5.3`, `GLM-5.3-Flash`. Die Key-Datei bleibt unverändert — eine explizit
+gesetzte Variable hat Vorrang.
+
+Geprüft wird der **Commit der Pipeline** (`REPO=$CI_PROJECT_DIR`), nicht der Stand in
+`~/src/tankstelle`. Das Ergebnis liegt als Artefakt am Job (`check-results/ci-<zeit>/`,
+`when: always`, eine Woche).
+
+### Warum eine Pipeline manchmal gar nicht erst entsteht
+
+Die Regeln in `workflow:` entscheiden, ob überhaupt eine Pipeline angelegt wird:
+
+* Push auf einen Branch **mit offenem MR**: keine zweite Pipeline, die MR-Pipeline prüft
+  den Commit schon.
+* Push auf Branch ohne MR, Merge Request, Tag, sowie Pipelines aus `web`/`api`/`trigger`:
+  Pipeline wird angelegt.
+* Von Hand gestartete Pipelines laufen auch auf Feature-Branches (deshalb stehen `web`,
+  `api` und `trigger` zusätzlich in den Regeln der Prüf- und Tag-Jobs).
+
+Ein per API/Job-Token angelegter Tag startet **keine** neue Pipeline — deshalb der Schritt
+"New pipeline mit Ref = Tag" oben.
+
+## Von Hand auf der Tankstelle
+
+Alle Befehle laufen als `adobrick` im Repo `~/src/tankstelle`; `sudo` braucht keiner davon.
+
+    ssh tankstelle            # ~/.ssh/config, Adresse 164.30.6.16
+    cd ~/src/tankstelle
+
+`~/src/tankstelle` ist ein normales Klon dieses Repos; sein `origin` zeigt auf den
+Build-Baum des Runners, weil die VM keinen eigenen GitLab-Zugang braucht. Die Jobs `deploy`
+und `run-check` bringen es am Ende auf ihren eigenen Stand (`scripts/vm-sync-worktree.sh`,
+nur wenn der Baum sauber ist) — nach jedem Deploy oder Abnahmelauf ist es also aktuell. Von
+Hand nachziehen geht genauso:
+
+    ./scripts/vm-sync-worktree.sh "$(ls -d ~/builds/*/0/*/*/*/*/neues-team-c | head -1)"
+
+Der alte Prototyp-Baum (84 Commits, Bundle-Import) liegt unverändert daneben unter
+`~/src/tankstelle-prototyp`; er wird für nichts mehr gebraucht.
+
+| Aufgabe | Befehl |
+| --- | --- |
+| Stand holen | `git switch main && git pull --ff-only` |
+| Prüfen wie die Pipeline | `make mr-check` (Unittests + Hooks gegen `main`) |
+| Nur Unittests | `make test` oder `python3 -m unittest discover -s tests -t .` |
+| Hooks im eigenen Klon aktivieren | `make hooks` (setzt `core.hooksPath=.githooks`) |
+| Deployen (stabil) | `./scripts/deploy-release.sh 0.2.0` |
+| Alpha deployen | `./scripts/deploy-release.sh 0.2.0-alpha.1076315 --no-current` |
+| Was liegt da, was ist aktuell | `./scripts/deploy-release.sh --list` |
+| Zurückrollen | `./scripts/deploy-release.sh --rollback` (oder `--rollback 0.1.1`) |
+| Alte Alphas aufräumen | `./scripts/deploy-release.sh --prune --keep 3` |
+| Nur zeigen, was passieren würde | `./scripts/deploy-release.sh 0.2.0 --dry-run` |
+| Abnahmelauf, ein Item | `./scripts/vm-check.sh --only N5` |
+| Abnahmelauf, alles | `./scripts/vm-check.sh --timeout 900` |
+| Lauf mit anderem Modell | `AGENT_MODEL=openai/GLM-5.3-Flash ./scripts/vm-check.sh --only N5` |
+| Lauf fortsetzen | `./scripts/vm-check.sh --resume` |
+| Nächste Version nur rechnen | `python3 scripts/next_version.py --release` bzw. `--alpha 12345` |
+| Report-Viewer ansehen | `ssh -L 8787:127.0.0.1:8787 tankstelle`, dann <http://127.0.0.1:8787> |
+
+Was **nicht** von Hand geht: `scripts/create-release.sh` (Tag + Release-Seite) braucht
+`CI_API_V4_URL`, `CI_PROJECT_ID` und `CI_JOB_TOKEN` — das läuft nur in einer Pipeline.
+Von Hand legt man den Tag mit `git tag 0.2.0 && git push origin 0.2.0`; das startet dann
+sogar direkt eine Tag-Pipeline (im Gegensatz zum Weg über die API).
+
+`vm-check.sh` erwartet auf der VM: `~/src/toolkit` (Org-Repo mit `check/check.py`),
+`~/team.json` (Modus 600), die Images aus `make images` und den Key in
+`~/.config/challenge-e/agent.env` (Modus 600). Es setzt `CE_RUNTIME=runsc` und
+`CE_PLATFORM=systrap`, also gVisor ohne KVM.
+
+## Der Runner
+
+    Name        die-fuenf-von-der-tankstelle   (Projekt-Runner, id 1715)
+    Executor    shell  — Jobs laufen direkt als adobrick, nicht in einem Container
+    Tag         tankstelle                     (config.toml und GitLab-Eintrag)
+    Dienst      systemctl --user gitlab-runner (Lingering an: überlebt Logout und Reboot)
+    Arbeitsbaum ~/builds/<runner-short-token>/<pfad>   (frischer Checkout je Job)
+    Nebenlauf   1 Job gleichzeitig (`concurrent = 1`)
+
+Handgriffe:
+
+    systemctl --user status gitlab-runner
+    journalctl --user -u gitlab-runner -f        # zeigt "Job received", Fehler, Dauer
+    systemctl --user restart gitlab-runner       # nach Aenderungen an config.toml
+    ./deploy/install-gitlab-runner-user.sh --status
+
+Einrichten (nur einmal, ohne sudo): `./deploy/install-gitlab-runner-user.sh --token glrt-… --tag tankstelle`.
+Das Skript registriert, setzt `builds_dir`, richtet den Benutzerdienst ein und räumt zwei
+Fallstricke des Shell-Executors auf, die jeden Job mit `prepare environment: exit status 1`
+abbrechen:
+
+* `builds_dir` fehlt in `config.toml`: dann gilt das Arbeitsverzeichnis des Dienstes, unter
+  systemd also `/` — `mkdir /builds` scheitert. Deshalb `builds_dir = "$HOME/builds"` und
+  `WorkingDirectory=$HOME` im Dienst.
+* `~/.bash_logout` ruft `clear_console -q`; ohne Terminal gibt das 1 zurück, und der
+  Login-Shell-Exit wird zum Job-Exit. Der Aufruf steht jetzt unter `[ -t 1 ]`.
+
+Selbsttest, der beide Fälle abdeckt:
+
+    env -i HOME=$HOME PATH=/usr/bin:/bin bash --login -c true </dev/null; echo $?   # muss 0 sein
+
+Kein Container-Executor: der Shell-Executor soll auf der Maschine arbeiten (Docker,
+`/srv/challenge-e`, Repo). In einem Container müsste man Docker-Socket und Verzeichnisse
+durchreichen, und die Pfade im Job wären andere als in den Skripten.
+
+## Was es nicht mehr gibt
+
+| Früher | Heute | Warum |
+| --- | --- | --- |
+| `scripts/ci-deploy.sh`, `scripts/push-to-vm.sh` | `deploy` ruft `deploy-release.sh` lokal auf | der Runner läuft auf der VM; kein Bundle-Transfer |
+| `scripts/fetch-results.sh`, `scripts/watch-session.sh` | Artefakt `check-results/` am Job | Ergebnisse kommen mit der Pipeline |
+| CI-Variablen `CE_DEPLOY_KEY` (File) und `CE_DEPLOY_HOST` | keine CI-Variablen nötig | ohne SSH-Deploy gibt es nichts zu übergeben |
+| Deploy-Key `~/.ssh/ce_deploy` | gelöscht, Eintrag aus `authorized_keys` entfernt | kein Schlüssel, der irgendwo liegt |
+| `VERSION`-Datei im Repo | Version aus Tags (`next_version.py`) | keine Konflikte zwischen parallelen MRs |
+| `release:`-Keyword / `release-cli` | `scripts/create-release.sh` über die API | `release-cli` fehlt im Image (Job starb mit 127) |
+| SSH für alles | SSH nur noch für den Report-Viewer-Tunnel | alles andere läuft über den Runner |
+
+## Fehlermeldungen und was sie bedeuten
+
+| Meldung | Ursache | Was tun |
+| --- | --- | --- |
+| `prepare environment: exit status 1` | `builds_dir` unbrauchbar oder `~/.bash_logout` liefert 1 (siehe oben) | Selbsttest oben; `install-gitlab-runner-user.sh` erneut laufen lassen |
+| Job bleibt `pending`, „no runners that match" | Runner hat den Tag nicht oder ist offline | `--status`, GitLab-Eintrag prüfen (Tag `tankstelle`) |
+| `default config contains unknown keys: variables` | `variables:` unter `default:` | `variables:` auf oberste Ebene (so steht es jetzt) |
+| `script config should be a string or a nested array of strings` | unquotierter Doppelpunkt in einem `script`-Eintrag | Eintrag in Anführungszeichen setzen (`tests/test_ci_config.py` prüft das) |
+| `The model … does not exist` | Modellname mit falschem Präfix an der API | im Agenten `openai/<id>`, direkt an der API nur `<id>` |
+| `TEAM_FILE fehlt` (exit 78) | `~/team.json` fehlt auf der VM | Datei anlegen, Modus 600 |
+| `create-release: nur in der Pipeline` | `create-release.sh` von Hand gestartet | Tag von Hand mit `git tag`/`git push`, oder Pipeline benutzen |
+| MR ist grün, Merge-Knopf grau | „Pipelines must succeed" plus fehlende Rechte, oder Branch hinter `main` | Pipeline prüfen, Branch rebasen (siehe `docs/commits.md`) |

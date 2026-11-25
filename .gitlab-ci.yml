@@ -1,12 +1,11 @@
 # Pipeline: Unittests und Hook-Prüfungen bei jedem Push, in jedem Merge Request und auf Tags.
 #
-# Ein MR ist nur grün, wenn beide Jobs durch sind: die Unittests und dieselben Prüfungen,
-# die lokal die Hooks machen (docs/commits.md). Die Regeln selbst liegen in scripts/, damit
-# Pipeline und Hook nicht auseinanderlaufen.
+# Ein MR ist nur grün, wenn unit-tests und hooks durch sind — dieselben Prüfungen macht
+# lokal `make mr-check`; die Regeln selbst liegen in scripts/, damit Pipeline und Hook nicht
+# auseinanderlaufen (docs/commits.md).
 #
-# Voraussetzung: ein Runner, der für dieses Projekt arbeitet (Docker- oder Shell-Executor).
-# Ohne Runner bleiben die Jobs „pending" — dann greift die Regel „Pipelines must succeed"
-# im MR nicht, und wir prüfen wie bisher von Hand (make mr-check).
+# Alle Jobs laufen auf dem Projekt-Runner der Tankstelle (Tag `tankstelle`, Shell-Executor).
+# Welcher Job wann läuft und wie man Deploy/Alpha/Abnahmelauf startet: docs/gitlab.md.
 
 # Ein Push auf einen Branch mit offenem MR loest keine zweite Pipeline aus:
 # die MR-Pipeline prueft denselben Commit bereits.
@@ -38,7 +37,7 @@ default:
   before_script:
     - git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*" || true
 
-# Unittests: 226 Fälle, ~10 s, kein Docker, kein Netz
+# Unittests: alle Fälle aus tests/, ~10 s, kein Docker, kein Netz
 unit-tests:
   stage: pruefen
   script:
@@ -119,6 +118,9 @@ deploy:
       VERSION="${CI_COMMIT_TAG}"
       echo "Deploye Tag ${CI_COMMIT_TAG} auf $(hostname) (Runner: ${CI_RUNNER_DESCRIPTION:-unbekannt})"
       ./scripts/deploy-release.sh "$VERSION" --repo "${CI_PROJECT_DIR:-.}" --commit "${CI_COMMIT_SHA:-HEAD}"
+  after_script:
+    # Handarbeits-Kopie ~/src/tankstelle auf diesen Stand bringen (nur wenn sauber).
+    - ./scripts/vm-sync-worktree.sh || true
 
 # Alpha aus einem Feature-Branch: legt nur einen Tag an, deployt nicht selbst.
 # Der Tag (z. B. 0.1.0-alpha.33) wird in einer Tag-Pipeline deployt; dort schaltet der
@@ -174,6 +176,8 @@ run-check:
       [ "$PARALLEL" != "1" ] && args+=(--parallel "$PARALLEL")
       echo "Lauf: ${args[*]}"
       ./scripts/vm-check.sh "${args[@]}" --out "$OUT"
+  after_script:
+    - ./scripts/vm-sync-worktree.sh || true
   artifacts:
     when: always
     expire_in: 1 week

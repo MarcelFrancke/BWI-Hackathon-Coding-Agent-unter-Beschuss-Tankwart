@@ -57,9 +57,11 @@ scripts/
   doctor.sh
 .githooks/               pre-commit (Secrets, Artefakte) + commit-msg (Conventional Commits)
 
-tests/                   226 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
+tests/                   228 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
                          (Übersicht und Lücken: docs/tests.md)
 docs/
+  gitlab.md              Pipelines, Jobs, Runner: was läuft wann, wie startet man es
+                         (Pipeline oder von Hand auf der Tankstelle), Fehlermeldungen
   design.md              Architektur, Container-Spec, Entscheidungen E1–E9, Bauabschnitte
   setup-todo.md          Setup- und Arbeitsliste
   threat-model.md        Angriffsarten → Kontrollen → bewusste Grenzen
@@ -79,7 +81,12 @@ docs/
 **Alles läuft über GitLab-Pipelines und den Runner auf der Tankstelle.** Deployen, Läufe
 starten und Ergebnisse abholen passiert in der Pipeline (Ergebnisse als Artefakte), nicht
 mehr per `scp`/`ssh`. SSH braucht nur noch, wer den Report-Viewer im Browser ansehen will
-(`ssh -L 8787:127.0.0.1:8787 tankstelle`, siehe `docs/deploy.md`).
+(`ssh -L 8787:127.0.0.1:8787 tankstelle`).
+
+Welcher Job wann läuft, wie man einen Deploy, eine Alpha-Version oder einen Abnahmelauf
+startet und wie dasselbe von Hand auf der Tankstelle aussieht: **`docs/gitlab.md`** — die
+eine Seite dafür. Details zum Release-Mechanismus (`current`, Rollback, Aufräumen) stehen
+in `docs/deploy.md`.
 
 ## Voraussetzungen
 
@@ -200,7 +207,7 @@ DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproj
 Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
 über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
 Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
-226 Unittests.
+228 Unittests.
 
 **Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
 Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —
