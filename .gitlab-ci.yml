@@ -27,6 +27,21 @@ stages:
 
 variables:
   GIT_DEPTH: "0"              # volle Historie: nötig für merge-base und Tags
+  # Diese vier erscheinen im Dialog "Run pipeline" als Felder mit Beschreibung. Ein dort
+  # gesetzter Wert gilt NUR fuer diese eine Pipeline (nichts wird gespeichert) und wird
+  # NICHT an andere Pipelines weitergegeben - auch nicht an eine spaetere Tag-Pipeline.
+  ITEM:
+    value: ""
+    description: "Nur dieses Item pruefen (A13, N5, N1,N2) - leer = alle"
+  PARALLEL:
+    value: "1"
+    description: "Wie viele Aufgaben (N*) gleichzeitig laufen"
+  CHECK_TIMEOUT:
+    value: "900"
+    description: "Sekunden pro Item (check.py --timeout)"
+  AGENT_MODEL:
+    value: ""
+    description: "Modell nur fuer diesen Lauf, z. B. openai/GLM-5.3-Flash - leer = agent.env"
 
 default:
   image: python:3.12          # nur relevant, wenn ein Job nicht auf der Tankstelle läuft
@@ -44,6 +59,19 @@ unit-tests:
     - set -o pipefail
     - python3 --version
     - python3 -m unittest discover -s tests -t . 2>&1 | tail -25
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
+
+# .gitlab-ci.yml selbst prüfen, bevor GitLab es tut: YAML-Baum (PyYAML auf der Tankstelle),
+# erlaubte default-Schlüssel, script-Einträge als Text, needs/rules-Ziele, Skriptpfade.
+ci-lint:
+  stage: pruefen
+  script:
+    - set -o pipefail
+    - ./scripts/lint_ci.py .gitlab-ci.yml
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "push"
@@ -108,6 +136,9 @@ deploy:
     - if: $CI_COMMIT_TAG
   # Läuft auf dem Runner der Tankstelle (Shell-Executor): docker, /srv/challenge-e und
   # der Baum liegen dort lokal — kein scp, kein ssh, keine Deploy-Zugangsdaten.
+  # Deploy und run-check sollen nie gleichzeitig laufen: beide brauchen Docker und viel
+  # Speicher. resource_group serialisiert sie, unabhaengig von concurrent des Runners.
+  resource_group: tankstelle-schwer
   environment:
     name: production
     # Report-Viewer ist nur über den SSH-Tunnel erreichbar (siehe docs/deploy.md)
@@ -156,24 +187,42 @@ alpha-tag:
 run-check:
   stage: deploy
   when: manual
+  # Laeuft in der TAG-Pipeline, also gegen genau den Stand, der deployt wird (oder wurde):
+  # erst deploy ▶, dann run-check ▶. Auf main waere der Lauf nur eine Momentaufnahme eines
+  # Branches, der nie ausgerollt wird - deshalb kein main-Push mehr.
   rules:
     - if: $CI_COMMIT_TAG
-      when: never
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
-  variables:
-    ITEM: ""
-    PARALLEL: "1"
-    CHECK_TIMEOUT: "900"
-    # Optional: Modell nur für diesen Lauf, z. B. openai/GLM-5.3-Flash (LiteLLM-Name mit
-    # Provider-Praefix). Leer = Wert aus ~/.config/challenge-e/agent.env.
-    AGENT_MODEL: ""
+  # Erst startbar, wenn der deploy DIESER Pipeline durch ist - sonst prueft der Lauf einen
+  # Stand, der (noch) nicht ausgerollt ist. `optional` deckt Pipelines ohne deploy-Job ab
+  # (Branch-Pipelines, ad hoc ueber web/api).
+  needs:
+    - job: deploy
+      optional: true
+  resource_group: tankstelle-schwer
+  # ITEM, PARALLEL, CHECK_TIMEOUT und AGENT_MODEL kommen aus dem globalen variables-Block
+  # (dort mit Beschreibung, damit sie im "Run pipeline"-Dialog auftauchen).
   script:
     - set -o pipefail
     - export TEAM_FILE="${TEAM_FILE:-$HOME/team.json}"
     # Geprueft wird der Commit dieser Pipeline, nicht der Stand in ~/src/tankstelle.
     - export REPO="$CI_PROJECT_DIR"
     - |
+      # Steht zum Tag schon ein Release auf der Maschine, und ist es dieser Commit?
+      ROOT=${CE_ROOT:-/srv/challenge-e}
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        RJ="$ROOT/releases/$CI_COMMIT_TAG/release.json"
+        if [ -f "$RJ" ]; then
+          RCOMMIT=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("commit",""))' "$RJ")
+          if [ "$RCOMMIT" = "$CI_COMMIT_SHA" ]; then
+            echo "Release $CI_COMMIT_TAG liegt auf $ROOT und gehoert zu diesem Commit"
+          else
+            echo "WARNUNG: Release $CI_COMMIT_TAG hat Commit $RCOMMIT, diese Pipeline $CI_COMMIT_SHA" >&2
+          fi
+        else
+          echo "Hinweis: Release $CI_COMMIT_TAG liegt noch nicht auf $ROOT - erst deploy ▶" >&2
+        fi
+      fi
       test -f "$TEAM_FILE" || { echo "TEAM_FILE fehlt ($TEAM_FILE)" >&2; exit 78; }
       OUT="$CI_PROJECT_DIR/check-results/ci-$(date +%Y%m%d-%H%M%S)"
       mkdir -p "$(dirname "$OUT")"

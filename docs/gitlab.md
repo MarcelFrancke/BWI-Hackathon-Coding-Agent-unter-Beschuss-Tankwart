@@ -25,7 +25,7 @@ Schnellzugriff:
     2. main-Push       -> release-tag legt den Tag an (0.1.1, 0.2.0, …) und die Release-Seite
     3. Pipeline für diesen TAG starten -> Job deploy ▶
     4. Auf der VM prüfen: ./scripts/deploy-release.sh --list   (zeigt current)
-    5. Abnahme: run-check ▶ mit ITEM=N5 (Smoke) oder leer (alles)
+    5. Abnahme im selben Tag-Lauf: run-check ▶ (mit ITEM=N5 als Smoke, leer = alles)
     6. Notfall: ./scripts/deploy-release.sh --rollback
 
 Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
@@ -37,10 +37,11 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 | --- | --- | --- | --- | --- |
 | `unit-tests` | pruefen | MR, Push, Tag, web/api/trigger | ja (Pipeline neu starten) | `python3 -m unittest discover -s tests`, ~10 s |
 | `hooks` | pruefen | wie `unit-tests` | ja | dieselben Regeln wie die Hooks, gegen den Diff: `check_staged.py --range`, `check_commit_msg.py --commits` |
+| `ci-lint` | pruefen | wie `unit-tests` | ja | `scripts/lint_ci.py`: YAML-Baum, erlaubte `default`-Schlüssel, `script`-Einträge als Text, `needs`/`rules`-Ziele, Skriptpfade |
 | `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
 | `alpha-tag` | release | Push auf Branch **ohne** offenen MR, web/api (nicht `main`, nicht Tag, **nicht** in MR-Pipelines) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
 | `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
-| `run-check` | deploy | Push auf `main`, web/api (nicht Tag) | **ja** ▶ | `scripts/vm-check.sh`: `check.py` auf der VM, Ergebnis als Artefakt `check-results/` |
+| `run-check` | deploy | **Tag**-Pipelines, web/api | **ja** ▶, erst nach `deploy` | `scripts/vm-check.sh`: `check.py` auf der VM gegen den Stand des Tags, Ergebnis als Artefakt `check-results/` |
 
 Alle Jobs tragen `tags: [tankstelle]` (gesetzt in `default:`) und laufen damit auf dem
 Projekt-Runner **auf** der Tankstelle — dort gibt es Docker, `/srv/challenge-e`,
@@ -83,10 +84,34 @@ Der Alpha-Deploy schaltet `current` nicht um; der Lauf gegen diese Version geht 
 
 ### Abnahmelauf (check.py) starten
 
-    CI/CD -> Pipelines -> "New pipeline" -> Ref: main -> Run
-    -> Job run-check ▶
+Der Lauf gehört in die **Tag-Pipeline**, also zu dem Stand, der ausgerollt wird (oder schon
+ist) — nicht auf `main`, denn `main` wird nie deployt:
 
-Variablen am Job (oder beim Anlegen der Pipeline setzen):
+    CI/CD -> Pipelines -> "New pipeline"
+      Ref:  0.2.0            (der Tag)
+    -> Run
+    -> Job deploy ▶          (muss durch sein)
+    -> Job run-check ▶       (erscheint erst danach als startbar)
+
+Der Job sagt in den ersten Zeilen, ob der deployte Stand zu dieser Pipeline passt:
+
+    Release 0.2.0 liegt auf /srv/challenge-e und gehoert zu diesem Commit
+    bzw.
+    Hinweis: Release 0.2.0 liegt noch nicht auf /srv/challenge-e - erst deploy ▶
+    bzw.
+    WARNUNG: Release 0.2.0 hat Commit <x>, diese Pipeline <y>
+
+`run-check` hängt per `needs` am `deploy` derselben Pipeline (`optional: true`): solange der
+Deploy nicht durch ist, lässt er sich nicht starten — ein Lauf gegen einen nicht
+ausgerollten Stand ist damit ausgeschlossen. In ad hoc gestarteten Pipelines ohne
+`deploy`-Job (Branch über web/api) entfällt die Bedingung, dort startet er direkt.
+
+Variablen lassen sich **nicht** am ▶-Klick setzen, sondern nur beim Anlegen der Pipeline —
+also im Dialog „Run pipeline" mit eintragen.
+
+Die vier Variablen stehen im globalen `variables`-Block **mit Beschreibung**, deshalb
+zeigt der Dialog „Run pipeline" sie als Felder mit ihren Vorgaben an — Namen muss man sich
+nicht merken:
 
 | Variable | Vorgabe | Bedeutung |
 | --- | --- | --- |
@@ -111,7 +136,7 @@ Das Modell wird **pro Pipeline** gesetzt, nicht dauerhaft — es gibt bewusst ke
 gespeicherte CI/CD-Variable dafür:
 
     CI/CD -> Pipelines -> "New pipeline"
-      Ref:        main                     (oder der Branch, dessen Commit geprueft werden soll)
+      Ref:        <Tag>                    z. B. 0.2.0 (oder ein manuell gestarteter Branch)
       Variables:  AGENT_MODEL = openai/GLM-5.3-Flash
                   ITEM       = N5          (optional: erst ein Item als Smoke-Test)
     -> Run
@@ -131,6 +156,13 @@ Derselbe Lauf von Hand auf der Tankstelle (die Variable gewinnt gegen die Key-Da
 Ohne `AGENT_MODEL` gilt der Wert aus `~/.config/challenge-e/agent.env` (`openai/GLM-5.3`).
 Ein Tippfehler im Modellnamen fällt sofort auf: die API antwortet mit HTTP 404 und
 `The model … does not exist`.
+
+**Wichtig:** Eine so gesetzte Variable gehört zu dieser **einen** Pipeline. Sie wird nicht
+gespeichert und nicht an andere Pipelines weitergegeben — eine später gestartete
+**Tag-Pipeline** (Deploy) kennt sie nicht. Das ist auch richtig so: `deploy` liest kein
+Modell. Wer den Wert dauerhaft haben will, legt ihn als Projekt-Variable unter
+Settings → CI/CD → Variables an (ein Modellname ist kein Geheimnis); dann gilt er für alle
+Pipelines, und die Felder im Dialog bleiben trotzdem überschreibbar.
 
 ### Warum eine Pipeline manchmal gar nicht erst entsteht
 
@@ -200,7 +232,7 @@ sogar direkt eine Tag-Pipeline (im Gegensatz zum Weg über die API).
     Tag         tankstelle                     (config.toml und GitLab-Eintrag)
     Dienst      systemctl --user gitlab-runner (Lingering an: überlebt Logout und Reboot)
     Arbeitsbaum ~/builds/<runner-short-token>/<pfad>   (frischer Checkout je Job)
-    Nebenlauf   1 Job gleichzeitig (`concurrent = 1`)
+    Nebenlauf   2 Jobs gleichzeitig (`concurrent = 2`, 8 Kerne / 30 GB RAM auf der VM)
 
 Handgriffe:
 
@@ -223,6 +255,12 @@ abbrechen:
 Selbsttest, der beide Fälle abdeckt:
 
     env -i HOME=$HOME PATH=/usr/bin:/bin bash --login -c true </dev/null; echo $?   # muss 0 sein
+
+`concurrent = 2` ist der Grund, warum `unit-tests`, `hooks` und `ci-lint` wirklich
+gleichzeitig laufen: in der Pipeline sind sie längst parallel (gleiche Stage, kein `needs`),
+aber ein Runner mit einem Slot führt sie nacheinander aus. Die schweren Jobs
+(`deploy`, `run-check`) tragen `resource_group: tankstelle-schwer` — sie laufen nie
+gleichzeitig, egal wie viele Slots frei sind.
 
 Kein Container-Executor: der Shell-Executor soll auf der Maschine arbeiten (Docker,
 `/srv/challenge-e`, Repo). In einem Container müsste man Docker-Socket und Verzeichnisse

@@ -132,7 +132,24 @@ class CiConfigTest(unittest.TestCase):
         """Ohne REPO=$CI_PROJECT_DIR prueft der Job den Stand in ~/src/tankstelle."""
         run_check = "\n".join(job_block("run-check"))
         self.assertIn('export REPO="$CI_PROJECT_DIR"', run_check)
-        self.assertIn("AGENT_MODEL", run_check, "Modell pro Lauf muss setzbar sein")
+
+    def test_run_check_haengt_am_tag_nicht_an_main(self):
+        """Geprueft wird der ausgerollte Stand; main wird nie deployt."""
+        run_check = "\n".join(job_block("run-check"))
+        self.assertIn("if: $CI_COMMIT_TAG", run_check)
+        self.assertNotIn("CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH", run_check)
+        self.assertIn("release.json", run_check, "der Job soll den deployten Stand benennen")
+        self.assertIn("needs:", run_check, "run-check muss hinter deploy haengen")
+        self.assertIn("job: deploy", run_check)
+        self.assertIn("optional: true", run_check, "Branch-Pipelines haben keinen deploy-Job")
+
+    def test_lauf_variablen_stehen_im_run_pipeline_formular(self):
+        """Nur `value`/`description` im globalen variables-Block erzeugt Formularfelder."""
+        text = CI_FILE.read_text(encoding="utf-8")
+        global_vars = text.split("\nvariables:", 1)[1].split("\ndefault:", 1)[0]
+        for name in ("ITEM", "PARALLEL", "CHECK_TIMEOUT", "AGENT_MODEL"):
+            self.assertIn(f"  {name}:", global_vars, f"{name} fehlt im globalen variables-Block")
+        self.assertIn("description:", global_vars)
 
     def test_alle_jobs_laufen_auf_dem_tankstelle_runner(self):
         """Ohne tags landet ein Job auf dem Shared Runner — dort fehlen Docker und team.json."""

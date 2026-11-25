@@ -114,6 +114,13 @@ if ! grep -qE '^\s*builds_dir' "$HOME/.gitlab-runner/config.toml"; then
     "$HOME/.gitlab-runner/config.toml"
   echo "config.toml: builds_dir und cache_dir auf $BUILDS_DIR gesetzt"
 fi
+# Nebenlaeufigkeit: zwei Jobs gleichzeitig. Die Pruef-Jobs (unit-tests, hooks, ci-lint) sind
+# klein; die schweren Jobs (deploy, run-check) sind per resource_group serialisiert, damit
+# sie sich nicht in die Quere kommen.
+if grep -qE '^concurrent = 1$' "$HOME/.gitlab-runner/config.toml"; then
+  sed -i 's/^concurrent = 1$/concurrent = 2/' "$HOME/.gitlab-runner/config.toml"
+  echo "config.toml: concurrent = 2 (zwei Jobs gleichzeitig)"
+fi
 mkdir -p "$HOME/.config/systemd/user/gitlab-runner.service.d"
 printf '[Service]\nWorkingDirectory=%s\n' "$HOME" \
   > "$HOME/.config/systemd/user/gitlab-runner.service.d/override.conf"
