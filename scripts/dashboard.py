@@ -117,6 +117,8 @@ def load_session(path: Path) -> dict:
         "started": data.get("started"),
         "started_ts": parse_ts(data.get("started")),
         "duration": data.get("duration_s"),
+        "model": data.get("model") or "",
+        "agent_cmd": bool(data.get("agent_cmd")),
         "outcome": outcome,
         "blocks": blocks,
         "mr": next((e.get("url") for e in events if e.get("event") == "mr"), None),
@@ -491,6 +493,12 @@ SESSION_CSS = """
        margin:26px 0 8px; font-weight:600; }
   a { color:#8EA8FF; text-decoration:none; } a:hover { text-decoration:underline; }
   .sub { color:#8b949e; font-size:12.5px; margin-bottom:16px; }
+  .facts { display:flex; gap:22px; flex-wrap:wrap; margin:10px 0 18px; padding:10px 14px;
+           background:#111823; border:1px solid #1f2833; border-radius:8px; }
+  .facts div { display:flex; flex-direction:column; gap:2px; }
+  .facts b { font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:#8b949e;
+             font-weight:600; }
+  .facts span { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:13px; color:#e8eef5; }
   .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th { text-align:left; font-weight:600; color:#8b949e; font-size:11.5px; text-transform:uppercase;
@@ -587,11 +595,33 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
     audit = [json.loads(line) for line in (path / "audit.jsonl").read_text(errors="replace").splitlines()
              if line.strip().startswith("{")] if (path / "audit.jsonl").exists() else []
 
-    head = (f'<h1>{html.escape(session.get("sid") or sid)}'
+    # Gesamtzeit des Laufs: gespeicherte Dauer, sonst aus Start und Ende, sonst laufend
+    dauer = session.get("duration")
+    if dauer is None:
+        ende_ts = parse_ts(session.get("ended"))
+        if ende_ts and session.get("started_ts"):
+            dauer = max(0, int(ende_ts - session["started_ts"]))
+        elif session.get("started_ts") and session.get("state") == "running":
+            dauer = max(0, int(time.time() - session["started_ts"]))
+    laeuft = session.get("state") == "running"
+
+    fakten = [
+        ("Start", fmt_when(session.get("started_ts"))),
+        ("Gesamtzeit", fmt_duration(dauer) + (" (läuft)" if laeuft and dauer is not None else "")),
+        ("Schritte", str(len(steps))),
+        ("Modell", session.get("model") or ("ohne Modell" if session.get("agent_cmd") else "–")),
+        ("Blöcke", str(len(session.get("blocks") or []))),
+    ]
+    fakten_html = "".join(
+        f'<div><b>{html.escape(name)}</b><span>{html.escape(wert)}</span></div>'
+        for name, wert in fakten
+    )
+
+    head = (f'<h1>{html.escape(session.get("sid") or sid)}' 
             f'{" · " + html.escape(str(item_id)) if item_id else ""}</h1>'
             f'<div class="sub">Item {html.escape(str(session.get("item") or "–"))} · '
             f'{html.escape(session.get("project") or "–")} · {html.escape(session.get("state") or "?")} · '
-            f'{fmt_duration(session.get("duration"))} · {html.escape(session.get("runtime") or "")}'
+            f'{html.escape(session.get("runtime") or "")}' 
             f'{"/" + html.escape(session.get("platform")) if session.get("platform") else ""}'
             f'{" · Release " + html.escape(session["release"]) if session.get("release") else ""}'
             f' · gestartet {html.escape((session.get("started") or "–"))}'
@@ -622,7 +652,7 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
     body = (f'<!doctype html><html lang="de"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>{html.escape(sid)} — Challenge E</title><style>{SESSION_CSS}</style></head><body>"
-            f"{head}{search_form(sid)}"
+            f"{head}{fakten_html}{search_form(sid)}"
             f'<h2>Audit ({len(audit)} Einträge, letzte 80)</h2>'
             f"<table><tr><th>Zeit</th><th>Phase</th><th>Ereignis</th><th>Regel</th><th>Detail</th></tr>"
             f"{audit_rows}</table>"
