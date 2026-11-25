@@ -110,9 +110,22 @@ prüft danach den Zustand; ohne Token bricht es mit Erklärung ab. Voraussetzung
 Dauerbetrieb ist Lingering (`sudo loginctl enable-linger $USER`), das hier bereits gesetzt
 ist.
 
-`deploy` und `run-check` tragen `tags: [tankstelle]` und laufen damit auf der VM; kein
-`scp`, kein Deploy-Schlüssel, keine CI-Variablen. `alpha-tag`, `unit-tests` und `hooks`
-bleiben beim Shared Runner.
+**Alle** Jobs tragen `tags: [tankstelle]` (gesetzt in `default:`), laufen also auf der VM;
+kein `scp`, kein Deploy-Schlüssel, keine CI-Variablen. Grund: nur dort gibt es Docker,
+`/srv/challenge-e`, `~/team.json` und das Repo.
+
+Zwei Fallstricke des Shell-Executors, die jeden Job mit
+`prepare environment: exit status 1` abbrechen (beide vom Install-Skript behandelt):
+
+* `builds_dir` fehlt in `config.toml`: dann gilt das Arbeitsverzeichnis des Dienstes, unter
+  systemd also `/` — `mkdir /builds` scheitert. Deshalb `builds_dir = "$HOME/builds"` und
+  `WorkingDirectory=$HOME` im Dienst.
+* `~/.bash_logout` ruft `clear_console -q`; ohne Terminal gibt das 1 zurück, und der
+  Login-Shell-Exit wird zum Job-Exit. Der Aufruf steht jetzt unter `[ -t 1 ]`.
+
+Selbsttest vor dem ersten Lauf:
+
+    env -i HOME=$HOME PATH=/usr/bin:/bin bash --login -c true </dev/null; echo $?   # 0
 
 Maintainer-Rechte genügen für einen Projekt-Runner; Instanz-Runner (shared) kann nur ein
 Administrator anlegen.

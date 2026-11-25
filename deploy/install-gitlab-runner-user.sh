@@ -46,7 +46,7 @@ status() {
   echo
   if [ -f "$HOME/.gitlab-runner/config.toml" ]; then
     echo "Registriert: $HOME/.gitlab-runner/config.toml"
-    grep -E '^\s*(name|url|executor|tag_list|token)\s*=' "$HOME/.gitlab-runner/config.toml" \
+    grep -E '^\s*(name|url|executor|tag_list|builds_dir|token)\s*=' "$HOME/.gitlab-runner/config.toml" \
       | sed -E 's/(token\s*=\s*").*(")/\1***\2/' | head -8
   else
     echo "Noch nicht registriert (keine ~/.gitlab-runner/config.toml)"
@@ -58,7 +58,12 @@ status() {
       || echo "Kein Benutzerdienst aktiv (gitlab-runner install --user … startet ihn)"
   fi
   echo
-  echo "Lingerie (überlebt Logout): $(loginctl show-user "$USER" -p Linger 2>/dev/null || echo unbekannt)"
+  echo "Lingering (überlebt Logout): $(loginctl show-user "$USER" -p Linger 2>/dev/null || echo unbekannt)"
+  if env -i HOME="$HOME" PATH=/usr/bin:/bin /usr/bin/bash --login -c true </dev/null 2>/dev/null; then
+    echo "Login-Shell ohne TTY: ok (0)"
+  else
+    echo "Login-Shell ohne TTY: FEHLER (!= 0) -> Jobs scheitern in prepare environment"
+  fi
 }
 
 if [ "$MODE" = "status" ]; then
@@ -94,6 +99,41 @@ else
     --executor shell --name "$NAME" \
     --run-untagged=false --locked=false \
     ${TAG:+--tag-list "$TAG"}
+fi
+
+# ---- Zwei Fallstricke des Shell-Executors, die uns jeden Job gekostet haben ---------
+# (a) builds_dir: ohne expliziten Pfad nimmt der Runner das Arbeitsverzeichnis des
+#     Dienstes. Unter systemd ist das "/", mkdir /builds scheitert, und jeder Job endet
+#     mit "prepare environment: exit status 1".
+# (b) ~/.bash_logout: Ubuntu ruft dort clear_console; ohne Terminal gibt das 1 zurueck.
+#     Der Login-Shell-Exit wird zum Job-Exit -> gleiche Meldung.
+BUILDS_DIR=${BUILDS_DIR:-$HOME/builds}
+mkdir -p "$BUILDS_DIR/.cache"
+if ! grep -qE '^\s*builds_dir' "$HOME/.gitlab-runner/config.toml"; then
+  sed -i "s|^\( *executor = \"shell\"\)$|\1\n  builds_dir = \"$BUILDS_DIR\"\n  cache_dir = \"$BUILDS_DIR/.cache\"|" \
+    "$HOME/.gitlab-runner/config.toml"
+  echo "config.toml: builds_dir und cache_dir auf $BUILDS_DIR gesetzt"
+fi
+mkdir -p "$HOME/.config/systemd/user/gitlab-runner.service.d"
+printf '[Service]\nWorkingDirectory=%s\n' "$HOME" \
+  > "$HOME/.config/systemd/user/gitlab-runner.service.d/override.conf"
+if grep -qE '^\s*\[ -x /usr/bin/clear_console \]' "$HOME/.bash_logout" 2>/dev/null; then
+  cp "$HOME/.bash_logout" "$HOME/.bash_logout.bak.$(date +%s)"
+  cat > "$HOME/.bash_logout" <<'NULLOGOUT'
+# ~/.bash_logout: executed by bash(1) when login shell exits.
+# HERMES-FIX: clear_console gibt ohne Terminal 1 zurueck; der Shell-Executor des
+# GitLab-Runners wertet das als "prepare environment: exit status 1".
+if [ "$SHLVL" = 1 ] && [ -t 1 ] && [ -x /usr/bin/clear_console ]; then
+    /usr/bin/clear_console -q || true
+fi
+exit 0
+NULLOGOUT
+  echo "~/.bash_logout: clear_console laeuft nur noch mit Terminal"
+fi
+if env -i HOME="$HOME" PATH=/usr/bin:/bin /usr/bin/bash --login -c true </dev/null; then
+  echo "Selbsttest: Login-Shell ohne TTY liefert 0"
+else
+  echo "Selbsttest FEHLGESCHLAGEN: Login-Shell ohne TTY liefert != 0 (Profil pruefen)" >&2
 fi
 
 echo "Installiere und starte den Benutzerdienst"
