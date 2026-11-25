@@ -81,6 +81,7 @@ scripts/
   next_version.py        Version aus Tags und Conventional Commits
   changelog.py           CHANGELOG.md je Release-Tag aus den Commits der Spanne,
                          läuft im Job `changelog` der main-Pipeline
+  session-report.py      SID je Item im Job-Log (Dashboard: /s/<sid>), schreibt sessions.txt
   doctor.sh
 .githooks/               pre-commit (Secrets, Artefakte) + commit-msg (Conventional Commits)
 

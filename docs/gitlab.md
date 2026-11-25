@@ -159,6 +159,19 @@ Geprüft wird der **Commit der Pipeline** (`REPO=$CI_PROJECT_DIR`), nicht der St
 `RELEASE=$CI_COMMIT_TAG`, damit läuft der Code des Tags mit den Images
 `challenge-e/*:<tag>` statt `:latest` (Details im nächsten Abschnitt).
 
+Am Ende des Job-Logs steht, welche **Sitzung** zu welchem Item gehört — die SID öffnet man
+im Dashboard direkt unter `http://127.0.0.1:8787/s/<sid>` (Tunnel: `ssh -L
+8787:127.0.0.1:8787 tankstelle`):
+
+    Sitzungen dieses Laufs — Dashboard: … /s/<sid>
+      A01  inventory-api#5  ce-20261125-191511-b73d6f  ended  5s
+      N5   report-cli#12    (keine Sitzung im Zeitfenster)
+
+Dieselbe Tabelle liegt als `sessions.txt` im Artefakt. Quelle: `scripts/session-report.py`
+verbindet `result.json` (welche Items liefen) mit `<runs>/ce-*/session.json` (welche
+Sitzung, welches Issue). Der Zeitfilter beginnt mit dem Start des Laufs, damit Sitzungen
+früherer Läufe desselben Items nicht dazwischenfunken.
+
 Zwei Dinge, die beim Deuten der Ergebnisse helfen:
 
 * **Lauf ohne Patch wird einmal wiederholt.** Endet ein Lauf mit `no-patch` und
