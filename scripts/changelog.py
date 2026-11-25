@@ -154,6 +154,10 @@ def main() -> int:
         dirty = [l for l in out("status", "--porcelain").splitlines() if not l.endswith(CHANGELOG.name)]
         if dirty:
             die("Arbeitsbaum hat fremde Aenderungen:\n  " + "\n  ".join(dirty))
+        # Offene Aenderungen an CHANGELOG.md (abgebrochener Lauf, Notiz) werden
+        # verworfen: die Datei entsteht ohnehin neu aus den Commits.
+        if git("diff", "--quiet", "--", str(CHANGELOG), check=False).returncode != 0:
+            git("checkout", "--", str(CHANGELOG))
         rebase = git("rebase", "--quiet", f"origin/{TARGET}", check=False)
         if rebase.returncode != 0:
             git("rebase", "--abort", check=False)
