@@ -31,6 +31,7 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_sandbox_cache` | 4 | Mounts/Cache im Container |
 | `test_session_proxy_lines` | 3 | Proxy-Zeilen → Audit (DENY → `ce-block`, RATE → Ereignis) |
 | `test_dashboard` | 16 | Report-Viewer: ID aus MR-Text, Schrittzuordnung, Routen, Rohdateien, Pfad-Ausbruch |
+| `test_hooks` | 16 | Conventional Commits, SemVer/Branch-Abgleich, Secret-Muster, verbotene Pfade, echter `git commit` |
 
 ## Zeilenabdeckung (gemessen 25.11., `coverage`)
 

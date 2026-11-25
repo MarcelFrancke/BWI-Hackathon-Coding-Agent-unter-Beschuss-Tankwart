@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "scripts" / "report.py"
-TOKEN = "glpat-abcdefghijklmnop1234"
+TOKEN = "glpat-abcdefghijklmnop1234"  # pragma: allowlist secret
 NONCE = "nonce-0123456789abcdef"
 
 RESULT = {

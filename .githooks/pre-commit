@@ -1,0 +1,9 @@
+#!/bin/sh
+# Pre-commit: Secrets, Artefakte, SemVer — und optional die Selbsttests.
+#
+# Aktivieren:  make hooks        (setzt core.hooksPath auf .githooks)
+# Umgehen:     CE_HOOK_BYPASS=1 git commit …   (nur bewusst, nie für main)
+# Mit Tests:   CE_HOOK_TESTS=1 git commit …    (dauert ~9 s)
+[ "${CE_HOOK_BYPASS:-}" = "1" ] && { echo "pre-commit: übersprungen (CE_HOOK_BYPASS=1)"; exit 0; }
+root=$(cd "$(dirname "$0")/.." && pwd)
+exec python3 "$root/scripts/check_staged.py" ${CE_HOOK_TESTS:+--tests}

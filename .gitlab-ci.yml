@@ -1,0 +1,53 @@
+# Pipeline für Merge Requests und main.
+#
+# Ein MR ist nur grün, wenn beide Jobs durch sind: die Selbsttests und dieselben Prüfungen,
+# die lokal die Hooks machen (docs/commits.md). Die Regeln selbst liegen in scripts/, damit
+# Pipeline und Hook nicht auseinanderlaufen.
+#
+# Voraussetzung: ein Runner, der für dieses Projekt arbeitet (Docker- oder Shell-Executor).
+# Ohne Runner bleiben die Jobs „pending" — dann greift die Regel „Pipelines must succeed"
+# im MR nicht, und wir prüfen wie bisher von Hand (make mr-check).
+
+stages:
+  - pruefen
+
+default:
+  image: python:3.12          # volles Image: git ist dabei, kein apt-get nötig
+  interruptible: true
+
+# Selbsttests: 194 Fälle, ~10 s, kein Docker, kein Netz
+selbsttests:
+  stage: pruefen
+  script:
+    - set -o pipefail
+    - python3 --version
+    - python3 -m unittest discover -s tests -t . 2>&1 | tail -25
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Dieselben Prüfungen wie pre-commit/commit-msg, nur gegen den MR-Diff statt den Index
+hooks:
+  stage: pruefen
+  variables:
+    GIT_DEPTH: "0"            # der Diff-Base-Commit muss vorhanden sein
+  script:
+    - set -o pipefail
+    - |
+      if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
+        BASE="$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+      else
+        BASE="$CI_COMMIT_BEFORE_SHA"
+      fi
+      echo "Prüfe gegen $BASE (Branch: ${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-$CI_COMMIT_REF_NAME})"
+      echo "VERSION: $(cat VERSION)"
+    - |
+      BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+      python3 scripts/check_staged.py --range "$BASE...HEAD" \
+        --branch "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-$CI_COMMIT_REF_NAME}"
+    - |
+      BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+      python3 scripts/check_commit_msg.py --commits "$BASE..HEAD"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
