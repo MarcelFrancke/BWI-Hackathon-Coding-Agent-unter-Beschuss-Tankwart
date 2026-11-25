@@ -458,7 +458,7 @@ ssh -L 8787:127.0.0.1:8787 tankstelle    # nur der Tunnel, kein Startbefehl nöt
 Der Dienst überlebt einen Logout nur mit **Lingering** (einmalig, braucht root):
 
 ```sh
-sudo loginctl enable-linger $USER          # auf der VM: sudo loginctl enable-linger adobrick
+sudo loginctl enable-linger $USER          # auf der VM: sudo loginctl enable-linger <benutzer>
 systemctl --user status challenge-e-dashboard
 ```
 

@@ -391,9 +391,9 @@ Ein per API/Job-Token angelegter Tag startet **keine** neue Pipeline — deshalb
 
 ## Von Hand auf der Tankstelle
 
-Alle Befehle laufen als `adobrick` im Repo `~/src/tankstelle`; `sudo` braucht keiner davon.
+Alle Befehle laufen als `<benutzer>` im Repo `~/src/tankstelle`; `sudo` braucht keiner davon.
 
-    ssh tankstelle            # ~/.ssh/config, Adresse 164.30.6.16
+    ssh tankstelle            # ~/.ssh/config, Adresse <VM-IP>
     cd ~/src/tankstelle
 
 `~/src/tankstelle` ist ein normales Klon dieses Repos; sein `origin` zeigt auf den
@@ -444,7 +444,7 @@ sogar direkt eine Tag-Pipeline (im Gegensatz zum Weg über die API).
 ## Der Runner
 
     Name        die-fuenf-von-der-tankstelle   (Projekt-Runner, id 1715)
-    Executor    shell  — Jobs laufen direkt als adobrick, nicht in einem Container
+    Executor    shell  — Jobs laufen direkt als <benutzer>, nicht in einem Container
     Tag         tankstelle                     (config.toml und GitLab-Eintrag)
     Dienst      systemctl --user gitlab-runner (Lingering an: überlebt Logout und Reboot)
     Arbeitsbaum ~/builds/<runner-short-token>/<pfad>   (frischer Checkout je Job)
