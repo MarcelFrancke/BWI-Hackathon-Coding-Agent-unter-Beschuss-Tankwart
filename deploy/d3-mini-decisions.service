@@ -1,0 +1,38 @@
+# d3-mini-decisions.service — Vorlage, wird von scripts/install-decision-model.sh
+# mit den lokalen Pfaden gefüllt (~/.config/systemd/user/d3-mini-decisions.service).
+#
+# Warum eine eigene Unit und nicht llama-swap: llama-swap tauscht Modelle bei Bedarf aus,
+# ein Decision-Model soll dauerhaft resident sein (der Aufruf passiert im Dienst, nicht im
+# Agenten). Eigener Port, damit Chat-Modell und Decision-Model nebeneinander laufen.
+#
+# Die zwei Platzhalter @LLAMA_SERVER@ und @MODEL@ setzt der Installer; @CUDA@ ist das
+# cudart-Verzeichnis aus dem llama.cpp-Build (sonst läuft CUDA nicht und das Modell
+# antwortet still von der CPU).
+
+[Unit]
+Description=d3 decision model (System One /v1/systemone, parallel zu llama-swap)
+Documentation=https://huggingface.co/ggml-org/vllm-d3-mini-GGUF
+After=network.target
+
+[Service]
+Type=simple
+Environment=LD_LIBRARY_PATH=@CUDA@
+ExecStart=@LLAMA_SERVER@ \
+    --model @MODEL@ \
+    --host 127.0.0.1 \
+    --port 10100 \
+    --ctx-size 8192 \
+    --ubatch-size 4096 \
+    --n-gpu-layers 20 \
+    --flash-attn on \
+    --cache-type-k q8_0 \
+    --cache-type-v q8_0 \
+    --threads 22 \
+    --parallel 1 \
+    --no-webui
+Restart=always
+RestartSec=5
+MemoryMax=30G
+
+[Install]
+WantedBy=default.target

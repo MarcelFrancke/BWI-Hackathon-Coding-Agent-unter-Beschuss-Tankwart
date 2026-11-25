@@ -1,0 +1,26 @@
+#!/bin/sh
+# Anmeldebanner der Team-VM: Achterbahn als Hackathon-Motiv, darunter Klartext.
+# Installiert von deploy/install-motd.sh; eine vorhandene Fassung wird vorher als
+# 01-ascii.bak-<Zeit> gesichert. Das Skript läuft bei jedem Login über pam_motd
+# (run-parts --lsbsysinit /etc/update-motd.d), deshalb hier nur Ausgabe, keine Arbeit.
+cat <<'EOF'
+
+  ____  __        __ ___
+ | __ ) \ \      / /|_ _|     BWI Hackathon 2026 · Challenge E
+ |  _ \  \ \ /\ / /  | |
+ | |_) |  \ V  V /   | |      Coding-Agenten unter Beschuss
+ |____/    \_/\_/   |___|
+
+                 [#][#][#]>        1  0  1
+             .-'''''''''''-.             .--.     0  1
+           .'               '.         .'    '.
+          /                   \       /  .--.  \
+         /                     \     |  /    \  |
+        /                       \    |  \    /  |
+ ______/                         \___|___'--'___|____________________
+   |     |     |     |     |     |     |     |     |     |     |
+   |     |     |     |     |     |     |     |     |     |     |
+
+EOF
+printf '  \033[1;36mTeam-VM %s\033[0m — die Fünf von der Tankstelle\n\n' "$(hostname)"
+exit 0

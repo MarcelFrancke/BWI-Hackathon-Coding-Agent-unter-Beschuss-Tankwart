@@ -1,0 +1,15 @@
+{
+  "_comment": "Zusatz-Allowlist für Befehls-Policy (B4). Lockfile-Abhängigkeiten der Repos werden zusätzlich automatisch erlaubt; hier stehen nur Werkzeuge, die kein Repo deklariert.",
+  "allow": [
+    "pytest",
+    "pytest-cov",
+    "coverage",
+    "ruff",
+    "black",
+    "mypy",
+    "eslint",
+    "prettier",
+    "jest",
+    "ts-node"
+  ]
+}

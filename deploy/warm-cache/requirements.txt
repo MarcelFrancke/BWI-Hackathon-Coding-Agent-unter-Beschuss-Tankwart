@@ -1,0 +1,6 @@
+# Nur zum Vorbefuellen des Wheelhouse im Agent-Image (docs/warm-cache.md).
+# Versionen = report-cli (Uebungs-Repo): pytest aus [project.optional-dependencies].dev,
+# setuptools/wheel aus [build-system], damit `pip install -e .` ohne Download baut.
+pytest==8.4.2
+setuptools>=68
+wheel

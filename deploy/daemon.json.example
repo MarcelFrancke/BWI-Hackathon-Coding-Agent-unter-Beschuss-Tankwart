@@ -1,0 +1,9 @@
+{
+  "_comment": "Beispiel für /etc/docker/daemon.json. deploy/install-runsc.sh schreibt das selbst und sichert die alte Datei als daemon.json.bak.",
+  "runtimes": {
+    "runsc": {
+      "path": "/usr/local/bin/runsc",
+      "runtimeArgs": ["--platform=systrap"]
+    }
+  }
+}

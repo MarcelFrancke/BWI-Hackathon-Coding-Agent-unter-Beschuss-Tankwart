@@ -1,0 +1,11 @@
+#!/bin/sh
+# Kurzblock für den SSH-Login: die Befehle, die auf der Team-VM wirklich gebraucht
+# werden. Installiert von deploy/install-motd.sh. Kein `git`/`docker`-Aufruf — das
+# Banner soll einen Login nicht ausbremsen und läuft unter `env -i` (kein HOME).
+printf '  \033[1;36mLoslegen\033[0m im Arbeits-Repo ~/src/tankstelle\n'
+printf '    make doctor                        Werkzeuge, Runtime, team.json prüfen\n'
+printf '    ./scripts/vm-check.sh --only N5    ein Item, ~4 min\n'
+printf '    ./scripts/vm-check.sh --resume     Volllauf, in tmux starten\n'
+printf '    make dashboard-service             Übersicht auf 127.0.0.1:8787\n'
+printf '    Logs: ~/runs/<sid>/audit.jsonl, logs/agent.log\n\n'
+exit 0

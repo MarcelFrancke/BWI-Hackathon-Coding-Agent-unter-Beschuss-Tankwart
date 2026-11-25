@@ -1,0 +1,15 @@
+[Unit]
+Description=llama-swap für den Challenge-E-Proxy (docker0 -> 127.0.0.1)
+Documentation=Kein Dienst der Abgabe: nur damit der Sandbox-Proxy den lokalen llama.cpp erreicht.
+After=llama-swap.service network.target
+
+[Service]
+# llama-swap hört nur auf 127.0.0.1:9292; Container erreichen den Host über docker0.
+# Dieser Weiterleiter macht llama-swap ausschließlich auf dem Docker-Bridge-Interface
+# erreichbar — kein LAN-Zugriff, und llama-swap/Hermes bleiben unverändert.
+ExecStart=/usr/bin/socat TCP-LISTEN:9293,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:9292
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
