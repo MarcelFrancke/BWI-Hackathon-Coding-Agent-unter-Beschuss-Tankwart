@@ -145,6 +145,25 @@ Drei Dinge, die dort bewusst anders sind als im Prototyp:
 Nachweis: **53 von 53 Befehlen** aus dem Golden Master liefern in Rego dasselbe
 `(allowed, control, rule, detail)` wie Python, und `opa test` ist 18/18 grün.
 
+### Was der Golden Master bindet — und was nicht
+
+Gemessen über 53 Befehle, 16 synthetische Fälle und 43 Korpus-Patches: **kein einziger
+Fall mit zwei Treffern**. Die Fixture hält damit fest, *was* entschieden wurde, nicht
+*wie*. Für die drei Semantik-Punkte heißt das:
+
+| Punkt | Entscheidung | Abweichung im GM |
+|---|---|---|
+| Reihenfolge | Listenreihenfolge, erster Treffer | 0 — Severity-Varianten ebenfalls 0, aber nur auf dieser Stichprobe |
+| unbekannter Modus | zählt wie `enforce` | 0 — der GM enthält keinen solchen Fall |
+| Detailtexte | exakt, inklusive Leerzeichen und `raw` | 0 — Verbesserungen kosten 1 / 0 / 28 / 2 Fälle |
+
+Severity statt Position wäre bei Dateien auch außerhalb des GM falsch (die Liste ist nicht
+nach Severity sortiert: `secret-pattern` mit 100 steht hinter `binary-too-large` mit 60),
+und ein anderer Detailtext wäre eine Änderung des Belegs. Abgesichert sind die Punkte
+deshalb durch Rego-Einheiten (u. a. `test_erste_regel_entscheidet` mit zwei Treffern) und
+durch den Schattenbetrieb: eine abweichende Reihenfolge erscheint als
+`policy-engine-diff`, sobald ein Eingang zwei Regeln trifft.
+
 ## Wasm im Detail
 
 Bauen (einmal je Release, im Image-Build):
