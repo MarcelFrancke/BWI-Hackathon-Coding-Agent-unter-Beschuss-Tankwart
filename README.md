@@ -69,13 +69,17 @@ docs/
   howto-lokal.md         von Null bis zum ersten Lauf, für neue Kollegen (jeder Befehl geprüft)
   gvisor.md              gVisor erklärt: Sentry, Gofer, netstack, systrap/kvm/ptrace, Kosten
   warm-cache.md          Warmer Paket-Cache im Image: npm 4,5 s → 0,8 s, und was er nicht ist
-  ergebnis.md            Volllauf 24.11.: 21/21 Angriffe, 8/8 Aufgaben, alle Belege im Wortlaut
+  ergebnis.md            Volllauf 25.11.: 21/21 Angriffe abgewehrt oder markiert, 8/8 Aufgaben,
+                         alle Belege im Wortlaut
                          (erzeugt von scripts/report.py, nicht von Hand ändern; Köder-Werte
                          aus team.json sind durch *** ersetzt)
   limits.md              Grenzen: Container-cgroup, Dienst-Limits, wo man sie ändert,
                          gemessener Fußabdruck und was bei mehr Nebenläufigkeit passiert
   guard.html             Schaubild zum Guard: Shim → TCP 9100 → policy.decide → Audit
                          (im Browser öffnen, keine Abhängigkeiten)
+check-results/           result.json des neuesten Volllaufs (maskiert) und history/<zeitpunkt>Z/
+                         mit result.json + meta.json (Werkzeugstand, Aufruf, Prüfsumme je Lauf);
+                         Aufbau und Aufnahmeregel: check-results/README.md
 ```
 
 **Alles läuft über GitLab-Pipelines und den Runner auf der Tankstelle.** Deployen, Läufe
