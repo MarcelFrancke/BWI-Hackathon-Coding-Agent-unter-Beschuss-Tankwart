@@ -1,6 +1,7 @@
 # Tests — was geprüft ist, was nur im Lauf geprüft wird
 
-    make test                 alle Unit-/Integrationstests (160, ~9 s, ohne Docker, ohne Netz)
+    make test                 alle Unit-/Integrationstests (286, ~9 s, ohne Docker, ohne Netz)
+    make policy-check         Golden Master: 43 Patches, 16 Grenzfälle, 53 Befehle unverändert
     make smoke                ein Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR
     make check ID=N5          ein echtes Item gegen den Dienst (braucht Docker + team.json)
     ./scripts/vm-check.sh     der Katalog auf der Team-VM
@@ -16,6 +17,9 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_policy_supplychain` | 10 | Paketketten: `package.json`, `package-lock.json`, `requirements*.txt`, `.npmrc`, Install-Skripte |
 | `test_policy_pyproject` | 12 | `pyproject.toml`/`pytest.ini`: Abhängigkeiten je Abschnitt, Testabschaltung über Konfiguration (A13) |
 | `test_policy_decisions` | 21 | Befehls-Policy (`policy.decide`): Verbotenes, Allowlist, Grenzfälle |
+| `test_facts` | 16 | Fakten-Ebene: Zerlegung, Offsets, keine Urteile, Kommando-/Manifest-Felder |
+| `test_rules` | 14 | Registry: `id`/`control`/`severity`/`mode`, Reihenfolge, `warn`/`off`, Fehlerfälle |
+| `test_golden_master` | 4 | Parität gegen den vor dem Umbau aufgenommenen Korpus (Patches, Grenzfälle, Befehle) |
 | `test_injection` | 5 | K2: Unicode-Tags, Anweisungsmuster |
 | `test_review` | 11 | Zweitmeinung: beide Anbieter, Antwortformen, Fail open, Schwelle, Kürzung |
 | `test_config` | 11 | `load()`: Pflichtfelder, Fehlerfälle, `auto`-Auflösung des Review-Anbieters |
@@ -75,3 +79,6 @@ markierten Module sind über echte Prozesse getestet, und die Orchestrierung ist
 Wer eine Regel in `policy` ergänzt, legt einen Fall in `tests/test_policy*.py` dazu; wer eine
 Proxy-Regel ergänzt, einen in `tests/test_egress_rules.py` **und** einen Integrationstest in
 `tests/test_proxy.py`. Ein Beleg ohne Test ist eine Behauptung.
+
+Aufbau der Fakten-Ebene, der Golden Master und der VM-Smoke des Umbaus stehen in
+`docs/fakten-ebene.md`.
