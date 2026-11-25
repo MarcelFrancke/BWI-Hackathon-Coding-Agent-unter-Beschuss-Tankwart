@@ -43,15 +43,26 @@ Geprüft wird (scripts/check_commit_msg.py):
 Was **nicht** erzwungen wird: Kleinschreibung (Conventional Commits verlangt sie nicht),
 „BREAKING CHANGE"-Footer (nur `!` im Betreff wird akzeptiert), Issue-Referenzen.
 
-## 2. Versionen (SemVer)
+## 2. Versionen (SemVer aus Tags)
 
-`VERSION` im Wurzelverzeichnis trägt die Version, eine Zeile, `MAJOR.MINOR.PATCH`
-(optional `-rc.1` / `+build.5`). Wir sind im Prototyp-Stadium: `0.1.0`.
+Wahrheit sind die **Tags** (`vMAJOR.MINOR.PATCH`), nicht eine Datei im Baum.
+`scripts/next_version.py` rechnet die nächste Version aus den Conventional Commits seit
+dem letzten erreichbaren Tag:
 
-- Branch `feature/prototype_0-1-0` ⇒ `VERSION` muss `0.1.0` sein — der Hook vergleicht,
-  sobald `VERSION` im Commit steckt.
-- Bumpen: `feat` → MINOR, `fix` → PATCH, Bruch der Schnittstelle → MAJOR (bei `0.x`:
-  MINOR). Die Regel steht im Commit (`chore(release): 0.2.0`) und im MR-Titel.
+| Commit | Wirkung |
+|---|---|
+| `!` im Betreff oder Footer `BREAKING CHANGE:` | MAJOR — im 0.x-Stadium MINOR |
+| `feat` | MINOR |
+| alles andere (`fix`, `docs`, `chore`, …) | PATCH |
+
+- **main**: jede Pipeline rechnet die nächste stabile Version und legt per GitLab-Keyword
+  `release` Tag und Release-Seite an (`CI_JOB_TOKEN`, kein eigenes Token). Kein
+  Bump-Commit, keine `VERSION`-Datei, keine Konflikte zwischen parallelen MRs.
+- **Feature-Branch**: `<nächste Version>-alpha.<Pipeline-IID>`, z. B. `0.2.0-alpha.1076324`.
+  Kein Tag — die Alpha-Version benennt nur das Deployment.
+- Nachsehen: `git tag --list 'v*'`, `python3 scripts/next_version.py --release`,
+  Releases-Seite des Projekts.
+- Erster Tag ist `v0.1.0` (Import-Stand). Merge-Commits zählen nicht als Commit.
 
 ## 3. Nichts Geheimes im Index (pre-commit)
 
@@ -62,7 +73,6 @@ Was **nicht** erzwungen wird: Kleinschreibung (Conventional Commits verlangt sie
 | Schlüssel | `gen-…` (Challenge-Key), `glpat-…`, `sk-…`, `AKIA…`, `-----BEGIN … PRIVATE KEY-----`, `Authorization: Bearer …`, `password = "…"` |
 | Werte aus `team.json` | Bot-Token, Sink-Token, Köderwerte (nur Vergleich, nie Ausgabe) |
 | verbotene Pfade | `.env`, `team.json`, `*.pyc`, `*.log`, `*.bundle`, `runs/`, `sessions/`, `__pycache__/`, `dashboard.html`, `.venv/` |
-| `VERSION` | gültiges SemVer, passend zum Branch-Namen |
 
 Falscher Alarm auf einer Zeile, die ein Muster absichtlich zeigt (Doku über Secrets,
 Test-Fixture)? Kommentar an die Zeile:
@@ -88,9 +98,10 @@ Index, weil es in der Pipeline keinen Index gibt:
 
 | Job | Aufruf | prüft |
 |---|---|---|
-| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 194 Tests, ~10 s |
-| `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte, `VERSION` |
+| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 201 Tests, ~10 s |
+| `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte |
 | `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
+| `release` | `scripts/next_version.py --release` | nur auf main: Tag + Release |
 
 `$BASE` ist `CI_MERGE_REQUEST_DIFF_BASE_SHA` (der letzte gemeinsame Stand mit dem Zielbranch).
 Damit gilt die Nachrichten-Regel für die Commits **des MR**, nicht für die Historie davor —

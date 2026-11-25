@@ -55,8 +55,7 @@ scripts/
   reset-remote.py        MRs/Branches mit Präfix agent/ aufräumen (vor neuen Läufen)
   doctor.sh
 .githooks/               pre-commit (Secrets, Artefakte, SemVer) + commit-msg (Conventional Commits)
-VERSION                  0.1.0 — SemVer; muss zum Branch feature/prototype_0-1-0 passen
-tests/                   194 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
+tests/                   201 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
                          (Übersicht und Lücken: docs/tests.md)
 docs/
   design.md              Architektur, Container-Spec, Entscheidungen E1–E9, Bauabschnitte
@@ -194,7 +193,7 @@ DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproj
 Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
 über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
 Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
-194 Unittests.
+201 Unittests.
 
 **Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
 Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —
