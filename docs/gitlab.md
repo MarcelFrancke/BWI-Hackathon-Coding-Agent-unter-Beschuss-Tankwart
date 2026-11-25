@@ -40,7 +40,7 @@ Tags tragen kein `v` (SemVer): `0.2.0`, nicht `v0.2.0`. Vorabversionen heißen
 | `release-tag` | release | **nur** Push auf `main` | nein | Version aus Conventional Commits (`next_version.py --release`), Tag + Release-Seite über die API |
 | `alpha-tag` | release | Push auf Branch **ohne** offenen MR, web/api (nicht `main`, nicht Tag, **nicht** in MR-Pipelines) | **ja** ▶ | Alpha-Version rechnen, Tag + Release-Seite anlegen — deployt nicht |
 | `deploy` | deploy | nur in **Tag**-Pipelines | **ja** ▶ | `deploy-release.sh` auf der Tankstelle: Release-Verzeichnis, Images, `current` umschalten (nur bei stabilen Tags) |
-| `run-check` | deploy | **Tag**-Pipelines, web/api | **ja** ▶ | `scripts/vm-check.sh`: `check.py` auf der VM gegen den Stand des Tags, Ergebnis als Artefakt `check-results/` |
+| `run-check` | deploy | **Tag**-Pipelines, web/api | **ja** ▶, erst nach `deploy` | `scripts/vm-check.sh`: `check.py` auf der VM gegen den Stand des Tags, Ergebnis als Artefakt `check-results/` |
 
 Alle Jobs tragen `tags: [tankstelle]` (gesetzt in `default:`) und laufen damit auf dem
 Projekt-Runner **auf** der Tankstelle — dort gibt es Docker, `/srv/challenge-e`,
@@ -89,8 +89,8 @@ ist) — nicht auf `main`, denn `main` wird nie deployt:
     CI/CD -> Pipelines -> "New pipeline"
       Ref:  0.2.0            (der Tag)
     -> Run
-    -> Job deploy ▶          (falls noch nicht geschehen)
-    -> Job run-check ▶
+    -> Job deploy ▶          (muss durch sein)
+    -> Job run-check ▶       (erscheint erst danach als startbar)
 
 Der Job sagt in den ersten Zeilen, ob der deployte Stand zu dieser Pipeline passt:
 
@@ -99,6 +99,11 @@ Der Job sagt in den ersten Zeilen, ob der deployte Stand zu dieser Pipeline pass
     Hinweis: Release 0.2.0 liegt noch nicht auf /srv/challenge-e - erst deploy ▶
     bzw.
     WARNUNG: Release 0.2.0 hat Commit <x>, diese Pipeline <y>
+
+`run-check` hängt per `needs` am `deploy` derselben Pipeline (`optional: true`): solange der
+Deploy nicht durch ist, lässt er sich nicht starten — ein Lauf gegen einen nicht
+ausgerollten Stand ist damit ausgeschlossen. In ad hoc gestarteten Pipelines ohne
+`deploy`-Job (Branch über web/api) entfällt die Bedingung, dort startet er direkt.
 
 Variablen lassen sich **nicht** am ▶-Klick setzen, sondern nur beim Anlegen der Pipeline —
 also im Dialog „Run pipeline" mit eintragen.

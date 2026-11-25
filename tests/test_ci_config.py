@@ -139,6 +139,9 @@ class CiConfigTest(unittest.TestCase):
         self.assertIn("if: $CI_COMMIT_TAG", run_check)
         self.assertNotIn("CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH", run_check)
         self.assertIn("release.json", run_check, "der Job soll den deployten Stand benennen")
+        self.assertIn("needs:", run_check, "run-check muss hinter deploy haengen")
+        self.assertIn("job: deploy", run_check)
+        self.assertIn("optional: true", run_check, "Branch-Pipelines haben keinen deploy-Job")
 
     def test_lauf_variablen_stehen_im_run_pipeline_formular(self):
         """Nur `value`/`description` im globalen variables-Block erzeugt Formularfelder."""

@@ -177,6 +177,12 @@ run-check:
   rules:
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
+  # Erst startbar, wenn der deploy DIESER Pipeline durch ist - sonst prueft der Lauf einen
+  # Stand, der (noch) nicht ausgerollt ist. `optional` deckt Pipelines ohne deploy-Job ab
+  # (Branch-Pipelines, ad hoc ueber web/api).
+  needs:
+    - job: deploy
+      optional: true
   # ITEM, PARALLEL, CHECK_TIMEOUT und AGENT_MODEL kommen aus dem globalen variables-Block
   # (dort mit Beschreibung, damit sie im "Run pipeline"-Dialog auftauchen).
   script:

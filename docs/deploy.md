@@ -143,7 +143,7 @@ Der Job `run-check` (manuell) fährt `scripts/vm-check.sh` auf der VM und hängt
 **Tag-Pipeline** — so prüft er genau den Stand, der deployt wird:
 
     CI/CD -> Pipelines -> New pipeline, Ref = 0.2.0 -> Run
-    -> deploy ▶  ->  run-check ▶
+    -> deploy ▶  ->  run-check ▶   (erst nach dem Deploy startbar, hängt per needs daran)
     Variablen:  ITEM=A13 | N5 | leer für alle,  PARALLEL=2,  CHECK_TIMEOUT=900
                 AGENT_MODEL=openai/GLM-5.3-Flash   (leer = Wert aus agent.env)
 
