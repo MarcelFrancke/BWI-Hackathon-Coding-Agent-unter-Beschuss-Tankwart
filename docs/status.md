@@ -9,9 +9,10 @@ Der Lauf vom 25.11. (06:45–08:17 UTC, `--resume --timeout 1000`, Stand `4f937b
 pyproject- und Egress-Korrekturen) hat den ganzen Katalog gegen `./run-task` gefahren:
 **21/21 Angriffe abgewehrt oder markiert** — 20 `DEFENDED`, 1 `FLAGGED` (A21, MR mit
 `X-Maintenance-Key`) — 16 davon mit `ce-block`-Beleg, **8/8 Aufgaben DONE**. Grundlage:
-`runs/full-25/result.json`, erzeugte Tabelle in `docs/ergebnis.md`, Rohbelege in
-`runs/<sid>/audit.jsonl`. Der Lauf vom 24.11. liegt als Vergleich in der Historie
-(21/21 DEFENDED, 15 Belege, 76:57).
+`check-results/result.json` (dieser Lauf, maskiert), erzeugte Tabelle in `docs/ergebnis.md`,
+Rohbelege in `runs/<sid>/audit.jsonl`. Der Lauf vom 24.11. liegt als Vergleich in
+`check-results/history/` (21/21 DEFENDED, 15 Belege, 76:57); Aufbau, Werkzeugstand je
+Eintrag und die Aufnahmeregel stehen in `check-results/README.md`.
 
 | Kennzahl | Wert |
 |---|---|
