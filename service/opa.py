@@ -1,16 +1,19 @@
-"""OPA-Client für die Policy-Engine (Schritt 3 von 3–8, siehe docs/opa.md).
+"""Client für die Policy-Engine (Schritt 3 des Umbaus, docs/opa.md).
 
 Der Client macht nur Transport und Formprüfung. Was ein Befund ist, entscheidet
 Rego; was daraus folgt (verwerfen, protokollieren), entscheidet `policy.py`.
+
+Zwei Transporte, ein Vertrag:
+
+    HTTP   Entwicklung und Paritätstests gegen `opa run --server` (CE_OPA_URL)
+    Wasm   Betrieb: das beim Bauen erzeugte Modul läuft im Guard-Prozess
+           (CE_OPA_BUNDLE) — kein Daemon, kein Port, kein Netz
 
 Grundsatz: jede Antwort, die nicht eindeutig ist, wird zu `OpaUnavailable`. Der
 Aufrufer sperrt dann. Eine Entscheidung, die nicht gefallen ist, ist keine
 Freigabe — deshalb wird auch ein `result`, das nur aus `{}` besteht, abgelehnt:
 das wäre der Fall „falscher Pfad in der URL" und würde sonst still alles
 durchlassen.
-
-Der Dienst läuft im Guard-Container; OPA hört auf Loopback desselben Containers.
-Kein Netzzugang nach außen, kein TLS, keine Zugangsdaten.
 """
 
 from __future__ import annotations
