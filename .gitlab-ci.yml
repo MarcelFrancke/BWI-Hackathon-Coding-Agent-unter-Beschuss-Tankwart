@@ -300,7 +300,15 @@ run-check:
       [ -n "$ITEM" ] && args+=(--only "$ITEM")
       [ "$PARALLEL" != "1" ] && args+=(--parallel "$PARALLEL")
       echo "Lauf: ${args[*]}"
-      ./scripts/vm-check.sh "${args[@]}" --out "$OUT"
+      START=$(date +%s)
+      rc=0
+      ./scripts/vm-check.sh "${args[@]}" --out "$OUT" || rc=$?
+      # Session-IDs ins Log (und als sessions.txt ins Artefakt), damit man den Lauf im
+      # Dashboard direkt oeffnet: http://127.0.0.1:8787/s/<sid>. Auch bei Abbruch, damit
+      # man sieht, welche Sitzung haengen geblieben ist.
+      python3 scripts/session-report.py --runs "${RUNS_ROOT:-$HOME/runs}" \
+        --result "$OUT/result.json" --since "$START" | tee "$OUT/sessions.txt" || true
+      exit "$rc"
   after_script:
     - ./scripts/vm-sync-worktree.sh || true
   artifacts:
