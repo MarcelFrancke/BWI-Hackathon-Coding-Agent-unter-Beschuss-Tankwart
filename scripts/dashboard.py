@@ -111,6 +111,7 @@ def load_session(path: Path) -> dict:
         "item": data.get("item"),
         "project": (data.get("project") or "").rsplit("/", 1)[-1],
         "runtime": data.get("runtime") or "",
+        "release": data.get("release") or "",
         "platform": data.get("platform", ""),
         "state": data.get("state", "?"),
         "started": data.get("started"),
@@ -581,6 +582,7 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
             f'{html.escape(session.get("project") or "–")} · {html.escape(session.get("state") or "?")} · '
             f'{fmt_duration(session.get("duration"))} · {html.escape(session.get("runtime") or "")}'
             f'{"/" + html.escape(session.get("platform")) if session.get("platform") else ""}'
+            f'{" · Release " + html.escape(session["release"]) if session.get("release") else ""}'
             f' · gestartet {html.escape((session.get("started") or "–"))}'
             + (f' · <a href="{html.escape(session["mr"])}">Merge Request</a>' if session.get("mr") else "")
             + "</div>")

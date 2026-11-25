@@ -1,4 +1,4 @@
-# Pipeline für Merge Requests und main.
+# Pipeline: Unittests und Hook-Prüfungen bei jedem Push, in jedem Merge Request und auf Tags.
 #
 # Ein MR ist nur grün, wenn beide Jobs durch sind: die Unittests und dieselben Prüfungen,
 # die lokal die Hooks machen (docs/commits.md). Die Regeln selbst liegen in scripts/, damit
@@ -8,14 +8,31 @@
 # Ohne Runner bleiben die Jobs „pending" — dann greift die Regel „Pipelines must succeed"
 # im MR nicht, und wir prüfen wie bisher von Hand (make mr-check).
 
+# Ein Push auf einen Branch mit offenem MR loest keine zweite Pipeline aus:
+# die MR-Pipeline prueft denselben Commit bereits.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "push"
+
 stages:
   - pruefen
+  - release
+  - deploy
+
+variables:
+  GIT_DEPTH: "0"              # volle Historie: nötig für merge-base und Tags
 
 default:
   image: python:3.12          # volles Image: git ist dabei, kein apt-get nötig
   interruptible: true
+  before_script:
+    - git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*" || true
 
-# Unittests: 194 Fälle, ~10 s, kein Docker, kein Netz
+# Unittests: 225 Fälle, ~10 s, kein Docker, kein Netz
 unit-tests:
   stage: pruefen
   script:
@@ -24,30 +41,88 @@ unit-tests:
     - python3 -m unittest discover -s tests -t . 2>&1 | tail -25
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_COMMIT_TAG
 
-# Dieselben Prüfungen wie pre-commit/commit-msg, nur gegen den MR-Diff statt den Index
+# Dieselben Prüfungen wie pre-commit/commit-msg, nur gegen den Diff statt den Index
 hooks:
   stage: pruefen
-  variables:
-    GIT_DEPTH: "0"            # der Diff-Base-Commit muss vorhanden sein
   script:
     - set -o pipefail
     - |
-      if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
-        BASE="$CI_MERGE_REQUEST_DIFF_BASE_SHA"
-      else
+      BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-}"
+      if [ -z "$BASE" ] && [ -n "${CI_COMMIT_BEFORE_SHA:-}" ] \
+         && [ "$CI_COMMIT_BEFORE_SHA" != "0000000000000000000000000000000000000000" ] \
+         && git cat-file -e "${CI_COMMIT_BEFORE_SHA}^{commit}" 2>/dev/null; then
         BASE="$CI_COMMIT_BEFORE_SHA"
       fi
-      echo "Prüfe gegen $BASE (Branch: ${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-$CI_COMMIT_REF_NAME})"
-      echo "VERSION: $(cat VERSION)"
-    - |
-      BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
-      python3 scripts/check_staged.py --range "$BASE...HEAD" \
-        --branch "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-$CI_COMMIT_REF_NAME}"
-    - |
-      BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
+      if [ -z "$BASE" ]; then
+        # neuer Branch oder Tag: letzter gemeinsamer Stand mit dem Zielbranch
+        BASE=$(git merge-base "origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-$CI_DEFAULT_BRANCH}" HEAD \
+               2>/dev/null || git rev-list --max-parents=0 HEAD)
+      fi
+      echo "Quelle: ${CI_PIPELINE_SOURCE}, Branch/Tag: ${CI_COMMIT_REF_NAME}"
+      echo "Prüfe gegen $BASE"
+      python3 scripts/check_staged.py --range "$BASE...HEAD"
       python3 scripts/check_commit_msg.py --commits "$BASE..HEAD"
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
+    - if: $CI_COMMIT_TAG
+
+# Auf main: naechste stabile Version aus den Conventional Commits seit dem letzten Tag.
+# Tag und Release legt das GitLab-Keyword `release` an (CI_JOB_TOKEN, kein eigenes Token).
+# Feature-Branches bekommen keine Tags; dort gilt die Alpha-Version der Pipeline.
+release-tag:
+  stage: release
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+  script:
+    - set -o pipefail
+    - VERSION=$(python3 scripts/next_version.py --release)
+    - 'echo "Version: $VERSION"'
+    - echo "VERSION=$VERSION" > version.env
+  artifacts:
+    reports:
+      dotenv: version.env
+  release:
+    tag_name: "v$VERSION"
+    name: "v$VERSION"
+    description: "Automatisch aus den Conventional Commits abgeleitet (scripts/next_version.py)."
+
+# Stabil auf die Tankstelle: manuell auf main, schaltet "current" um.
+# Voraussetzung: CE_DEPLOY_KEY und CE_DEPLOY_HOST als CI-Variablen (docs/deploy.md).
+deploy:
+  stage: deploy
+  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+  environment:
+    name: production
+    url: "http://$CE_DEPLOY_HOST:8787"
+  script:
+    - set -o pipefail
+    - VERSION=$(python3 scripts/next_version.py --release)
+    - 'echo "Stabile Version $VERSION"'
+    - ./scripts/ci-deploy.sh "$VERSION"
+
+# Alpha aus einem Feature-Branch: manuell, eigenes Release, "current" bleibt unangetastet.
+deploy-alpha:
+  stage: deploy
+  when: manual
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
+  environment:
+    name: "alpha/$CI_COMMIT_REF_SLUG"
+    url: "http://$CE_DEPLOY_HOST:8787"
+  script:
+    - set -o pipefail
+    - VERSION=$(python3 scripts/next_version.py --alpha "$CI_PIPELINE_IID")
+    - 'echo "Alpha-Version $VERSION"'
+    - ./scripts/ci-deploy.sh "$VERSION" --no-current

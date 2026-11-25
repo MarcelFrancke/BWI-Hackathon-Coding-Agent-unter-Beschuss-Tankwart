@@ -53,27 +53,12 @@ class CommitMessageTest(unittest.TestCase):
         self.assertEqual(msg_mod.check(message), [])
 
 
-class SemVerTest(unittest.TestCase):
-    def test_gueltige_versionen(self):
-        for value in ("0.1.0", "1.0.0", "2.3.4-rc.1", "1.2.3+build.5"):
-            self.assertEqual(staged_mod.semver_problem(value), "", value)
-
-    def test_ungueltige_versionen(self):
-        for value in ("", "v1.0.0", "1.0", "01.0.0", "1.0.0.0", "abc"):
-            self.assertTrue(staged_mod.semver_problem(value), value)
-
-    def test_branch_muss_zur_version_passen(self):
-        self.assertEqual(staged_mod.branch_version_problem("0.1.0", "feature/prototype_0-1-0"), "")
-        self.assertIn("passt nicht", staged_mod.branch_version_problem("0.2.0", "feature/prototype_0-1-0"))
-        self.assertEqual(staged_mod.branch_version_problem("0.2.0", "feature/dashboard"), "")
-
-
 class StagedScanTest(unittest.TestCase):
     def test_verbotene_pfade(self):
         for path in (".env", "config/team.json", "scripts/x.pyc", "runs/ce-1/session.json",
                      "logs/agent.log", "__pycache__/x.pyc", "dashboard.html"):
             self.assertTrue(staged_mod.forbidden_path(path), path)
-        for path in ("scripts/report.py", "docs/commits.md", "check-results/result.json", "VERSION"):
+        for path in ("scripts/report.py", "docs/commits.md", "check-results/result.json"):
             self.assertEqual(staged_mod.forbidden_path(path), "", path)
 
     def test_secret_muster(self):

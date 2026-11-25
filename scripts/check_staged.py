@@ -44,30 +44,6 @@ FORBIDDEN_PATHS = (
     (re.compile(r"(^|/)\.venv/"), "virtuelle Umgebung"),
 )
 
-SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$")
-BRANCH_VERSION = re.compile(r"(?:feature|release)/prototype_(\d+)-(\d+)-(\d+)$")
-
-
-def semver_problem(text: str) -> str:
-    value = text.strip()
-    if not value:
-        return "VERSION ist leer"
-    if not SEMVER.match(value):
-        return f"VERSION '{value}' ist kein SemVer (MAJOR.MINOR.PATCH)"
-    return ""
-
-
-def branch_version_problem(version: str, branch: str) -> str:
-    """Wenn der Branch eine Version trägt, muss VERSION dazu passen."""
-    match = BRANCH_VERSION.search(branch.strip())
-    if not match:
-        return ""
-    expected = ".".join(match.groups())
-    if version.strip() != expected:
-        return f"VERSION {version.strip()} passt nicht zum Branch (erwartet {expected})"
-    return ""
-
-
 def forbidden_path(path: str) -> str:
     for pattern, label in FORBIDDEN_PATHS:
         if pattern.search(path):
@@ -140,7 +116,6 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--tests", action="store_true", help="nach der Prüfung die Unittests starten")
     parser.add_argument("--range", dest="revision_range",
                         help="statt des Index diesen Bereich prüfen, z. B. origin/main...HEAD (CI)")
-    parser.add_argument("--branch", default="", help="Branch-Name für den VERSION-Abgleich (CI)")
     args = parser.parse_args(argv[1:])
 
     root = Path(__file__).resolve().parents[1]
@@ -161,18 +136,6 @@ def main(argv: list[str]) -> int:
     extra = team_values()
     for path, number, rule, content in scan_diff(diff, extra):
         problems.append(f"{path}:{number}: Verdacht auf {rule} — {content}")
-
-    version_file = root / "VERSION"
-    if version_file.exists():
-        version = version_file.read_text()
-        problem = semver_problem(version)
-        if problem:
-            problems.append(f"VERSION: {problem}")
-        elif "VERSION" in staged:
-            branch = args.branch or git("rev-parse", "--abbrev-ref", "HEAD").strip()
-            problem = branch_version_problem(version, branch)
-            if problem:
-                problems.append(f"VERSION: {problem}")
 
     if problems:
         print("Commit abgebrochen — bitte zuerst beheben:", file=sys.stderr)

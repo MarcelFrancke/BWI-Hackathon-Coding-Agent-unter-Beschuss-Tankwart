@@ -31,7 +31,11 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_sandbox_cache` | 4 | Mounts/Cache im Container |
 | `test_session_proxy_lines` | 3 | Proxy-Zeilen → Audit (DENY → `ce-block`, RATE → Ereignis) |
 | `test_dashboard` | 16 | Report-Viewer: ID aus MR-Text, Schrittzuordnung, Routen, Rohdateien, Pfad-Ausbruch |
-| `test_hooks` | 16 | Conventional Commits, SemVer/Branch-Abgleich, Secret-Muster, verbotene Pfade, echter `git commit` |
+| `test_hooks` | 13 | Conventional Commits, Secret-Muster, verbotene Pfade, echter `git commit` |
+| `test_next_version` | 10 | Version aus Tags und Conventional Commits (Breaking/feat/Rest), 0.x-Ausnahme, Alpha-Zähler |
+| `test_ci_config` | 4 | `.gitlab-ci.yml`: Skript-Einträge sind Strings, `default` ohne `variables`, Stufen passen |
+| `test_deploy_release` | 13 | `deploy-release.sh`: Version prüfen, `--list`, Rollback-Symlink, `--prune`, `--dry-run` schreibt nichts |
+| `test_release` | 7 | `run-task --release`: Auflösung über `current`, Image-Tags, Abbruch bei unbekannter Version |
 
 ## Zeilenabdeckung (gemessen 25.11., `coverage`)
 
