@@ -8,6 +8,13 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.9.4 — 2026-11-25
+
+### Doku
+
+- `offene-punkte`: drei Beobachtungen aus dem Abnahmelauf notieren (`5dd6b43`)
+- `changelog`: Eintrag fuer 0.9.3 (`be18039`)
+
 ## 0.9.3 — 2026-11-25
 
 ### Behoben
