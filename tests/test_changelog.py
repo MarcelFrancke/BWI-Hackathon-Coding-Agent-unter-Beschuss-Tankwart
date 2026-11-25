@@ -119,6 +119,17 @@ class ChangelogTest(unittest.TestCase):
         self.assertIn("Vorabversion", result.stderr)
         self.assertFalse((self.dir / "CHANGELOG.md").exists())
 
+    def test_version_und_backfill_zusammen(self):
+        # So ruft der Job auf: fehlende Tags nachziehen und die Version dieses Laufs
+        # schreiben, die im Klon noch kein Tag ist.
+        result = self.run_script("--version", "0.3.0", "--backfill")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = self.changelog()
+        for label in ("0.1.0", "0.2.0", "0.3.0"):
+            self.assertIn(f"## {label} — ", text)
+        self.assertIn("Gesamtzeit anzeigen", self.section("0.3.0"))
+        self.assertIn("Grenze fuer Modell-Requests", self.section("0.2.0"))
+
 
 if __name__ == "__main__":
     unittest.main()

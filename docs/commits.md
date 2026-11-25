@@ -141,9 +141,15 @@ die Gruppen folgen den Typen aus Abschnitt 1. Geschrieben wird das in der **Pipe
 
 | Wo | Was |
 |---|---|
-| Job `changelog` (main-Pipeline, nach `release-tag`) | `scripts/changelog.py --version $VERSION --commit --push` |
+| Job `changelog` (main-Pipeline, nach `release-tag`) | `scripts/changelog.py --version "$VERSION" --backfill --commit --push` |
 | Commit | `docs(changelog): Eintrag fuer 0.6.2`, `[skip ci]` im Rumpf |
 | Push | direkt auf `main` mit `CE_CHANGELOG_TOKEN` — Project Access Token, Rolle Maintainer, Scope `write_repository`, als CI-Variable **maskiert** (CI_JOB_TOKEN darf nicht schreiben, main nimmt nur MRs an) |
+
+`$VERSION` kommt aus dem dotenv-Artefakt von `release-tag` — **nicht** als Datei: GitLab
+entfernt `version.env` beim Auschecken und reicht nur die Variablen durch. Ein
+`test -f version.env` im Job scheitert deshalb immer; die Variable mit
+`${VERSION:?…}` prüfen. `--backfill` hängt zusätzlich alle fehlenden Tags an, damit ein
+früherer roter Lauf keine Lücke hinterlässt.
 
 Einmal einrichten (ohne das bleibt der Job rot):
 

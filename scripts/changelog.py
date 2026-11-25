@@ -168,7 +168,7 @@ def redact(text: str) -> str:
 def commit_and_push(labels: list[str], push: bool) -> None:
     ident = ["-c", "user.name=Tankwart Pipeline", "-c", "user.email=pipeline@tankstelle.invalid"]
     git(*ident, "add", str(CHANGELOG))
-    which = labels[0] if len(labels) == 1 else f"{labels[-1]}..{labels[0]}"
+    which = labels[0] if len(labels) == 1 else f"{labels[0]}..{labels[-1]}"
     # [skip ci] im Rumpf: der Push darf keine zweite Pipeline auf main ausloesen.
     msg = f"docs(changelog): Eintrag fuer {which}\n\n[skip ci]\n"
     done = git(*ident, "commit", "--quiet", "-m", msg, check=False)
@@ -225,13 +225,17 @@ def main() -> int:
         for name in known:
             wanted.append((name.lstrip("v"), previous, name))
             previous = name
-    else:
+    if args.version:
+        # Im Job heisst das: alle fehlenden Tags plus die Version dieses Laufs — die ist
+        # im Klon oft noch nicht vorhanden, weil release-tag sie erst in dieser Pipeline
+        # per API angelegt hat.
         label = args.version.lstrip("v")
         if "-" in label:
             die(f"'{label}' ist eine Vorabversion — CHANGELOG.md fuehrt nur stabile Releases (main)")
-        below = [n for n in known if version_key(n.lstrip("v")) < version_key(label)]
-        tag = next((n for n in known if n.lstrip("v") == label), None)
-        wanted.append((label, below[-1] if below else None, tag))
+        if label not in {w[0] for w in wanted}:
+            below = [n for n in known if version_key(n.lstrip("v")) < version_key(label)]
+            tag = next((n for n in known if n.lstrip("v") == label), None)
+            wanted.append((label, below[-1] if below else None, tag))
 
     file_path = Path(out("rev-parse", "--show-toplevel")) / CHANGELOG
     text = file_path.read_text() if file_path.exists() else ""
