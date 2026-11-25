@@ -55,9 +55,12 @@ dem letzten erreichbaren Tag:
 | `feat` | MINOR |
 | alles andere (`fix`, `docs`, `chore`, …) | PATCH |
 
-- **main**: jede Pipeline rechnet die nächste stabile Version und legt per GitLab-Keyword
-  `release` Tag und Release-Seite an (`CI_JOB_TOKEN`, kein eigenes Token). Kein
-  Bump-Commit, keine `VERSION`-Datei, keine Konflikte zwischen parallelen MRs.
+- **main**: jede Pipeline rechnet die nächste stabile Version und legt Tag und Release-Seite
+  über die **Releases-API mit dem Job-Token** an (`ref` = der Commit, damit der Tag
+  mitentsteht). Kein Bump-Commit, keine `VERSION`-Datei, keine Konflikte zwischen parallelen
+  MRs. Das YAML-Keyword `release:` geht auf diesem Runner nicht — dort fehlt `release-cli`
+  bzw. `glab`, der Job starb mit `exit 127`. Ein vorhandener Tag liefert HTTP 409 und wird
+  als „nichts zu tun" behandelt.
 - **Feature-Branch**: `<nächste Version>-alpha.<Pipeline-IID>`, z. B. `0.2.0-alpha.1076324`.
   Kein Tag — die Alpha-Version benennt nur das Deployment.
 - Nachsehen: `git tag --list 'v*'`, `python3 scripts/next_version.py --release`,
