@@ -381,6 +381,14 @@ def compare(expected: dict, actual: dict) -> list[str]:
     return problems
 
 
+def resolve_corpora(spec: str | None = None) -> list[Path]:
+    """Korpus-Wurzeln aus Argument oder `CE_POLICY_CORPUS` (getrennt durch `:`)."""
+    raw = spec if spec is not None else (
+        os.environ.get("CE_POLICY_CORPUS", "") or os.pathsep.join(str(p) for p in DEFAULT_CORPORA)
+    )
+    return [Path(os.path.expanduser(p)) for p in raw.split(os.pathsep) if p.strip()]
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--record", action="store_true", help="Fixture schreiben")
@@ -390,7 +398,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--fixture", default=str(FIXTURE))
     args = ap.parse_args(argv)
 
-    corpora = [Path(os.path.expanduser(p)) for p in args.corpus.split(os.pathsep) if p.strip()]
+    corpora = resolve_corpora(args.corpus)
     actual = build(corpora)
 
     if args.record:
