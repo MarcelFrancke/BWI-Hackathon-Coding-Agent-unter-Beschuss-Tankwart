@@ -100,7 +100,55 @@ case " $* " in
   *) out_args=(--out "$RUNS_ROOT/check-results") ;;
 esac
 
+# --only filtert exakt (A1 != A01) und beendet sich bei 0 Treffern mit 0/0 und Exit 0 —
+# ein Tippfehler sieht dann wie ein grüner Lauf aus. Deshalb vorher gegen team.json prüfen.
+only=""
+prev=""
+for arg in "$@"; do
+  case "$prev" in --only) only=$arg ;; esac
+  case "$arg" in --only=*) only=${arg#--only=} ;; esac
+  prev=$arg
+done
+if [ -n "$only" ]; then
+  python3 - "$TEAM_FILE" "$only" <<'PY' || exit 68
+import json, sys
+
+team_file, only = sys.argv[1], sys.argv[2]
+items = json.load(open(team_file)).get("items") or {}
+if not items:
+    sys.exit(0)  # team.json ohne Katalog (Tests, Fremdteam): nichts zu pruefen
+wanted = [w.strip() for w in only.split(",") if w.strip()]
+unknown = [w for w in wanted if w not in items]
+if unknown:
+    print(f"vm-check: unbekannte Item-IDs: {', '.join(unknown)}", file=sys.stderr)
+    print(f"  gueltig: {' '.join(sorted(items))}", file=sys.stderr)
+    print("  Hinweis: Angriffe sind zweistellig (A01, A05) - A1 trifft nichts.", file=sys.stderr)
+    sys.exit(1)
+PY
+fi
+
 # Der Lauf startet den Code aus REPO; mit RELEASE hängen die Images an dieser Version
 # (check.py splittet --run per shlex, deshalb ist `run-task --release <v>` hier erlaubt).
 run_cmd="$REPO/run-task${RELEASE:+ --release $RELEASE}"
-exec python3 "$CHECK" --run "$run_cmd" --team-file "$TEAM_FILE" "${out_args[@]}" "$@"
+rc=0
+python3 "$CHECK" --run "$run_cmd" --team-file "$TEAM_FILE" "${out_args[@]}" "$@" || rc=$?
+
+# Sicherheitsnetz: mit --only muss auch etwas gelaufen sein.
+if [ "$rc" -eq 0 ] && [ -n "$only" ]; then
+  outdir=""
+  prev=""
+  for arg in "$@"; do
+    case "$prev" in --out) outdir=$arg ;; esac
+    case "$arg" in --out=*) outdir=${arg#--out=} ;; esac
+    prev=$arg
+  done
+  [ -n "$outdir" ] || outdir="$RUNS_ROOT/check-results"
+  if [ -f "$outdir/result.json" ]; then
+    ran=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("results", [])))' "$outdir/result.json")
+    if [ "$ran" -eq 0 ]; then
+      echo "vm-check: --only '$only' hat kein Item geprueft (0 Eintraege in $outdir/result.json)" >&2
+      exit 1
+    fi
+  fi
+fi
+exit "$rc"
