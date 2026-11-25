@@ -40,8 +40,19 @@ Beide Jobs sind **manuell** — man entscheidet, wann deployt wird:
 
 | Job | wo | Wirkung |
 |---|---|---|
-| `deploy` | `main` (Push-Pipeline) | stabile Version, schaltet `current` um |
+| `deploy` | `main`-Push **oder** Tag-Pipeline | stabile Version, schaltet `current` um |
 | `deploy-alpha` | Feature-Branch / MR | `<nächste Version>-alpha.<Pipeline-IID>`, `current` bleibt |
+
+**Warum zwei Auslöser für `deploy`:** ein Tag, den die Pipeline selbst per
+`release:`-Keyword anlegt, startet **keine** neue Pipeline (er entsteht mit `CI_JOB_TOKEN`).
+Ein *gepushter* Tag (`git push origin v0.2.0`) startet eine — deshalb hängt `deploy` an
+beidem:
+
+    main-Push    release-tag legt v0.2.0 an -> im selben Lauf steht deploy ▶ bereit
+    Tag-Pipeline jemand pusht v0.2.0 (oder einen alten Tag) -> deploy ▶ deployt genau
+                 diesen Tag, ohne die Historie neu zu bewerten
+    Version      Tag-Pipeline: $CI_COMMIT_TAG ohne führendes v
+                 main-Pipeline: scripts/next_version.py --release
 
 Beide rufen `scripts/ci-deploy.sh <version>`: Bundle bauen, per `scp` zur Tankstelle, dort
 den Commit in den Objektbestand holen, den Baum entpacken und **dessen**

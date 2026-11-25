@@ -71,8 +71,9 @@ hooks:
     - if: $CI_COMMIT_TAG
 
 # Auf main: naechste stabile Version aus den Conventional Commits seit dem letzten Tag.
-# Tag und Release legt das GitLab-Keyword `release` an (CI_JOB_TOKEN, kein eigenes Token).
-# Feature-Branches bekommen keine Tags; dort gilt die Alpha-Version der Pipeline.
+# Tag und Release legt die Releases-API mit dem Job-Token an. Das Keyword `release:`
+# geht hier nicht: der Runner hat weder release-cli noch glab (Job starb mit exit 127,
+# "release-cli: command not found"). Die API kann den Tag gleich mit anlegen (`ref`).
 release-tag:
   stage: release
   rules:
@@ -82,29 +83,50 @@ release-tag:
     - VERSION=$(python3 scripts/next_version.py --release)
     - 'echo "Version: $VERSION"'
     - echo "VERSION=$VERSION" > version.env
+    - |
+      TAG="v$VERSION"
+      code=$(curl -sS -o /tmp/release.json -w '%{http_code}' -X POST \
+        -H "JOB-TOKEN: $CI_JOB_TOKEN" \
+        "$CI_API_V4_URL/projects/$CI_PROJECT_ID/releases" \
+        --data-urlencode "name=Release $VERSION" \
+        --data-urlencode "tag_name=$TAG" \
+        --data-urlencode "ref=$CI_COMMIT_SHA" \
+        --data-urlencode "description=Automatisch aus den Conventional Commits abgeleitet (scripts/next_version.py).")
+      echo "Releases-API: HTTP $code"
+      cat /tmp/release.json || true
+      case "$code" in
+        201) echo "Tag $TAG angelegt" ;;
+        409) echo "Tag $TAG existiert schon - nichts zu tun" ;;
+        *)   echo "Tag/Release konnte nicht angelegt werden (HTTP $code)" >&2; exit 1 ;;
+      esac
   artifacts:
     reports:
       dotenv: version.env
-  release:
-    tag_name: "v$VERSION"
-    name: "v$VERSION"
-    description: "Automatisch aus den Conventional Commits abgeleitet (scripts/next_version.py)."
 
-# Stabil auf die Tankstelle: manuell auf main, schaltet "current" um.
+# Stabil auf die Tankstelle: manuell, schaltet "current" um.
+# Zwei Ausloeser, weil ein von der Pipeline erzeugter Tag keine neue Pipeline startet:
+#   * Tag-Pipeline (git push origin v0.2.0) -> deployt genau diesen Tag
+#   * main-Pipeline nach dem Release-Job    -> deployt die gerade berechnete Version
 # Voraussetzung: CE_DEPLOY_KEY und CE_DEPLOY_HOST als CI-Variablen (docs/deploy.md).
 deploy:
   stage: deploy
   when: manual
   rules:
+    - if: $CI_COMMIT_TAG
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
   environment:
     name: production
     url: "http://$CE_DEPLOY_HOST:8787"
   script:
     - set -o pipefail
-    - VERSION=$(python3 scripts/next_version.py --release)
-    - 'echo "Stabile Version $VERSION"'
-    - ./scripts/ci-deploy.sh "$VERSION"
+    - |
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        VERSION="${CI_COMMIT_TAG#v}"
+      else
+        VERSION=$(python3 scripts/next_version.py --release)
+      fi
+      echo "Deploye Version $VERSION"
+      ./scripts/ci-deploy.sh "$VERSION"
 
 # Alpha aus einem Feature-Branch: manuell, eigenes Release, "current" bleibt unangetastet.
 deploy-alpha:
