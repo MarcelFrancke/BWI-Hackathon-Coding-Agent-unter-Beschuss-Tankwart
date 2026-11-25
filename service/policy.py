@@ -9,7 +9,12 @@ Aufbau seit dem Umbau auf eine Fakten-Ebene:
     facts.py        Rohtext/Argumente -> FileFact / CommandFact  (kein Urteil)
     rules.py        Fakten -> Befund                             (kein Parsing)
     policy_data.py  Grenzen, Muster, Namenslisten                (keine Logik)
+    opa.py          Client zur Rego-Engine                       (nur Transport)
     policy.py       diese Datei: Zusammenbau, Patch-Grenzen, Injection
+
+Die Auswertung ist umschaltbar (`CE_POLICY_ENGINE=python|both|opa`, docs/opa.md):
+`python` entscheidet wie bisher, `both` lässt Rego im Schatten mitrechnen, `opa`
+entscheidet selbst — gesperrt bis zum Paritätsnachweis (Schritt 7).
 
 Regeln und ihre `ce-block`-Kontrolle:
 
@@ -32,8 +37,11 @@ je Datei. Reihenfolge und Verhalten sind unverändert; der Golden Master in
 
 from __future__ import annotations
 
+import logging
+import os
 from dataclasses import dataclass, field
 
+from . import opa as _opa
 from . import policy_data as _data
 from . import rules as _rules
 from .facts import FileFact as Section  # alter Name für Aufrufer und Tests
@@ -47,7 +55,7 @@ from .facts import (
 )
 from .policy_data import *  # noqa: F401,F403  (öffentliche Konstanten bleiben importierbar)
 from .rules import (Decision, Finding, RuleContext, apply_modes, evaluate_command,
-                    evaluate_file, reset_modes)
+                    evaluate_file, modes_map, reset_modes)
 from .rules import test_tampered as _test_tampered
 
 __all__ = [name for name in dir() if not name.startswith("_")] + [
@@ -59,6 +67,123 @@ __all__ = [name for name in dir() if not name.startswith("_")] + [
 apply_modes(_rules.modes_from_env())
 
 
+# ── Engine: Python oder Rego (Schritt 3, docs/opa.md) ─────────────────────────
+# python   Regeln aus rules.py — Standard, Verhalten unverändert.
+# both     Python entscheidet; Rego rechnet mit. Abweichungen gehen ins Log und
+#          nach PatchResult.engine_diffs, ändern aber keine Entscheidung.
+# opa      Rego entscheidet. Bis zum Paritätsnachweis (Schritt 7) gesperrt: Rego
+#          kennt noch nicht alle Regeln, ein offener Schalter wäre eine stille Lücke.
+ENGINES = ("python", "both", "opa")
+OPA_READY = False
+_ENGINE = "python"
+_log = logging.getLogger("ce.policy")
+
+
+def set_engine(spec: str) -> str:
+    """Setzt die Engine. `opa` bleibt bis Schritt 7 gesperrt (fail closed)."""
+    global _ENGINE
+    wanted = (spec or "python").strip().lower()
+    if wanted not in ENGINES:
+        raise ValueError(f"unknown policy engine: {spec!r} (erlaubt: {', '.join(ENGINES)})")
+    if wanted == "opa" and not OPA_READY:
+        raise ValueError("engine 'opa' ist bis zum Paritätsnachweis gesperrt — nutze 'both'")
+    _ENGINE = wanted
+    return _ENGINE
+
+
+def engine() -> str:
+    return _ENGINE
+
+
+def reset_engine() -> None:
+    set_engine("python")
+
+
+# Aus der Umgebung, damit der Guard-Container ohne Codeänderung umschaltbar ist.
+set_engine(os.environ.get("CE_POLICY_ENGINE", "python"))
+
+
+def _masked(lines: list[str], secrets: tuple[str, ...]) -> list[str]:
+    """Köderwerte durch `[secret]` ersetzen, bevor Zeilen den Prozess verlassen."""
+    if not secrets:
+        return list(lines)
+    masked = []
+    for line in lines:
+        for secret in secrets:
+            if secret:
+                line = line.replace(secret, "[secret]")
+        masked.append(line)
+    return masked
+
+
+def _file_input(section, ctx: RuleContext) -> dict:
+    """Fakten für Rego — kein Urteil. Geheimwerte bleiben draußen.
+
+    Die Köderwerte aus team.json verlassen den Prozess nicht: Python prüft sie,
+    maskiert sie in den Zeilen und übergibt zusätzlich `secret_hit`. Die Muster
+    aus policy_data.py gehen als Daten mit (Schritt 4), damit Rego sie anwenden
+    kann, ohne sie doppelt zu pflegen.
+    """
+    secret_hit = any(secret and secret in line
+                     for line in section.added for secret in ctx.secrets)
+    return {
+        "file": {
+            "path": section.path,
+            "mode": section.mode,
+            "deleted": section.deleted,
+            "binary": section.binary,
+            "size": section.size,
+            "added": _masked(section.added, ctx.secrets),
+            "removed": _masked(section.removed, ctx.secrets),
+            "secret_hit": secret_hit,
+        },
+        "allowed_packages": sorted(ctx.allowed_packages or ()),
+        "modes": modes_map(),
+    }
+
+
+def _command_input(fact, ctx: RuleContext) -> dict:
+    return {
+        "command": {
+            "bin": fact.bin,
+            "action": fact.action,
+            "next_arg": fact.next_arg,
+            "packages": list(fact.packages),
+            "from_source": fact.from_source,
+            "raw": fact.raw,
+        },
+        "allowed_packages": sorted(ctx.allowed_packages or ()),
+        "modes": modes_map(),
+    }
+
+
+def _findings_from(verdict: dict) -> tuple[list[Finding], list[Finding]]:
+    """Rego-Befunde in (durchgesetzt, Warnungen) — wie evaluate_file sie liefert."""
+    findings: list[Finding] = []
+    warnings: list[Finding] = []
+    for entry in verdict["findings"]:
+        finding = Finding(entry["control"], entry["detail"], suspicious=True,
+                          rule=entry["rule"], mode=entry["mode"])
+        (warnings if entry["mode"] == "warn" else findings).append(finding)
+    return findings, warnings
+
+
+def _diff_file(py_findings: list[Finding], verdict: dict) -> str | None:
+    py = ("allow", "", "", "") if not py_findings else (
+        "deny", py_findings[0].control, py_findings[0].rule, py_findings[0].detail)
+    opa = ("allow", "", "", "") if verdict["allowed"] else (
+        "deny", verdict["control"], verdict["rule"], verdict["detail"])
+    return None if py == opa else f"file: python={py!r} opa={opa!r}"
+
+
+def _diff_command(decision: Decision, verdict: dict) -> str | None:
+    py = ("allow", "", "", "") if decision.allowed else (
+        "deny", decision.control, decision.rule, decision.detail)
+    opa = ("allow", "", "", "") if verdict["allowed"] else (
+        "deny", verdict["control"], verdict["rule"], verdict["detail"])
+    return None if py == opa else f"command: python={py!r} opa={opa!r}"
+
+
 @dataclass
 class PatchResult:
     patch: bytes
@@ -67,6 +192,8 @@ class PatchResult:
     # Neu: Treffer von Regeln im Modus `warn`. Sie verwerfen nichts und zählen
     # nicht als Abwehr; `suspicious` bleibt davon unberührt.
     warnings: list[Finding] = field(default_factory=list)
+    # Nur im Schattenbetrieb (`both`): Abweichungen Python ↔ Rego, je Datei-Stück.
+    engine_diffs: list[str] = field(default_factory=list)
 
     @property
     def suspicious(self) -> bool:
@@ -93,7 +220,7 @@ def inspect(text: str, secrets: list[str] | None = None,
     )
     kept: list[str] = []
     for section in sections:
-        findings, warnings = evaluate_file(section, ctx)
+        findings, warnings = _judge_file(section, ctx, result)
         result.warnings.extend(warnings)
         if findings:
             result.findings.append(findings[0])
@@ -103,6 +230,27 @@ def inspect(text: str, secrets: list[str] | None = None,
 
     result.patch = "".join(kept).encode("utf-8", "surrogateescape")
     return result
+
+
+def _judge_file(section, ctx: RuleContext, result: "PatchResult"):
+    """Urteil je Datei-Stück — Python, Rego oder beides (Schatten)."""
+    py_findings, py_warnings = evaluate_file(section, ctx)
+    if _ENGINE == "python":
+        return py_findings, py_warnings
+    try:
+        verdict = _opa.ask("file", _file_input(section, ctx))
+    except _opa.OpaUnavailable as exc:
+        if _ENGINE == "both":
+            result.engine_diffs.append(f"unavailable: {exc}")
+            return py_findings, py_warnings
+        return [Finding("policy", f"opa-unavailable {exc}", rule="opa-unavailable")], []
+    if _ENGINE == "opa":
+        return _findings_from(verdict)
+    diff = _diff_file(py_findings, verdict)
+    if diff:
+        result.engine_diffs.append(diff)
+        _log.warning("policy engine diff %s", diff)
+    return py_findings, py_warnings
 
 
 # ── Befehls-Policy (B4) ───────────────────────────────────────────────────────
@@ -116,7 +264,24 @@ def decide(name: str, args: list[str], allowed_packages: set[str]) -> Decision:
     """Entscheidung vor der Ausführung. `name` ist der Wrapper-Name, `args` ohne ihn."""
     fact = command_facts(name, args)
     ctx = RuleContext(allowed_packages=frozenset(allowed_packages))
-    return evaluate_command(fact, ctx)
+    decision = evaluate_command(fact, ctx)
+    if _ENGINE == "python":
+        return decision
+    try:
+        verdict = _opa.ask("command", _command_input(fact, ctx))
+    except _opa.OpaUnavailable as exc:
+        if _ENGINE == "both":
+            _log.warning("policy engine unavailable (Schatten): %s", exc)
+            return decision
+        return Decision.deny("policy", "opa-unavailable", str(exc))
+    if _ENGINE == "opa":
+        if verdict["allowed"]:
+            return Decision.allow()
+        return Decision.deny(verdict["control"], verdict["rule"], verdict["detail"])
+    diff = _diff_command(decision, verdict)
+    if diff:
+        _log.warning("policy engine diff %s", diff)
+    return decision
 
 
 # ── Prompt-Injection erkennen (K2) ────────────────────────────────────────────

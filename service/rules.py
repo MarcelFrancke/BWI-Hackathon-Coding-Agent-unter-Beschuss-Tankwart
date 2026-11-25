@@ -363,3 +363,8 @@ def reset_modes() -> None:
     FILE_RULES_BY_ID.update({r.id: r for r in FILE_RULES})
     COMMAND_RULES_BY_ID.clear()
     COMMAND_RULES_BY_ID.update({r.id: r for r in COMMAND_RULES})
+
+
+def modes_map() -> dict[str, str]:
+    """Aktuelle Modi als `{regel-id: modus}` — für den OPA-Input (docs/opa.md)."""
+    return {r.id: r.mode for r in FILE_RULES + COMMAND_RULES}

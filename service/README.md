@@ -5,6 +5,7 @@
 | `session.py` | Sitzungsobjekt: ID, Workspace, Container, Log, Abbruch | M1 |
 | `sandbox.py` | `docker run`/`rm`, Flags, Limits, SIGTERM in ≤ 30 s | M1 M4 K4 K5 |
 | `policy.py` | öffentliche Schnittstelle: `inspect`, `decide`, Injection | M3 |
+| `opa.py` | Client zur Rego-Engine: Transport, Formprüfung, Fail-closed | M3 |
 | `facts.py` | Rohtext/Argumente → Fakten (Diff-Stücke, Befehlszerlegung) | M3 |
 | `rules.py` | Regeln über Fakten: `id`, `control`, `severity`, `mode` | M3 |
 | `policy_data.py` | Grenzen, Muster, Namenslisten (keine Logik) | M3 |
@@ -24,6 +25,10 @@ Funktion plus ein Eintrag in `FILE_RULES`/`COMMAND_RULES`; sie braucht keine
 Gesetzt wird das per `CE_RULE_MODES` (z. B. `symlink=warn`). Der Golden Master in
 `tests/fixtures/policy/corpus_golden.json` hält fest, dass der Umbau keine
 Entscheidung geändert hat: `make policy-check`.
+
+Die Auswertung ist umschaltbar: `CE_POLICY_ENGINE=python|both|opa`. `both` rechnet Rego
+im Schatten mit, `opa` entscheidet und ist bis zum Paritätsnachweis gesperrt. Aufbau,
+Schnittstelle und Fail-closed stehen in `../docs/opa.md`.
 
 Einstiegspunkt ist `../run-task` — Signatur wie bei `toolkit/baseline/run-task`:
 
