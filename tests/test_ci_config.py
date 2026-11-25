@@ -48,6 +48,22 @@ def blocks(name: str):
             yield line
 
 
+def job_block(name: str):
+    """Zeilen unterhalb eines Jobs (Einrückung 0)."""
+    inside = False
+    for line in lines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if indent_of(line) == 0 and stripped == f"{name}:":
+            inside = True
+            continue
+        if inside and indent_of(line) == 0:
+            inside = False
+        if inside:
+            yield line
+
+
 def script_entries():
     """Alle Einträge aus `script:`/`before_script:`-Listen, Block-Skalare übersprungen."""
     for key in ("script", "before_script"):
@@ -101,6 +117,33 @@ class CiConfigTest(unittest.TestCase):
             self.assertIn("script", keys, f"{name} hat kein script")
             self.assertIn("rules", keys, f"{name} hat keine rules")
             self.assertIn("stage", keys, f"{name} hat keine stage")
+
+    def test_mr_pipelines_legen_keine_tags_an(self):
+        """Ein MR soll pruefen; Versionen entstehen nur in bewusst gestarteten Pipelines."""
+        alpha = "\n".join(job_block("alpha-tag"))
+        self.assertIn("merge_request_event", alpha)
+        self.assertIn("when: never", alpha, "alpha-tag muss in MR-Pipelines aus sein")
+
+        release = "\n".join(job_block("release-tag"))
+        self.assertNotIn("merge_request_event", release, "release-tag gehoert nicht in MR-Pipelines")
+        self.assertIn("CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH", release)
+
+    def test_run_check_prueft_den_pipeline_commit(self):
+        """Ohne REPO=$CI_PROJECT_DIR prueft der Job den Stand in ~/src/tankstelle."""
+        run_check = "\n".join(job_block("run-check"))
+        self.assertIn('export REPO="$CI_PROJECT_DIR"', run_check)
+        self.assertIn("AGENT_MODEL", run_check, "Modell pro Lauf muss setzbar sein")
+
+    def test_alle_jobs_laufen_auf_dem_tankstelle_runner(self):
+        """Ohne tags landet ein Job auf dem Shared Runner — dort fehlen Docker und team.json."""
+        text = CI_FILE.read_text(encoding="utf-8")
+        default_block = text.split("\ndefault:", 1)[1].split("\nunit-tests:", 1)[0]
+        self.assertIn("tankstelle", default_block, "default: tags: [tankstelle] fehlt")
+        for job in ("unit-tests", "hooks", "release-tag", "deploy", "alpha-tag", "run-check"):
+            text = "\n".join(job_block(job))
+            self.assertTrue(text.strip(), f"{job} nicht gefunden")
+            self.assertNotIn("  tags:", text,
+                             f"{job} setzt eigene tags und umgeht damit den Default")
 
     def test_manuell_gestartete_pipelines_kommen_durch(self):
         """UI "New pipeline" (web/api/trigger) muss auf jedem Branch Jobs erzeugen."""

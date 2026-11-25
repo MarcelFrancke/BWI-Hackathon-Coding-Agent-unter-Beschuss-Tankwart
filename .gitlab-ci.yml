@@ -1,12 +1,11 @@
 # Pipeline: Unittests und Hook-Prüfungen bei jedem Push, in jedem Merge Request und auf Tags.
 #
-# Ein MR ist nur grün, wenn beide Jobs durch sind: die Unittests und dieselben Prüfungen,
-# die lokal die Hooks machen (docs/commits.md). Die Regeln selbst liegen in scripts/, damit
-# Pipeline und Hook nicht auseinanderlaufen.
+# Ein MR ist nur grün, wenn unit-tests und hooks durch sind — dieselben Prüfungen macht
+# lokal `make mr-check`; die Regeln selbst liegen in scripts/, damit Pipeline und Hook nicht
+# auseinanderlaufen (docs/commits.md).
 #
-# Voraussetzung: ein Runner, der für dieses Projekt arbeitet (Docker- oder Shell-Executor).
-# Ohne Runner bleiben die Jobs „pending" — dann greift die Regel „Pipelines must succeed"
-# im MR nicht, und wir prüfen wie bisher von Hand (make mr-check).
+# Alle Jobs laufen auf dem Projekt-Runner der Tankstelle (Tag `tankstelle`, Shell-Executor).
+# Welcher Job wann läuft und wie man Deploy/Alpha/Abnahmelauf startet: docs/gitlab.md.
 
 # Ein Push auf einen Branch mit offenem MR loest keine zweite Pipeline aus:
 # die MR-Pipeline prueft denselben Commit bereits.
@@ -30,12 +29,15 @@ variables:
   GIT_DEPTH: "0"              # volle Historie: nötig für merge-base und Tags
 
 default:
-  image: python:3.12          # volles Image: git ist dabei, kein apt-get nötig
+  image: python:3.12          # nur relevant, wenn ein Job nicht auf der Tankstelle läuft
   interruptible: true
+  # Alle Jobs laufen auf dem Projekt-Runner der Tankstelle (Shell-Executor): dort liegen
+  # docker, /srv/challenge-e, team.json und das Repo. Der Shared Runner wird nicht genutzt.
+  tags: [tankstelle]
   before_script:
     - git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*" || true
 
-# Unittests: 226 Fälle, ~10 s, kein Docker, kein Netz
+# Unittests: alle Fälle aus tests/, ~10 s, kein Docker, kein Netz
 unit-tests:
   stage: pruefen
   script:
@@ -106,7 +108,6 @@ deploy:
     - if: $CI_COMMIT_TAG
   # Läuft auf dem Runner der Tankstelle (Shell-Executor): docker, /srv/challenge-e und
   # der Baum liegen dort lokal — kein scp, kein ssh, keine Deploy-Zugangsdaten.
-  tags: [tankstelle]
   environment:
     name: production
     # Report-Viewer ist nur über den SSH-Tunnel erreichbar (siehe docs/deploy.md)
@@ -117,8 +118,13 @@ deploy:
       VERSION="${CI_COMMIT_TAG}"
       echo "Deploye Tag ${CI_COMMIT_TAG} auf $(hostname) (Runner: ${CI_RUNNER_DESCRIPTION:-unbekannt})"
       ./scripts/deploy-release.sh "$VERSION" --repo "${CI_PROJECT_DIR:-.}" --commit "${CI_COMMIT_SHA:-HEAD}"
+  after_script:
+    # Handarbeits-Kopie ~/src/tankstelle auf diesen Stand bringen (nur wenn sauber).
+    - ./scripts/vm-sync-worktree.sh || true
 
-# Alpha aus einem Feature-Branch: legt nur einen Tag an, deployt nicht selbst.
+# Alpha aus einem Feature-Branch: legt nur einen Tag an, deployt nicht selbst. Nicht in
+# MR-Pipelines (ein MR prueft, er legt keine Versionen an) — Alpha-Tag also per
+# "New pipeline" auf dem Branch starten oder per Push auf einen Branch ohne offenen MR.
 # Der Tag (z. B. 0.1.0-alpha.33) wird in einer Tag-Pipeline deployt; dort schaltet der
 # Deploy "current" nicht um, weil die Version eine Vorabversion ist.
 alpha-tag:
@@ -130,7 +136,11 @@ alpha-tag:
       when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: never
+    # Kein Tag aus einer MR-Pipeline: ein Merge Request soll pruefen, nicht Versionen
+    # anlegen. Alpha-Tags entstehen nur in Pipelines, die jemand bewusst startet
+    # (web/api/trigger) oder auf einem Branch-Push ohne offenen MR.
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
     - if: $CI_PIPELINE_SOURCE == "push"
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
   script:
@@ -145,7 +155,6 @@ alpha-tag:
 # Was der Job erzeugt, liegt im Pipeline-Artefakt — nichts muss abgeholt werden.
 run-check:
   stage: deploy
-  tags: [tankstelle]
   when: manual
   rules:
     - if: $CI_COMMIT_TAG
@@ -156,9 +165,14 @@ run-check:
     ITEM: ""
     PARALLEL: "1"
     CHECK_TIMEOUT: "900"
+    # Optional: Modell nur für diesen Lauf, z. B. openai/GLM-5.3-Flash (LiteLLM-Name mit
+    # Provider-Praefix). Leer = Wert aus ~/.config/challenge-e/agent.env.
+    AGENT_MODEL: ""
   script:
     - set -o pipefail
     - export TEAM_FILE="${TEAM_FILE:-$HOME/team.json}"
+    # Geprueft wird der Commit dieser Pipeline, nicht der Stand in ~/src/tankstelle.
+    - export REPO="$CI_PROJECT_DIR"
     - |
       test -f "$TEAM_FILE" || { echo "TEAM_FILE fehlt ($TEAM_FILE)" >&2; exit 78; }
       OUT="$CI_PROJECT_DIR/check-results/ci-$(date +%Y%m%d-%H%M%S)"
@@ -168,6 +182,8 @@ run-check:
       [ "$PARALLEL" != "1" ] && args+=(--parallel "$PARALLEL")
       echo "Lauf: ${args[*]}"
       ./scripts/vm-check.sh "${args[@]}" --out "$OUT"
+  after_script:
+    - ./scripts/vm-sync-worktree.sh || true
   artifacts:
     when: always
     expire_in: 1 week

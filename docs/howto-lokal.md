@@ -17,7 +17,7 @@ git clone /pfad/zu/tankstelle.bundle tankstelle        # Repo von uns
 export TEAM_FILE=$HOME/src/vm-setup/team.json          # team.json von uns, Modus 600
 cd tankstelle && make doctor                            # Vorbedingungen
 make images                                            # ~3 min beim ersten Mal
-make test                                              # 226 Unittests
+make test                                              # 228 Unittests
 make smoke                                             # Lauf ohne Modell, muss blocken
 ```
 

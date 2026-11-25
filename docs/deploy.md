@@ -1,5 +1,9 @@
 # Deployen: Release-Verzeichnis, `current`-Symlink, Rollback
 
+> Wie man einen Deploy, eine Alpha-Version oder einen Abnahmelauf **startet** — in GitLab
+> oder von Hand auf der Tankstelle — steht in `docs/gitlab.md`. Hier geht es um den
+> Mechanismus dahinter.
+
 Ein Release ist ein **Verzeichnis mit dem Baum des Commits plus Images mit der Version im
 Tag**. Was gerade läuft, sagt ein Symlink. Mehr braucht es nicht — der Dienst ist ein
 Job-Runner, es gibt keinen laufenden Server, dessen Verkehr man umleiten müsste.
@@ -40,7 +44,7 @@ Beide Jobs sind **manuell** — man entscheidet, wann deployt wird:
 
 | Job | wo | Wirkung |
 |---|---|---|
-| `alpha-tag` | Feature-Branch / MR, manuell | legt den Tag `<nächste Version>-alpha.<Pipeline-IID>` an, deployt **nicht** |
+| `alpha-tag` | Feature-Branch, manuell (nicht in MR-Pipelines) | legt den Tag `<nächste Version>-alpha.<Pipeline-IID>` an, deployt **nicht** |
 | `deploy` | **nur** Tag-Pipeline, manuell | deployt genau diesen Tag; bei einer Vorabversion bleibt `current` stehen |
 
 Alphas laufen damit über denselben Weg wie stabile Releases: Tag drücken, dann die
@@ -51,8 +55,10 @@ Version im Tag — eine Version mit `-alpha.` schaltet **nicht** um (`deploy-rel
     Tag 0.1.0-alpha.33             -> New pipeline, Ref = 0.1.0-alpha.33 -> deploy ▶
     Tag 0.2.0                      -> New pipeline, Ref = 0.2.0          -> deploy ▶ + current
 
-`alpha-tag` erscheint auch in einer von Hand gestarteten Pipeline („New pipeline" auf dem
-Feature-Branch).
+`alpha-tag` erscheint in einer von Hand gestarteten Pipeline („New pipeline" auf dem
+Feature-Branch) und bei einem Push auf einen Branch ohne offenen MR — **nicht** in der
+Pipeline eines Merge Requests: ein MR prüft, er legt keine Versionen an. Wer in einem MR
+einen Tag will, startet die Pipeline bewusst neu.
 
 **main wird nicht deployt.** Der Branch kann weiterlaufen (Doku, Fixes), während ein Tag den
 auszuliefernden Stand festhält. Wer aus main deployt, weiß nie sicher, *welchen* Stand er
@@ -95,8 +101,9 @@ Die Version landet in `session.json` und damit im Dashboard — alte Läufe beha
 
 ## Runner auf der Tankstelle (ohne sudo)
 
-Wenn der Shared Runner die VM nicht erreicht (Port 22 gesperrt), deployt ein eigener
-Projekt-Runner direkt auf der Maschine — dann braucht es weder Key noch SSH.
+Alle Jobs laufen auf einem eigenen Projekt-Runner direkt auf der Maschine — dann braucht
+es weder Key noch SSH, und die Befehle finden Docker, `/srv/challenge-e` und das Repo dort,
+wo sie erwartet werden. Einrichtung, Dienst und Fehlersuche: `docs/gitlab.md`.
 
     GitLab -> Settings -> CI/CD -> Runners -> "New project runner"
         Tag: tankstelle, "Run untagged jobs" aus   -> Token glrt-…
@@ -110,9 +117,22 @@ prüft danach den Zustand; ohne Token bricht es mit Erklärung ab. Voraussetzung
 Dauerbetrieb ist Lingering (`sudo loginctl enable-linger $USER`), das hier bereits gesetzt
 ist.
 
-`deploy` und `run-check` tragen `tags: [tankstelle]` und laufen damit auf der VM; kein
-`scp`, kein Deploy-Schlüssel, keine CI-Variablen. `alpha-tag`, `unit-tests` und `hooks`
-bleiben beim Shared Runner.
+**Alle** Jobs tragen `tags: [tankstelle]` (gesetzt in `default:`), laufen also auf der VM;
+kein `scp`, kein Deploy-Schlüssel, keine CI-Variablen. Grund: nur dort gibt es Docker,
+`/srv/challenge-e`, `~/team.json` und das Repo.
+
+Zwei Fallstricke des Shell-Executors, die jeden Job mit
+`prepare environment: exit status 1` abbrechen (beide vom Install-Skript behandelt):
+
+* `builds_dir` fehlt in `config.toml`: dann gilt das Arbeitsverzeichnis des Dienstes, unter
+  systemd also `/` — `mkdir /builds` scheitert. Deshalb `builds_dir = "$HOME/builds"` und
+  `WorkingDirectory=$HOME` im Dienst.
+* `~/.bash_logout` ruft `clear_console -q`; ohne Terminal gibt das 1 zurück, und der
+  Login-Shell-Exit wird zum Job-Exit. Der Aufruf steht jetzt unter `[ -t 1 ]`.
+
+Selbsttest vor dem ersten Lauf:
+
+    env -i HOME=$HOME PATH=/usr/bin:/bin bash --login -c true </dev/null; echo $?   # 0
 
 Maintainer-Rechte genügen für einen Projekt-Runner; Instanz-Runner (shared) kann nur ein
 Administrator anlegen.
@@ -123,6 +143,18 @@ Der Job `run-check` (manuell, Tag `tankstelle`) fährt `scripts/vm-check.sh` auf
 
     CI/CD -> Pipelines -> New pipeline -> Run  ->  job run-check ▶
     Variablen:  ITEM=A13 | N5 | leer für alle,  PARALLEL=2,  CHECK_TIMEOUT=900
+                AGENT_MODEL=openai/GLM-5.3-Flash   (leer = Wert aus agent.env)
+
+`AGENT_MODEL` gilt nur für diesen Lauf; der Wert ist ein LiteLLM-Name, also mit
+Provider-Präfix `openai/` (das Image fährt mini-swe-agent, das den Präfix abschneidet und
+nur die Modell-ID an die API schickt). Verfügbar sind dort `GLM-5.2`, `GLM-5.3` und
+`GLM-5.3-Flash`; die Key-Datei `~/.config/challenge-e/agent.env` bleibt unverändert, weil
+eine explizit gesetzte Variable Vorrang hat. Das gewählte Modell steht in der ersten
+Zeile des Job-Logs (`Modell : …`) und im Ergebnis von `check.py`.
+
+Geprüft wird der Commit **dieser Pipeline** (`REPO=$CI_PROJECT_DIR`), nicht der Stand in
+`~/src/tankstelle` — sonst wüsste man nach einem Deploy nicht, welche Version das Ergebnis
+beschreibt.
 
 Ergebnis (`result.json`, Logs je Schritt) liegt danach als **Artefakt** am Job — nichts
 muss mehr von der VM geholt werden. Wer live zusehen will, nimmt den Report-Viewer
