@@ -146,7 +146,10 @@ release-tag:
       dotenv: version.env
 
 # Changelog: je Release ein Abschnitt, direkt aus den Commits der Spanne seit dem
-# vorherigen Tag. Läuft nach release-tag, weil dessen dotenv-Artefakt die Version liefert.
+# vorherigen Tag. Läuft nach release-tag und erbt dessen dotenv-Variablen ($VERSION).
+# Die Datei version.env liegt im Job NICHT im Arbeitsverzeichnis — GitLab entfernt
+# dotenv-Dateien beim Auschecken („Removing version.env“) und reicht nur die Variablen
+# durch. Deshalb hier keine Dateiprüfung, sondern $VERSION direkt benutzen.
 # Der Push geht direkt auf main — main nimmt nur MRs an und CI_JOB_TOKEN darf nicht
 # schreiben, deshalb braucht dieser Job CE_CHANGELOG_TOKEN (Project Access Token, Rolle
 # Maintainer, Scope write_repository, CI-Variable *masked*). `[skip ci]` im Commit
@@ -160,10 +163,11 @@ changelog:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
   script:
     - set -o pipefail
-    - test -f version.env || { echo "version.env fehlt (release-tag nicht gelaufen?)" >&2; exit 78; }
-    - . ./version.env
-    - 'echo "Changelog fuer $VERSION"'
-    - python3 scripts/changelog.py --version "$VERSION" --commit --push
+    - |
+      VERSION="${VERSION:?VERSION fehlt - dotenv-Artefakt von release-tag nicht geerbt}"
+      echo "Changelog fuer $VERSION"
+      # --backfill zieht Abschnitte nach, die ein frueherer roter Lauf liegen liess.
+      python3 scripts/changelog.py --version "$VERSION" --backfill --commit --push
 
 # Stabil auf die Tankstelle: nur aus einer TAG-Pipeline, manuell, schaltet "current" um.
 # main wird nicht deployt: der Branch kann weiterlaufen, waehrend ein Tag den Stand
