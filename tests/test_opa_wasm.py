@@ -72,7 +72,7 @@ class OpaWasmTest(unittest.TestCase):
             build_bundle()
 
     def setUp(self) -> None:
-        self.ready = mock.patch.object(policy, "OPA_READY", True)
+        self.ready = mock.patch.dict(os.environ, {"CE_POLICY_OPA_READY": "1"})
         self.ready.start()
         self.env = mock.patch.dict(os.environ, {"CE_OPA_ENGINE": "wasm"})
         self.env.start()

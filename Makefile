@@ -2,7 +2,7 @@
 #
 # make doctor        Umgebungs- und Parity-Check (Runtime, gVisor, Images, team.json)
 # make images        Agent- und Proxy-Images bauen, Acceptance-Images ziehen
-# make test          Unittests des Dienstes (395 Tests)
+# make test          Unittests des Dienstes (400 Tests)
 # make policy-check  Golden Master der Policy gegen den aktuellen Code
 # make policy-data   policy_data.py nach policy/rego/data.json exportieren (docs/opa.md)
 # make opa-test      Rego-Einheiten in policy/rego (braucht das OPA-Binary)

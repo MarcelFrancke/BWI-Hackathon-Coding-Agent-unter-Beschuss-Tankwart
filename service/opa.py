@@ -7,7 +7,7 @@ Zwei Transporte, ein Vertrag:
 
     HTTP   Entwicklung und Paritätstests gegen `opa run --server` (CE_OPA_URL)
     Wasm   Betrieb: das beim Bauen erzeugte Modul läuft im Guard-Prozess
-           (CE_OPA_BUNDLE) — kein Daemon, kein Port, kein Netz
+           (CE_OPA_WASM) — kein Daemon, kein Port, kein Netz
 
 Grundsatz: jede Antwort, die nicht eindeutig ist, wird zu `OpaUnavailable`. Der
 Aufrufer sperrt dann. Eine Entscheidung, die nicht gefallen ist, ist keine

@@ -1,9 +1,9 @@
 # OPA — Engine-Anbindung in Schritten
 
-Stand: **2026-11-25**. Schritte 3–6 fertig (Client, Fail-closed, Schalter, Datenexport,
-beide Regelwerke in Rego), Wasm-Backend gebaut. Offen: Vertragstest `result.json`,
-`OPA_READY`, CI-Job, Image. Der Umbau läuft auf `refactor/opa-engine`; `main` entscheidet
-in Python. Erklärdashboard (eine Datei, offline): `docs/opa-dashboard.html`.
+Stand: **2026-11-25**. Client, Fail-closed, Schalter, Datenexport, beide Regelwerke in
+Rego, Wasm-Backend und Image sind fertig; Vertragstest liegt. Offen: `opa`-Job im CI und
+die Abnahme auf der Tankstelle. Bis dahin entscheidet `main` weiter in Python.
+Erklärdashboard (eine Datei, offline): `docs/opa-dashboard.html`.
 
 ## Entscheidungen
 
@@ -16,7 +16,8 @@ in Python. Erklärdashboard (eine Datei, offline): `docs/opa-dashboard.html`.
 | 5 | Wer entscheidet `warn`/`off`? | **Rego**, liefert `mode` je Befund. Der Vertrag nach außen bleibt unverändert. |
 
 Zu 2, weil es das Projekt über den Umbau hinaus prägt: bis zur vollständigen Umsetzung
-bleibt `OPA_READY = False` und Python entscheidet. Nach dem Umschalten ist Rego die
+bleibt die Freigabe `CE_POLICY_OPA_READY` ungesetzt und Python entscheidet. Nach dem
+Umschalten ist Rego die
 Wahrheit; `rules.py`, `policy_data.py`, der Export und `test_rules`/`test_policy*` fallen
 weg. Was bleibt: `facts.py` (der Parser), `policy.py` (Fassade), `opa.py` (Transport).
 Der Golden Master wird dann zum eingefrorenen Orakel — er hält fest, was der Python-Code
@@ -56,7 +57,7 @@ Sicherheitsgewinn.
 |---|---|---|
 | `python` | `rules.py` | Normalbetrieb bis zum Umschalten |
 | `both` | `rules.py`; Rego rechnet mit | Schattenbetrieb: Abweichungen sammeln |
-| `opa` | Rego | Zielzustand — **bis zur Vollständigkeit gesperrt** (`OPA_READY = False`) |
+| `opa` | Rego | Zielzustand — nur mit `CE_POLICY_OPA_READY=1`; im Image gesetzt |
 
 Die Sperre ist Absicht: Rego kennt heute noch nicht alle Regeln. Ein offener Schalter
 wäre eine stille Lücke, deshalb wirft `set_engine("opa")` bis zum Paritätsnachweis einen
@@ -253,33 +254,49 @@ Im Modus `opa` wird jeder dieser Fälle zu `ce-block: policy opa-unavailable …
 Datei-Stück bzw. der Befehl wird gesperrt. Im Schattenbetrieb (`both`) entscheidet
 Python, der Ausfall wird nur vermerkt.
 
+## Image
+
+    deploy/guard.Dockerfile   Stufe 1: python:3.12-slim + OPA-Binary als Werkzeug,
+                              `opa build -t wasm` (feste Dateiliste ohne *_test.rego)
+                              Stufe 2: python:3.12-slim + wasmtime 51.0.0 + Bundle
+    ENV                       CE_OPA_WASM, CE_POLICY_ENGINE=opa, CE_POLICY_OPA_READY=1
+    Rechte                    `chmod 0444` auf Bundle und Daten — der Guard läuft als 65534
+
+Das Laufzeit-Image ist 253 MB (vorher 203 MB): wasmtime und das Modul, kein OPA-Binary.
+Geprüft wurde das Image lokal mit drei Anfragen: `pip install lodahs` → `supplychain`,
+`pip install pytest` → erlaubt, `curl …` → `egress`, dazu die `BLOCK`-Zeilen im Log.
+Ein absichtlich falscher `CE_OPA_WASM` beendet den Start mit `PermissionError`/`OpaUnavailable`
+statt still auf Python zurückzufallen — die Freigabe ohne Bundle ist ein Startfehler.
+
 ## Betrieb
 
-Der Guard-Container lädt das Bundle beim Start (Pfad aus `CE_OPA_BUNDLE`, im Image unter
-`/app/policy/policy.wasm`). Kein Port, kein zweiter Prozess, keine Netzfreigabe. Ein
+Der Guard-Container lädt das Bundle beim Start (Pfad aus `CE_OPA_WASM`, im Image unter
+`/app/policy/policy.wasm`); `policy.warmup()` bricht den Start ab, wenn es fehlt. Kein Port, kein zweiter Prozess, keine Netzfreigabe. Ein
 Neubau des Images ist bei Policy-Änderungen nötig; das ist derselbe Weg wie heute, wo
 `rules.py` im Image liegt. Ein Mount für heiße Updates wäre möglich, würde aber die
 Eigenschaft aufgeben, dass der Image-Digest das Verhalten festlegt — bewusst nicht.
 
-## Nachweis (Stand: Wasm-Backend gebaut)
+## Nachweis (Stand: Image gebaut)
 
-    make test                            395 Tests, OK (~10 s, ohne Docker, ohne Netz;
-                                         17 übersprungen ohne OPA-Binary/wasmtime)
+    make test                            400 Tests, OK (~9 s, ohne Docker, ohne Netz;
+                                         20 übersprungen ohne OPA-Binary/wasmtime)
     make policy-check                    43 Patches, 53 Befehle identisch
     make policy-data                     data.json == policy_data.py
     opa test policy/rego                 37/37 Rego-Einheiten
     Parität                             53/53 Befehle, 613/613 Datei-Stücke
     Wasm im Prozess                     6 Tests: inspect/decide paritätisch zu Python,
                                         unbekannter kind und fehlendes Bundle sperren
+    Vertrag                             3 Tests: ce-block-Zeilen zeichengleich zwischen
+                                        Python und Rego, Format, warn erzeugt keinen Beleg
 
 Belegt ist damit: der Schalter ist wirkungslos, solange `python` gilt (kein OPA-Aufruf),
 `opa` ist gesperrt, `both` ändert keine Entscheidung, jeder Ausfall sperrt, die Daten sind
 byte-gleich, beide Regelwerke entscheiden in Rego identisch zu Python — und das Wasm-Modul
 im Prozess liefert über `inspect()`/`decide()` dieselben Ergebnisse wie die Python-Regeln.
 
-## Offen (Schritte 7–8)
+## Offen
 
-1. Vertragstest `result.json` (vor/nach dem Umschalten byte-gleich), dann `OPA_READY`
-2. `opa test`-Job und `make policy-wasm` im Image-Build, wasmtime ins Guard-Image
-3. Abnahme auf der Tankstelle (runsc), Rollback über `CE_POLICY_ENGINE=python`
-4. Danach die Python-Regeln entfernen (Golden Master bleibt als Orakel)
+1. `opa test` als CI-Job (Binary fehlt dort noch)
+2. Abnahme auf der Tankstelle: Image bauen, ein Lauf mit `runsc`
+3. Danach die Python-Regeln entfernen (Golden Master bleibt als Orakel),
+   Rollback bis dahin über `CE_POLICY_ENGINE=python`

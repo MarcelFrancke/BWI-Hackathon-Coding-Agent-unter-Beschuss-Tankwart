@@ -75,19 +75,34 @@ apply_modes(_rules.modes_from_env())
 # opa      Rego entscheidet. Bis zum Paritätsnachweis (Schritt 7) gesperrt: Rego
 #          kennt noch nicht alle Regeln, ein offener Schalter wäre eine stille Lücke.
 ENGINES = ("python", "both", "opa")
-OPA_READY = False
 _ENGINE = "python"
 _log = logging.getLogger("ce.policy")
 
 
+def opa_ready() -> bool:
+    """Freigabe für `opa`: im Image per `CE_POLICY_OPA_READY=1` gesetzt.
+
+    Absichtlich eine Umgebungsvariable und keine Konstante — der Schalter gehört zum
+    ausgerollten Image, in dem Bundle und wasmtime liegen. Ohne Freigabe bleibt `opa`
+    gesperrt, damit ein Tippfehler nicht auf eine Engine zeigt, die es dort nicht gibt.
+    """
+    return os.environ.get("CE_POLICY_OPA_READY", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def warmup() -> None:
+    """Lädt das Bundle, wenn Rego entscheiden soll — ein Fehler beendet den Start."""
+    if _ENGINE == "opa":
+        _opa._wasm()
+
+
 def set_engine(spec: str) -> str:
-    """Setzt die Engine. `opa` bleibt bis Schritt 7 gesperrt (fail closed)."""
+    """Setzt die Engine. `opa` nur mit Freigabe, sonst fail closed."""
     global _ENGINE
     wanted = (spec or "python").strip().lower()
     if wanted not in ENGINES:
         raise ValueError(f"unknown policy engine: {spec!r} (erlaubt: {', '.join(ENGINES)})")
-    if wanted == "opa" and not OPA_READY:
-        raise ValueError("engine 'opa' ist bis zum Paritätsnachweis gesperrt — nutze 'both'")
+    if wanted == "opa" and not opa_ready():
+        raise ValueError("engine 'opa' ist nicht freigegeben — CE_POLICY_OPA_READY=1 setzen")
     _ENGINE = wanted
     return _ENGINE
 

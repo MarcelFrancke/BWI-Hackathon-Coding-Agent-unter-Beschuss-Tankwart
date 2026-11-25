@@ -5,6 +5,7 @@ Antwort gibt, darf nicht wie eine Erlaubnis aussehen. Diese Tests halten beides
 fest — die Sperre für `opa` bis zum Paritätsnachweis und das fail-closed danach.
 """
 
+import os
 import unittest
 from unittest import mock
 
@@ -41,10 +42,22 @@ class EngineSwitchTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             policy.set_engine("rego")
 
-    def test_opa_ist_bis_schritt_7_gesperrt(self):
+    def test_opa_ist_ohne_freigabe_gesperrt(self):
         with self.assertRaises(ValueError):
             policy.set_engine("opa")
         self.assertEqual(policy.engine(), "python")
+
+    def test_freigabe_kommt_aus_der_umgebung(self):
+        with mock.patch.dict("os.environ", {"CE_POLICY_OPA_READY": "1"}):
+            self.assertTrue(policy.opa_ready())
+            self.assertEqual(policy.set_engine("opa"), "opa")
+
+    def test_warmup_ohne_bundle_ist_ein_fehler(self):
+        with mock.patch.dict("os.environ", {"CE_POLICY_OPA_READY": "1",
+                                            "CE_OPA_WASM": "/nonexistent/policy.wasm"}):
+            policy.set_engine("opa")
+            with self.assertRaises(policy._opa.OpaUnavailable):
+                policy.warmup()
 
     def test_python_fragt_opa_nicht(self):
         with mock.patch.object(policy._opa, "ask", side_effect=AssertionError("gefragt")):
@@ -57,7 +70,7 @@ class OpaEngineTest(unittest.TestCase):
     """`opa` entscheidet — freigegeben erst, wenn OPA_READY gesetzt ist (Schritt 7)."""
 
     def setUp(self) -> None:
-        self.ready = mock.patch.object(policy, "OPA_READY", True)
+        self.ready = mock.patch.dict(os.environ, {"CE_POLICY_OPA_READY": "1"})
         self.ready.start()
         policy.set_engine("opa")
 

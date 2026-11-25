@@ -22,6 +22,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from service import policy  # noqa: E402
 
+# Bei engine=opa wird das Bundle hier geladen: ein kaputtes Bundle soll den
+# Start beenden, nicht jede Anfrage einzeln mit opa-unavailable beantworten.
+policy.warmup()
+
 PORT = int(os.environ.get("CE_GUARD_PORT", "9100"))
 ALLOWED = {p.strip().lower().replace("_", "-") for p in os.environ.get("CE_ALLOWED", "").split(",") if p.strip()}
 
