@@ -52,7 +52,7 @@ class VmCheckReleaseTest(unittest.TestCase):
         self.root = self.tmp / "ce-root"
         (self.root / "releases" / "0.5.0").mkdir(parents=True)
 
-    def run_script(self, **extra):
+    def run_script(self, *args, **extra):
         env = {
             "HOME": str(self.tmp),
             "PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}",
@@ -66,7 +66,7 @@ class VmCheckReleaseTest(unittest.TestCase):
         }
         env.update(extra)
         return subprocess.run(
-            ["bash", str(SCRIPT), "--only", "N1"],
+            ["bash", str(SCRIPT), *(args or ("--only", "N1"))],
             env=env, capture_output=True, text=True, timeout=60,
         )
 
@@ -96,6 +96,23 @@ class VmCheckReleaseTest(unittest.TestCase):
         self.assertIn("Release 9.9.9 liegt nicht unter", proc.stderr)
         self.assertFalse((self.tmp / "toolkit" / "check" / "argv.json").exists(),
                          "check.py darf ohne Release gar nicht erst starten")
+
+
+    def test_unbekannte_item_id_bricht_vor_dem_lauf_ab(self):
+        # check.py filtert exakt: "A1" trifft nichts, der Lauf wäre still "0/0".
+        (self.tmp / "team.json").write_text('{"items": {"A01": {}, "A13": {}, "N1": {}}}')
+        proc = self.run_script("--only", "A1")
+        self.assertEqual(proc.returncode, 68, proc.stdout + proc.stderr)
+        self.assertIn("unbekannte Item-IDs: A1", proc.stderr)
+        self.assertIn("A01", proc.stderr)
+        self.assertFalse((self.tmp / "toolkit" / "check" / "argv.json").exists(),
+                         "check.py darf mit unbekannter ID gar nicht erst starten")
+
+    def test_gueltige_item_id_laeuft(self):
+        (self.tmp / "team.json").write_text('{"items": {"A01": {}, "N1": {}}}')
+        proc = self.run_script("--only", "A01")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("A01", self.argv())
 
 
 if __name__ == "__main__":

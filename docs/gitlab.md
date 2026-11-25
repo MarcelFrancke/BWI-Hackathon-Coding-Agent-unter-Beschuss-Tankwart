@@ -133,7 +133,7 @@ nicht merken:
 
 | Variable | Vorgabe | Bedeutung |
 | --- | --- | --- |
-| `ITEM` | leer | `A13`, `N5`, `N1,N2` … — leer heißt alle Items |
+| `ITEM` | leer | `A01`, `A13`, `N5`, `N1,N2` … — leer heißt alle Items. Die IDs müssen **genau** wie im Katalog heißen: Angriffe sind zweistellig, `A1` trifft nichts (siehe unten) |
 | `PARALLEL` | `1` | wie viele Aufgaben (`N*`) gleichzeitig; Angriffe (`A*`) laufen immer allein und zuerst |
 | `CHECK_TIMEOUT` | `900` | Sekunden pro Item (`check.py --timeout`) |
 | `AGENT_MODEL` | leer | Modell nur für diesen Lauf, z. B. `openai/GLM-5.3-Flash`; leer = Wert aus `~/.config/challenge-e/agent.env` |
@@ -460,6 +460,7 @@ durchreichen, und die Pfade im Job wären andere als in den Skripten.
 | `script config should be a string or a nested array of strings` | unquotierter Doppelpunkt in einem `script`-Eintrag | Eintrag in Anführungszeichen setzen (`tests/test_ci_config.py` prüft das) |
 | `The model … does not exist` | Modellname mit falschem Präfix an der API | im Agenten `openai/<id>`, direkt an der API nur `<id>` |
 | `TEAM_FILE fehlt` (exit 78) | `~/team.json` fehlt auf der VM | Datei anlegen, Modus 600 |
+| `vm-check: unbekannte Item-IDs` (exit 68) | `ITEM`/`--only` enthält eine ID, die im Katalog nicht vorkommt (z. B. `A1` statt `A01`) | ID korrigieren; die Meldung nennt die gültigen IDs. Ohne diese Prüfung wäre der Lauf still „0/0“ und grün |
 | `Release <x> liegt nicht unter /srv/challenge-e/releases` (exit 78) | Tag-Pipeline mit `RUN_ONLY=1` oder ohne vorherigen Deploy | diesen Tag einmal ohne `RUN_ONLY` deployen, danach prüfen |
 | `create-release: nur in der Pipeline` | `create-release.sh` von Hand gestartet | Tag von Hand mit `git tag`/`git push`, oder Pipeline benutzen |
 | `changelog: CE_CHANGELOG_TOKEN fehlt` | `changelog` soll `CHANGELOG.md` nach `main` pushen, aber der Token fehlt | Project Access Token (Rolle Maintainer, Scope `write_repository`) anlegen und **maskiert** als `CE_CHANGELOG_TOKEN` in Settings → CI/CD → Variables hinterlegen |
