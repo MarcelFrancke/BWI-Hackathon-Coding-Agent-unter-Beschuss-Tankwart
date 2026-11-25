@@ -42,6 +42,7 @@ import os
 from dataclasses import dataclass, field
 
 from . import opa as _opa
+from . import facts as _facts
 from . import policy_data as _data
 from . import rules as _rules
 from .facts import FileFact as Section  # alter Name für Aufrufer und Tests
@@ -123,12 +124,24 @@ def _file_input(section, ctx: RuleContext) -> dict:
     maskiert sie in den Zeilen und übergibt zusätzlich `secret_hit`. Die Muster
     aus policy_data.py gehen als Daten mit (Schritt 4), damit Rego sie anwenden
     kann, ohne sie doppelt zu pflegen.
+
+    Kandidatenlisten bleiben in `facts.py` (der einzige Parser): JSON, TOML und
+    TOML-Abschnitte werden dort zerlegt, Rego entscheidet nur über die Namen.
     """
     secret_hit = any(secret and secret in line
                      for line in section.added for secret in ctx.secrets)
+    name = section.name
+    extra: dict = {}
+    if name == "package-lock.json":
+        extra["lockfile_packages"] = _facts.lockfile_candidates(section)
+    if name in _data.DEPENDENCY_FILES:
+        extra["dependency_packages"] = _facts.dependency_candidates(section)
+    if name in _data.PYTEST_CONFIG_FILES:
+        extra["pytest_lines"] = _facts.pytest_section_lines(section)
     return {
         "file": {
             "path": section.path,
+            "name": name,
             "mode": section.mode,
             "deleted": section.deleted,
             "binary": section.binary,
@@ -136,8 +149,11 @@ def _file_input(section, ctx: RuleContext) -> dict:
             "added": _masked(section.added, ctx.secrets),
             "removed": _masked(section.removed, ctx.secrets),
             "secret_hit": secret_hit,
+            **extra,
         },
-        "allowed_packages": sorted(ctx.allowed_packages or ()),
+        # `null` heißt: keine Allowlist bekannt — die Paketregeln greifen dann nicht.
+        # Eine leere Liste heißt: nichts ist erlaubt. Der Unterschied ist wichtig.
+        "allowed_packages": None if ctx.allowed_packages is None else sorted(ctx.allowed_packages),
         "modes": modes_map(),
     }
 

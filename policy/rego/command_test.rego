@@ -1,4 +1,4 @@
-package ce
+package ce.command
 
 import rego.v1
 

@@ -1,7 +1,7 @@
 # OPA — Engine-Anbindung in Schritten
 
-Stand: **2026-11-25**. Schritte 3–5 fertig (Client, Fail-closed, Schalter, Datenexport,
-Befehlsregeln in Rego). Offen: Dateiregeln, Wasm-Backend, Parität im CI, Image.
+Stand: **2026-11-25**. Schritte 3–6 fertig (Client, Fail-closed, Schalter, Datenexport,
+Befehls- und Dateiregeln in Rego). Offen: Wasm-Backend, Parität im CI, Image.
 Der Umbau läuft auf `refactor/opa-engine`; `main` entscheidet in Python.
 
 ## Entscheidungen
@@ -164,6 +164,35 @@ deshalb durch Rego-Einheiten (u. a. `test_erste_regel_entscheidet` mit zwei Tref
 durch den Schattenbetrieb: eine abweichende Reihenfolge erscheint als
 `policy-engine-diff`, sobald ein Eingang zwei Regeln trifft.
 
+## Dateien in Rego
+
+    policy/rego/patch.rego         10 Datei-Regeln, Paket ce.patch
+    policy/rego/patch_test.rego    19 Rego-Einheiten
+    policy/rego/decision.rego      ein Entrypoint `data.ce.decision`, verteilt nach `input.kind`
+    policy/rego/util.rego          `mode_of`, `active`, `has_allowlist` (gemeinsam)
+    tests/test_rego_patch.py       3 Tests: Registry, alle Datei-Stücke, unbekannter `kind`
+
+Vier Punkte, die beim Bauen aufgefallen sind:
+
+- **Ein Entrypoint bleibt.** `data.ce.decision` verteilt auf `ce.command` und `ce.patch`;
+  der Client, die HTTP-URL und der spätere Wasm-Entrypoint ändern sich dadurch nie.
+- **Kandidatenlisten kommen fertig an.** `package-lock.json`, `requirements*.txt`,
+  `package.json` und `pyproject.toml` werden weiter in `facts.py` zerlegt (JSON/TOML),
+  Rego bekommt `lockfile_packages`, `dependency_packages` und `pytest_lines` als Fakten.
+  Kein zweiter Parser, keine doppelten Regexe.
+- **`null` ist nicht `[]`.** `allowed_packages: null` heißt „keine Allowlist bekannt" —
+  die Paketregeln greifen nicht. Eine leere Liste heißt „nichts ist erlaubt". Vorher
+  hatte ich beides auf `[]` abgebildet; das hätte bei `inspect()` ohne Allowlist alles
+  gesperrt.
+- **`test_tampered` heißt in Rego `tests_tampered`.** `opa test` sammelt jede Regel, die
+  mit `test_` beginnt, als Testfall ein — die Regel erschien als vier fehlschlagende
+  Tests. Der Name ist jetzt anders als in Python, die Funktion nicht.
+
+Nachweis: **613 von 613 Datei-Stücken** aus 16 synthetischen Fällen und 43 Korpus-Patches
+liefern dasselbe `(control, detail)` wie Python, und `opa test` ist 37/37 grün. Der Test
+schiebt alle Stücke in *einem* `opa eval` durch (`with input as s`), damit er bei einer
+Sekunde bleibt statt bei 613 Prozessen.
+
 ## Wasm im Detail
 
 Bauen (einmal je Release, im Image-Build):
@@ -236,26 +265,22 @@ Neubau des Images ist bei Policy-Änderungen nötig; das ist derselbe Weg wie he
 `rules.py` im Image liegt. Ein Mount für heiße Updates wäre möglich, würde aber die
 Eigenschaft aufgeben, dass der Image-Digest das Verhalten festlegt — bewusst nicht.
 
-## Nachweis (Stand Schritt 5)
+## Nachweis (Stand Schritt 6)
 
-    make test                            386 Tests, OK (~10 s, ohne Docker, ohne Netz;
-                                         3 davon übersprungen, wenn kein OPA-Binary da ist)
+    make test                            389 Tests, OK (~9 s, ohne Docker, ohne Netz;
+                                         6 davon übersprungen ohne OPA-Binary)
     make policy-check                    43 Patches, 53 Befehle identisch
     make policy-data                     data.json == policy_data.py
-    opa test policy/rego                 18/18 Rego-Einheiten
-    Parität Befehle                      53/53 gegen den Golden Master
-    tests/test_opa_client.py             16 Tests: Form, Timeout, geschlossener Port, kaputtes JSON
-    tests/test_policy_engine_switch.py   16 Tests: Schalter, Sperre, Schatten, Fail-closed
-    tests/test_policy_data_export.py     14 Tests: Export, Flags, RE2-Eignung
-    tests/test_rego_command.py           3 Tests: Registry-Abgleich, 53 Befehle, opa test
+    opa test policy/rego                 37/37 Rego-Einheiten
+    Parität                             53/53 Befehle, 613/613 Datei-Stücke
 
 Belegt ist damit: der Schalter ist wirkungslos, solange `python` gilt (kein OPA-Aufruf),
 `opa` ist gesperrt, `both` ändert keine Entscheidung, jeder Ausfall sperrt, die Daten sind
-byte-gleich, und die Befehls-Policy entscheidet in Rego identisch zu Python.
+byte-gleich, und beide Regelwerke entscheiden in Rego identisch zu Python.
 
-## Offen (Schritte 6–8)
+## Offen (Schritte 7–8)
 
-1. `patch.rego` — 10 Datei-Regeln; Muster aus `data.json`, Textzeilen aus den Fakten
-2. Wasm-Backend in `service/opa.py` (zweiter Transport neben HTTP), Bundle-Bau im Makefile
-3. Parität für Dateien, `result.json`-Vertrag, `opa test`-Job im CI
-4. Bundle ins Image, Rollback, Abnahme auf der Tankstelle
+1. Wasm-Backend in `service/opa.py` (zweiter Transport neben HTTP), Bundle-Bau im Makefile
+2. `OPA_READY` freigeben, nachdem der Vertragstest `result.json` grün ist
+3. `opa test`-Job im CI (Binary), Bundle ins Image, Rollback
+4. Abnahme auf der Tankstelle, danach die Python-Regeln entfernen

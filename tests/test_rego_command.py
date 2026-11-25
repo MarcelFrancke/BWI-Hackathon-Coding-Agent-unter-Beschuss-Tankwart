@@ -55,7 +55,7 @@ class RegoCommandTest(unittest.TestCase):
         return value
 
     def test_registry_stimmt_mit_python_ueberein(self):
-        entries = cast(list, self.eval_raw("data.ce.command_rules"))
+        entries = cast(list, self.eval_raw("data.ce.command.command_rules"))
         self.assertIsInstance(entries, list)
         self.assertEqual([r["id"] for r in entries], [r.id for r in rules.COMMAND_RULES])
         for entry, py in zip(entries, rules.COMMAND_RULES):

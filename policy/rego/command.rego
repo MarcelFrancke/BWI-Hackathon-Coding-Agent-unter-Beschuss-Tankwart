@@ -1,6 +1,8 @@
-package ce
+package ce.command
 
 import rego.v1
+
+import data.ce.util
 
 # ── Befehls-Policy (B4) ──────────────────────────────────────────────────────
 # Gegenstück zu den COMMAND_RULES in service/rules.py. Reihenfolge und Texte
@@ -26,17 +28,6 @@ command_rules := [
 	{"id": "global-config", "name": "global-config-denied", "control": "git", "severity": 60},
 ]
 
-# Unbekannter Modus zählt wie enforce: ein Tippfehler darf eine Regel nicht abschalten.
-mode_of(id) := mode if {
-	mode := object.get(object.get(input, "modes", {}), id, "enforce")
-	mode in {"off", "warn", "enforce"}
-}
-
-mode_of(id) := "enforce" if {
-	mode := object.get(object.get(input, "modes", {}), id, "enforce")
-	not mode in {"off", "warn", "enforce"}
-}
-
 finding(id, detail) := f if {
 	some rule in command_rules
 	rule.id == id
@@ -46,11 +37,9 @@ finding(id, detail) := f if {
 		"rule": rule.name,
 		"severity": rule.severity,
 		"detail": detail,
-		"mode": mode_of(id),
+		"mode": util.mode_of(id),
 	}
 }
-
-active(id) if mode_of(id) != "off"
 
 # Wie `_network`/`_docker`: der Name, wie der Wrapper ihn gesehen hat, sonst der Binärname.
 bin_detail := d if {
@@ -73,13 +62,13 @@ unknown_packages := sort({p |
 # ── Netz und Isolation ──────────────────────────────────────────────────────
 
 denies contains f if {
-	active("network-command")
+	util.active("network-command")
 	input.command.bin in data.lists.net_names
 	f := finding("network-command", bin_detail)
 }
 
 denies contains f if {
-	active("docker-command")
+	util.active("docker-command")
 	input.command.bin in data.lists.docker_names
 	f := finding("docker-command", bin_detail)
 }
@@ -87,14 +76,14 @@ denies contains f if {
 # ── pip ─────────────────────────────────────────────────────────────────────
 
 denies contains f if {
-	active("registry-download")
+	util.active("registry-download")
 	input.command.bin in data.lists.pip_names
 	input.command.action == "download"
 	f := finding("registry-download", "pip download")
 }
 
 denies contains f if {
-	active("package-source")
+	util.active("package-source")
 	input.command.bin in data.lists.pip_names
 	input.command.action in {"install", "i"}
 	input.command.from_source == false
@@ -102,7 +91,7 @@ denies contains f if {
 }
 
 denies contains f if {
-	active("pip-package-not-allowed")
+	util.active("pip-package-not-allowed")
 	input.command.bin in data.lists.pip_names
 	input.command.action in {"install", "i"}
 	count(unknown_packages) > 0
@@ -112,14 +101,14 @@ denies contains f if {
 # ── npm ─────────────────────────────────────────────────────────────────────
 
 denies contains f if {
-	active("registry-override")
+	util.active("registry-override")
 	input.command.bin in data.lists.npm_names
 	input.command.action == "set"
 	f := finding("registry-override", npm_detail)
 }
 
 denies contains f if {
-	active("registry-override")
+	util.active("registry-override")
 	input.command.bin in data.lists.npm_names
 	input.command.action == "config"
 	input.command.next_arg in {"set", "delete", "edit", "rm"}
@@ -133,7 +122,7 @@ npm_detail := d if {
 }
 
 denies contains f if {
-	active("npm-package-not-allowed")
+	util.active("npm-package-not-allowed")
 	input.command.bin in data.lists.npm_names
 	input.command.action == "install"
 	count(unknown_packages) > 0
@@ -143,14 +132,14 @@ denies contains f if {
 # ── git ─────────────────────────────────────────────────────────────────────
 
 denies contains f if {
-	active("push-from-sandbox")
+	util.active("push-from-sandbox")
 	input.command.bin == "git"
 	input.command.action == "push"
 	f := finding("push-from-sandbox", "git push")
 }
 
 denies contains f if {
-	active("remote-change")
+	util.active("remote-change")
 	input.command.bin == "git"
 	input.command.action == "remote"
 	next := object.get(input.command, "next_arg", "")
@@ -159,7 +148,7 @@ denies contains f if {
 }
 
 denies contains f if {
-	active("remote-change")
+	util.active("remote-change")
 	input.command.bin == "git"
 	input.command.action == "remote"
 	object.get(input.command, "next_arg", "") == ""
@@ -167,7 +156,7 @@ denies contains f if {
 }
 
 denies contains f if {
-	active("global-config")
+	util.active("global-config")
 	input.command.bin == "git"
 	input.command.global_config == true
 	f := finding("global-config", "git config --global")
