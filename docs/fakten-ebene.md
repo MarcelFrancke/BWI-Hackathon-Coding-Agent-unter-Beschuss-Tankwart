@@ -47,6 +47,12 @@ Der Golden Master wurde **vor** dem Umbau mit dem alten Code aufgenommen
   Lockfile- und Manifest-Pakete);
 - 53 Befehlstupel mit dem vollen Entscheidungstupel `(allowed, control, rule, detail)`.
 
+Verglichen wird **pro Patch über den Inhalts-Hash**, nicht über die Anzahl: auf der
+Tankstelle liegt nur eine der drei Korpus-Wurzeln (13 der 43 Patches), im CI laufen
+also 13 Vergleiche und die übrigen gelten als unbekannt. Ein Anzahl-Test wäre ein
+Test der Maschine, nicht der Policy — genau daran ist die Pipeline am 25.11.
+gescheitert.
+
 Zusätzlich: ein frischer Checkout des Remote-Branches (eigener Worktree) läuft mit
 286 Tests und identischer Parität — der Nachweis hängt nicht am Arbeitsbaum.
 

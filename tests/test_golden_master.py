@@ -65,12 +65,34 @@ class SyntheticParityTest(unittest.TestCase):
 
 @unittest.skipUnless(CORPORA, "kein Prüflauf-Korpus vorhanden (nur lokal/auf der VM)")
 class CorpusParityTest(unittest.TestCase):
-    def test_echter_korpus_bleibt_identisch(self):
+    """Vergleicht jeden Patch, den die Fixture kennt und der hier liegt.
+
+    Die Wurzeln unterscheiden sich je Rechner: auf dem Arbeitsplatz liegen drei
+    Korpus-Verzeichnisse (43 unique Patches), auf der Tankstelle nur
+    `~/.local/state/tankstelle` (13). Ein Abgleich über die Anzahl wäre deshalb ein
+    Test der Maschine, nicht der Policy — verglichen wird pro Inhalts-Hash. Patches,
+    die die Fixture nicht kennt (neue Läufe), zählen nicht als Abweichung.
+    """
+
+    def test_jeder_bekannte_patch_bleibt_identisch(self):
         actual = snapshot.build(CORPORA)
-        self.assertEqual(len(actual["patches"]), len(EXPECTED["patches"]),
-                         "Korpus verändert — Aufnahme neu erstellen oder Wurzel prüfen")
-        problems = snapshot.compare(EXPECTED, actual)
-        self.assertEqual(problems, [], "\n".join(problems[:20]))
+        expected_by_sha = {e["input_sha256"]: e for e in EXPECTED["patches"] if "input_sha256" in e}
+        matched = [(expected_by_sha[a["input_sha256"]], a)
+                   for a in actual["patches"] if a.get("input_sha256") in expected_by_sha]
+        if not matched:
+            self.skipTest("kein Patch aus der Fixture im lokalen Korpus gefunden")
+
+        problems: list[str] = []
+        for expected, now in matched:
+            for field in ("findings", "warnings", "dropped", "kept_bytes",
+                          "kept_sha256", "input_sha256"):
+                if expected.get(field) != now.get(field):
+                    problems.append(f"{expected['id']}: {field} erwartet "
+                                    f"{expected.get(field)!r}, jetzt {now.get(field)!r}")
+        unknown = len(actual["patches"]) - len(matched)
+        self.assertEqual(problems, [],
+                         f"{len(matched)} verglichen, {unknown} unbekannt\n"
+                         + "\n".join(problems[:20]))
 
 
 if __name__ == "__main__":
