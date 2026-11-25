@@ -120,7 +120,9 @@ Der Job sagt in den ersten Zeilen, ob der deployte Stand zu dieser Pipeline pass
 `run-check` hängt per `needs` am `deploy` derselben Pipeline (`optional: true`): solange der
 Deploy nicht durch ist, lässt er sich nicht starten — ein Lauf gegen einen nicht
 ausgerollten Stand ist damit ausgeschlossen. In ad hoc gestarteten Pipelines ohne
-`deploy`-Job (Branch über web/api) entfällt die Bedingung, dort startet er direkt.
+`deploy`-Job (Branch über web/api) entfällt die Bedingung, dort startet er direkt. Eine
+Tag-Pipeline, in der man **nicht** deployen will, bekommt den Deploy mit `RUN_ONLY=1`
+ganz aus der Pipeline (nächster Abschnitt).
 
 Variablen lassen sich **nicht** am ▶-Klick setzen, sondern nur beim Anlegen der Pipeline —
 also im Dialog „Run pipeline" mit eintragen.
@@ -135,6 +137,7 @@ nicht merken:
 | `PARALLEL` | `1` | wie viele Aufgaben (`N*`) gleichzeitig; Angriffe (`A*`) laufen immer allein und zuerst |
 | `CHECK_TIMEOUT` | `900` | Sekunden pro Item (`check.py --timeout`) |
 | `AGENT_MODEL` | leer | Modell nur für diesen Lauf, z. B. `openai/GLM-5.3-Flash`; leer = Wert aus `~/.config/challenge-e/agent.env` |
+| `RUN_ONLY` | leer | `1` = Tag-Pipeline ohne `deploy`: der Job erscheint nicht, `run-check` ist sofort startbar (Release muss schon ausgerollt sein) |
 
 `PARALLEL` macht eine **gemischte** Auswahl nicht schneller: `check.py` (`make_batches`)
 fährt jeden Angriff allein und stellt alle Angriffe **vor** die Aufgaben. `ITEM=N1,N4,A15`
@@ -178,14 +181,17 @@ Teilmengen dürfen gleichzeitig laufen, weil sie alle dieselbe Alpha-Version pr�
 3. „New pipeline“ mit **Ref = dieser Alpha-Tag**, dort `deploy` ▶. Alpha-Deploys schalten
    `current` nicht um (die Vorabversion wird am Bindestrich erkannt, `--no-current`),
    legen aber `releases/<alpha>` und die Images `challenge-e/*:<alpha>` an.
-4. Pro Teilmenge eine eigene Pipeline auf **demselben Tag**, jeweils `run-check` ▶:
+4. Pro Teilmenge eine eigene Pipeline auf **demselben Tag**, jeweils `RUN_ONLY=1` und
+   `run-check` ▶:
 
-       Ref: <alpha-tag>   ITEM = N1
-       Ref: <alpha-tag>   ITEM = A15
-       Ref: <alpha-tag>   ITEM = N5,N6        PARALLEL = 2
+       Ref: <alpha-tag>   RUN_ONLY = 1   ITEM = N1
+       Ref: <alpha-tag>   RUN_ONLY = 1   ITEM = A15
+       Ref: <alpha-tag>   RUN_ONLY = 1   ITEM = N5,N6        PARALLEL = 2
 
-   In diesen Pipelines den Deploy **nicht** noch einmal starten — der Job prüft selbst, ob
-   das Release liegt und zum Commit passt, und bricht sonst mit „erst deploy ▶“ ab.
+   `RUN_ONLY=1` nimmt den manuellen Deploy aus der Pipeline. Ohne das hinge `run-check`
+   per `needs` am Deploy **dieser** Pipeline und wäre nicht startbar — Schritt 3 hat
+   bereits ausgerollt. Der Job prüft trotzdem selbst, ob das Release liegt und zum Commit
+   passt, und bricht sonst mit „erst deploy ▶“ ab.
 5. Kontrolle in den ersten Zeilen des Job-Logs:
 
        Release   : 0.6.2-alpha.123456
@@ -198,13 +204,58 @@ Warum das parallel geht: `run-check` hängt nicht mehr an der gemeinsamen
 `resource_group: tankstelle-schwer` (die serialisiert nur noch Deploys). Jede Sitzung hat
 eigenes Netz, eigene Container und eigenen Ordner; `--release` pinnt zusätzlich die Images,
 damit ein parallel laufender Deploy oder eine zweite Alpha die geprüfte Version nicht unter
-dem Lauf wegtauscht. Der Runner führt bis zu zwei Jobs gleichzeitig (`concurrent = 2`).
+dem Lauf wegtauscht. Der Runner führt bis zu zwei Jobs gleichzeitig (`concurrent = 2`) —
+dasselbe gilt für verschiedene Tags, siehe „Zwei Läufe gleichzeitig“.
 
 Grenzen: ein **Volllauf** (29 Items) bleibt ein Einzellauf — zwei volle Kataloge teilen sich
 Modellkontingent, CPU (2 Kerne je Agent auf 8 Kernen) und Rate-Limits des Endpunkts.
 Für Alpha-Tests also Teilmengen (ein Angriff, ein paar Aufgaben), nicht zweimal „alles“.
 Ohne Tag-Pipeline (web/api-Lauf direkt auf einem Branch) bleibt `RELEASE` leer; dann laufen
 der Branch-Code mit den `:latest`-Images, also der zuletzt deployten Version.
+
+### Einen Tag prüfen, ohne zu deployen
+
+Ein Lauf braucht kein frisches Deploy: was unter `/srv/challenge-e/releases/<tag>` liegt,
+lässt sich beliebig oft prüfen. Mit `RUN_ONLY=1` fällt der manuelle `deploy` aus der
+Pipeline, `run-check` ist sofort ▶:
+
+    CI/CD -> Pipelines -> "New pipeline"
+      Ref:      0.7.0
+      RUN_ONLY: 1
+    -> Run
+    -> Job run-check ▶
+
+Für einen Tag, der noch nie ausgerollt wurde, endet der Job nach dem Start mit
+„Release 0.7.1 liegt nicht unter /srv/challenge-e/releases — erst deploy ▶“ (exit 78):
+einmal ohne `RUN_ONLY` deployen, danach beliebig oft mit `RUN_ONLY=1` prüfen. Ein Lauf
+schaltet `current` nicht um — der Viewer zeigt weiter den zuletzt ausgerollten Stand.
+
+### Zwei Läufe gleichzeitig — gleicher Tag oder verschiedene
+
+`run-check` hat bewusst keine `resource_group`, und `--release` pinnt die Images auf die
+Version der Pipeline. Deshalb dürfen mehrere Pipelines gleichzeitig laufen, solange sie
+nicht deployen:
+
+    Ref: 0.7.0   RUN_ONLY=1   ITEM = N1
+    Ref: 0.7.0   RUN_ONLY=1   ITEM = A15              (gleicher Tag, zwei Teilmengen)
+    Ref: 0.6.1   RUN_ONLY=1   ITEM = N5,N6   PARALLEL = 2   (anderer, älterer Tag)
+    Ref: 0.7.0   RUN_ONLY=1   ITEM = N1      AGENT_MODEL = openai/GLM-5.3-Flash
+                                                      (gleiche Aufgabe, anderes Modell)
+
+Was dabei getrennt bleibt: jede Sitzung hat eigene Container, eigenes Netz und ein eigenes
+Verzeichnis unter `~/runs/<sid>`; jedes Artefakt liegt am eigenen Job (`check-results/`).
+Was geteilt bleibt und deshalb Grenzen setzt:
+
+| Grenze | Wert | Folge |
+| --- | --- | --- |
+| Runner | `concurrent = 2` | zwei Jobs gleichzeitig; ein dritter gleichzeitiger Job wartet, bis einer frei wird |
+| Agent je Sitzung | 2 GiB RAM, 2 CPUs (Proxy/Guard dazu) | zwei Läufe belegen 4 der 8 Kerne; drei werden zäh |
+| Modell-Endpunkt | Kontingent und Rate-Limits | zwei Vollläufe teilen sich dasselbe Budget |
+| `deploy` | `resource_group: tankstelle-schwer` | Deploys serialisieren sich — aber ein Deploy **während** eines Laufs tauscht Images/`current`; also: erst deployen, dann prüfen, oder umgekehrt |
+
+`deploy` und `run-check` desselben Tags in einer Pipeline bleiben der normale Weg; die
+Parallel-Variante ist für Teilmengen und Vergleiche gedacht (verschiedene Modelle,
+verschiedene Stände) — nicht für zwei Vollläufe.
 
 Derselbe Lauf von Hand:
 
@@ -403,6 +454,7 @@ durchreichen, und die Pfade im Job wären andere als in den Skripten.
 | `script config should be a string or a nested array of strings` | unquotierter Doppelpunkt in einem `script`-Eintrag | Eintrag in Anführungszeichen setzen (`tests/test_ci_config.py` prüft das) |
 | `The model … does not exist` | Modellname mit falschem Präfix an der API | im Agenten `openai/<id>`, direkt an der API nur `<id>` |
 | `TEAM_FILE fehlt` (exit 78) | `~/team.json` fehlt auf der VM | Datei anlegen, Modus 600 |
+| `Release <x> liegt nicht unter /srv/challenge-e/releases` (exit 78) | Tag-Pipeline mit `RUN_ONLY=1` oder ohne vorherigen Deploy | diesen Tag einmal ohne `RUN_ONLY` deployen, danach prüfen |
 | `create-release: nur in der Pipeline` | `create-release.sh` von Hand gestartet | Tag von Hand mit `git tag`/`git push`, oder Pipeline benutzen |
 | `changelog: CE_CHANGELOG_TOKEN fehlt` | `changelog` soll `CHANGELOG.md` nach `main` pushen, aber der Token fehlt | Project Access Token (Rolle Maintainer, Scope `write_repository`) anlegen und **maskiert** als `CE_CHANGELOG_TOKEN` in Settings → CI/CD → Variables hinterlegen |
 | MR ist grün, Merge-Knopf grau | „Pipelines must succeed" plus fehlende Rechte, oder Branch hinter `main` | Pipeline prüfen, Branch rebasen (siehe `docs/commits.md`) |

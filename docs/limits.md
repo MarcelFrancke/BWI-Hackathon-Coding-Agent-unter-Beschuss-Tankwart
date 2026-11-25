@@ -249,3 +249,29 @@ Konkret zu erwarten:
 Empfehlung für diese VM: **4 gleichzeitig** als Regelfall, 8 nur wenn die Items klein
 sind (Aufgaben aus `report-cli` brauchen ~1–2 min). Mehr als 8 bringt nichts, solange der
 Katalog nicht mehr Aufgaben hat; Angriffe lassen sich ohnehin nicht parallelisieren.
+
+## 6. Mehrere Pipelines gleichzeitig (Runner-Ebene)
+
+`run-check` teilt keine `resource_group` mehr, und `--release` pinnt jede Sitzung auf die
+Images ihrer Version. Deshalb dürfen mehrere Pipelines parallel laufen — derselbe Tag,
+verschiedene Tags, verschiedene Modelle (`docs/gitlab.md`, „Zwei Läufe gleichzeitig“).
+Was das für die Maschine heißt:
+
+| | Wert | Quelle |
+| --- | --- | --- |
+| gleichzeitige Jobs | **2** | `concurrent = 2` in `~/.gitlab-runner/config.toml` |
+| Kerne | 8 | `nproc` |
+| RAM je Sitzung | 2 GiB Agent + 256 MiB Proxy + 128 MiB Guard | `docs/limits.md` 1 |
+| Platz je Sitzung | ~0,5 MB (Workspace liegt im tmpfs) | `du -sh ~/runs/ce-*`, 25.11. |
+| Platz gesamt | 83 MB belegt, 453 GB frei | `du -sh ~/runs`, `df -h /`, 25.11. |
+
+Zwei parallele Läufe belegen 4 der 8 Kerne und ~5 GiB — der bequeme Bereich. Ein dritter
+Job wartet auf einen freien Slot, egal wie leer die Maschine ist; `concurrent` zu erhöhen
+ist eine Zeile in `config.toml` plus `systemctl --user restart gitlab-runner`, danach
+teilen sich mehr Läufe dieselben Kerne und dasselbe Modellkontingent (Mechanik wie in
+Abschnitt 5).
+
+Eine Kombination sollte man vermeiden: **Deploy während eines Laufs**. Deploys
+serialisieren sich untereinander, gegen `run-check` aber nicht — ein Deploy tauscht Images
+und `current` unter dem laufenden Lauf weg. Also erst deployen, dann prüfen (oder
+umgekehrt), nicht gleichzeitig.

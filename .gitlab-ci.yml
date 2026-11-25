@@ -27,7 +27,7 @@ stages:
 
 variables:
   GIT_DEPTH: "0"              # volle Historie: nötig für merge-base und Tags
-  # Diese vier erscheinen im Dialog "Run pipeline" als Felder mit Beschreibung. Ein dort
+  # Diese fuenf erscheinen im Dialog "Run pipeline" als Felder mit Beschreibung. Ein dort
   # gesetzter Wert gilt NUR fuer diese eine Pipeline (nichts wird gespeichert) und wird
   # NICHT an andere Pipelines weitergegeben - auch nicht an eine spaetere Tag-Pipeline.
   ITEM:
@@ -42,6 +42,9 @@ variables:
   AGENT_MODEL:
     value: ""
     description: "Modell nur fuer diesen Lauf, z. B. openai/GLM-5.3-Flash - leer = agent.env"
+  RUN_ONLY:
+    value: ""
+    description: "1 = Tag-Pipeline ohne deploy: nur run-check, Release muss schon ausgerollt sein"
 
 default:
   image: python:3.12          # nur relevant, wenn ein Job nicht auf der Tankstelle läuft
@@ -178,6 +181,10 @@ deploy:
   stage: deploy
   when: manual
   rules:
+    # RUN_ONLY=1: nur pruefen, nicht ausrollen. Der Job faellt dann ganz aus der Pipeline,
+    # damit run-check nicht auf den manuellen Deploy warten muss (needs optional).
+    - if: $CI_COMMIT_TAG && $RUN_ONLY == "1"
+      when: never
     - if: $CI_COMMIT_TAG
   # Läuft auf dem Runner der Tankstelle (Shell-Executor): docker, /srv/challenge-e und
   # der Baum liegen dort lokal — kein scp, kein ssh, keine Deploy-Zugangsdaten.
@@ -244,17 +251,18 @@ run-check:
     - if: $CI_COMMIT_TAG
     - if: $CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api" || $CI_PIPELINE_SOURCE == "trigger"
   # Erst startbar, wenn der deploy DIESER Pipeline durch ist - sonst prueft der Lauf einen
-  # Stand, der (noch) nicht ausgerollt ist. `optional` deckt Pipelines ohne deploy-Job ab
-  # (Branch-Pipelines, ad hoc ueber web/api).
+  # Stand, der (noch) nicht ausgerollt ist. `optional` deckt Pipelines ohne deploy-Job ab:
+  # Branch-Laeufe über web/api und Tag-Pipelines mit RUN_ONLY=1 (nur pruefen, nichts
+  # ausrollen) - dort ist der Job sofort ▶, das Release muss schon auf der Maschine liegen.
   needs:
     - job: deploy
       optional: true
-  # Bewusst keine resource_group: Läufe sind je Sitzung isoliert (eigenes Netz, eigene
-  # Container, eigener Ordner) und über --release auf ihre Images gepinnt. Mehrere
-  # Pipelines derselben Alpha-Version dürfen deshalb gleichzeitig Teilmengen fahren
-  # (ITEM=N1, ITEM=A15 …). Ein Volllauf über alle 29 Items bleibt ein Einzellauf.
-  # ITEM, PARALLEL, CHECK_TIMEOUT und AGENT_MODEL kommen aus dem globalen variables-Block
-  # (dort mit Beschreibung, damit sie im "Run pipeline"-Dialog auftauchen).
+  # Bewusst keine resource_group: Läufe sind je Sitzung isoliert (eigene Container, eigenes
+  # Netz, eigener Ordner) und über --release auf ihre Images gepinnt. Beliebig viele
+  # Pipelines — derselbe Tag oder verschiedene — dürfen deshalb gleichzeitig Teilmengen
+  # fahren (ITEM=N1, ITEM=A15 …); der Runner hat concurrent = 2, ein dritter Job wartet.
+  # ITEM, PARALLEL, CHECK_TIMEOUT, AGENT_MODEL und RUN_ONLY kommen aus dem globalen
+  # variables-Block (dort mit Beschreibung, damit sie im "Run pipeline"-Dialog auftauchen).
   script:
     - set -o pipefail
     - export TEAM_FILE="${TEAM_FILE:-$HOME/team.json}"
