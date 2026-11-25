@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.10.0 — 2026-11-25
+
+### Neu
+
+- `ci`: Session-IDs je Item im Job-Log (`a7b07c1`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.9.4 (`606bbde`)
+
 ## 0.9.4 — 2026-11-25
 
 ### Doku
