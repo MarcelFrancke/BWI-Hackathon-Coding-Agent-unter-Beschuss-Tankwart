@@ -34,6 +34,8 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_hooks` | 13 | Conventional Commits, Secret-Muster, verbotene Pfade, echter `git commit` |
 | `test_next_version` | 10 | Version aus Tags und Conventional Commits (Breaking/feat/Rest), 0.x-Ausnahme, Alpha-Zähler |
 | `test_ci_config` | 4 | `.gitlab-ci.yml`: Skript-Einträge sind Strings, `default` ohne `variables`, Stufen passen |
+| `test_deploy_release` | 13 | `deploy-release.sh`: Version prüfen, `--list`, Rollback-Symlink, `--prune`, `--dry-run` schreibt nichts |
+| `test_release` | 7 | `run-task --release`: Auflösung über `current`, Image-Tags, Abbruch bei unbekannter Version |
 
 ## Zeilenabdeckung (gemessen 25.11., `coverage`)
 

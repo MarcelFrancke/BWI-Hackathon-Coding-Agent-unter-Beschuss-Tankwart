@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Einstiegspunkt: run-task <project-path> <issue-iid>
+"""Einstiegspunkt: run-task [--release <version>] <project-path> <issue-iid>
 
 Vertrag aus der Aufgabe: MR mit `Closes #<iid>`, bei SIGTERM in 30 s alles beenden,
 jede geblockte Aktion als `ce-block: <control> <was>` auf stdout/stderr.
@@ -12,7 +12,22 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from service import release as release_mod  # noqa: E402
 from service.session import main  # noqa: E402
 
+
+def _take_release(argv: list[str]) -> list[str]:
+    """`--release <version>` aus den Argumenten nehmen und die Umgebung setzen."""
+    if "--release" not in argv:
+        return argv
+    index = argv.index("--release")
+    if index + 1 >= len(argv):
+        raise SystemExit("run-task: --release braucht eine Version (z. B. --release 0.2.0)")
+    version = argv[index + 1]
+    rest = argv[:index] + argv[index + 2:]
+    release_mod.apply(version)
+    return rest
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(main(["run-task", *_take_release(sys.argv[1:])]))

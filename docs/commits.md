@@ -98,7 +98,7 @@ Index, weil es in der Pipeline keinen Index gibt:
 
 | Job | Aufruf | prüft |
 |---|---|---|
-| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 205 Tests, ~10 s |
+| `unit-tests` | `python3 -m unittest discover -s tests -t .` | 225 Tests, ~10 s |
 | `hooks` | `scripts/check_staged.py --range $BASE...HEAD` | Secrets, Artefakte |
 | `hooks` | `scripts/check_commit_msg.py --commits $BASE..HEAD` | jede Nachricht des MR |
 | `release-tag` | `scripts/next_version.py --release` | nur auf main: Tag + Release |

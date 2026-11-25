@@ -71,6 +71,7 @@ class Config:
     review_base: str = "http://127.0.0.1:10100"
     review_threshold: float = 0.8
     review_timeout: float = 6.0
+    release: str = ""
 
     @property
     def env_key_placeholder(self) -> str:
@@ -144,6 +145,7 @@ def load(project_path: str, iid: int) -> Config:
         project=project,
         iid=iid,
         runs_root=runs_root(),
+        release=_env("CE_RELEASE", ""),
         agent_image=_env("AGENT_IMAGE", "challenge-e/agent-ce"),
         proxy_image=_env("PROXY_IMAGE", "challenge-e/proxy"),
         guard_image=_env("GUARD_IMAGE", "challenge-e/guard"),

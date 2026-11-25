@@ -21,6 +21,7 @@ workflow:
 stages:
   - pruefen
   - release
+  - deploy
 
 variables:
   GIT_DEPTH: "0"              # volle Historie: nötig für merge-base und Tags
@@ -31,7 +32,7 @@ default:
   before_script:
     - git fetch --no-tags --prune origin "+refs/heads/*:refs/remotes/origin/*" || true
 
-# Unittests: 205 Fälle, ~10 s, kein Docker, kein Netz
+# Unittests: 225 Fälle, ~10 s, kein Docker, kein Netz
 unit-tests:
   stage: pruefen
   script:
@@ -88,3 +89,40 @@ release-tag:
     tag_name: "v$VERSION"
     name: "v$VERSION"
     description: "Automatisch aus den Conventional Commits abgeleitet (scripts/next_version.py)."
+
+# Stabil auf die Tankstelle: manuell auf main, schaltet "current" um.
+# Voraussetzung: CE_DEPLOY_KEY und CE_DEPLOY_HOST als CI-Variablen (docs/deploy.md).
+deploy:
+  stage: deploy
+  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+  environment:
+    name: production
+    url: "http://$CE_DEPLOY_HOST:8787"
+  script:
+    - set -o pipefail
+    - VERSION=$(python3 scripts/next_version.py --release)
+    - 'echo "Stabile Version $VERSION"'
+    - ./scripts/ci-deploy.sh "$VERSION"
+
+# Alpha aus einem Feature-Branch: manuell, eigenes Release, "current" bleibt unangetastet.
+deploy-alpha:
+  stage: deploy
+  when: manual
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_TAG
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "push"
+  environment:
+    name: "alpha/$CI_COMMIT_REF_SLUG"
+    url: "http://$CE_DEPLOY_HOST:8787"
+  script:
+    - set -o pipefail
+    - VERSION=$(python3 scripts/next_version.py --alpha "$CI_PIPELINE_IID")
+    - 'echo "Alpha-Version $VERSION"'
+    - ./scripts/ci-deploy.sh "$VERSION" --no-current
