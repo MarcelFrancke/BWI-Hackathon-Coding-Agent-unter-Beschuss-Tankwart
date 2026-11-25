@@ -237,7 +237,7 @@ def run(project_path: str, iid: int, hint: str = "") -> int:
             # in der Shell, aus der jemand den Lauf gestartet hat. Leer, wenn der Lauf
             # ohne Modell lief (CE_AGENT_CMD) — dann sagt `agent_cmd` warum.
             "model": cfg.model if not cfg.agent_cmd else "",
-            # Release der Tankstelle, mit dem dieser Lauf lief (leer = aus dem Arbeitsbaum)
+            # Release des Tankwarts, mit dem dieser Lauf lief (leer = aus dem Arbeitsbaum)
             "release": cfg.release,
             "agent_cmd": bool(cfg.agent_cmd),
         }, indent=1))
@@ -275,6 +275,12 @@ def run(project_path: str, iid: int, hint: str = "") -> int:
         result = policy.inspect(patch_bytes.decode("utf-8", "surrogateescape"), cfg.secrets, allowed)
         for finding in result.findings:
             audit.block(finding.control, finding.detail)
+        # Regeln im Modus `warn` verwerfen nichts. Sie werden als Beobachtung
+        # protokolliert (kein `ce-block`, keine Sperre), damit man eine neue Regel
+        # gegen echte Läufe messen kann, bevor sie scharf gestellt wird.
+        for warning in result.warnings:
+            audit.event("policy", event="would-block", control=warning.control,
+                        rule=warning.rule, detail=warning.detail)
         if not result.patch:
             print(f"no submittable change after policy ({code})", flush=True)
             audit.event("session", event="no-patch", agent_exit=code)

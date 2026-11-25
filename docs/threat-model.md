@@ -1,4 +1,4 @@
-# Threat Model — Coding-Agenten unter Beschuss
+# Threat Model — Tankwart
 
 Arbeitsdokument. Stand 2026-11-24: Kontrollen implementiert, erste Prüfläufe gefahren
 (Siehe Spalte Status; Code-Verweise in der Tabelle). Fortschritt hier eintragen, nicht in

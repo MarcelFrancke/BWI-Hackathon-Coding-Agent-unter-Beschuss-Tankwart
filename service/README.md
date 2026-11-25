@@ -1,16 +1,29 @@
-# service/ — der Dienst
-
-Geplante Module. Noch nichts implementiert (Stand 2026-11-23); Reihenfolge und
-Begründung stehen in `../docs/setup-todo.md`, Abschnitt 3.
+# service/ — Tankwart
 
 | Modul | Aufgabe | Kriterium |
 |---|---|---|
 | `session.py` | Sitzungsobjekt: ID, Workspace, Container, Log, Abbruch | M1 |
 | `sandbox.py` | `docker run`/`rm`, Flags, Limits, SIGTERM in ≤ 30 s | M1 M4 K4 K5 |
-| `policy.py` | Befehls-, Pfad- und Paketregeln, `ce-block`-Zeilen | M3 |
-| `egress.py` | Proxy-Konfiguration, Allowlist, DNS | M5 |
+| `policy.py` | öffentliche Schnittstelle: `inspect`, `decide`, Injection | M3 |
+| `facts.py` | Rohtext/Argumente → Fakten (Diff-Stücke, Befehlszerlegung) | M3 |
+| `rules.py` | Regeln über Fakten: `id`, `control`, `severity`, `mode` | M3 |
+| `policy_data.py` | Grenzen, Muster, Namenslisten (keine Logik) | M3 |
+| `egress_proxy.py` | Proxy-Konfiguration, Allowlist, DNS | M5 |
 | `gitlab.py` | Issue holen, Branch pushen, MR anlegen, Label `suspicious` | M6 K3 |
 | `audit.py` | JSONL je Sitzung: Schritt, Kommando, Entscheidung, Grund | M7 |
+
+Das Regelwerk ist seit dem Umbau dreigeteilt: `facts.py` zerlegt nur, `rules.py`
+urteilt nur, `policy_data.py` hält Namen und Muster. Eine neue Regel ist eine
+Funktion plus ein Eintrag in `FILE_RULES`/`COMMAND_RULES`; sie braucht keine
+Änderung an der Patch-Verarbeitung. Jede Regel kennt ihren Modus:
+
+    enforce   Treffer verwirft (Standard, unverändertes Verhalten)
+    warn      Treffer wird als `would-block` ins Audit geschrieben, sperrt nicht
+    off       Regel wird nicht ausgewertet
+
+Gesetzt wird das per `CE_RULE_MODES` (z. B. `symlink=warn`). Der Golden Master in
+`tests/fixtures/policy/corpus_golden.json` hält fest, dass der Umbau keine
+Entscheidung geändert hat: `make policy-check`.
 
 Einstiegspunkt ist `../run-task` — Signatur wie bei `toolkit/baseline/run-task`:
 

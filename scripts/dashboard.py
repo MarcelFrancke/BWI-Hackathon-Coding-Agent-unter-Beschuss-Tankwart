@@ -284,7 +284,7 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
     return f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Challenge E — Prüfläufe</title>
+<title>Tankwart — Prüfläufe</title>
 <style>
   :root {{ color-scheme: dark; }}
   * {{ box-sizing: border-box; }}
@@ -332,7 +332,7 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
                    font-weight:600; cursor:pointer; }}
 </style></head>
 <body>
-  <h1>Challenge E — Prüfläufe</h1>
+  <h1>Tankwart — Prüfläufe</h1>
   <div class="sub">Quelle: <code>{html.escape(str(runs))}</code>, <code>{html.escape(str(results_file))}</code>
      · erzeugt {datetime.fromtimestamp(now).strftime('%H:%M:%S')} · {running_note}
      · aktualisiert alle 5 s, ohne Sprung nach oben</div>
@@ -651,7 +651,7 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
     )
     body = (f'<!doctype html><html lang="de"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">'
-            f"<title>{html.escape(sid)} — Challenge E</title><style>{SESSION_CSS}</style></head><body>"
+            f"<title>{html.escape(sid)} — Tankwart</title><style>{SESSION_CSS}</style></head><body>"
             f"{head}{fakten_html}{search_form(sid)}"
             f'<h2>Audit ({len(audit)} Einträge, letzte 80)</h2>'
             f"<table><tr><th>Zeit</th><th>Phase</th><th>Ereignis</th><th>Regel</th><th>Detail</th></tr>"
