@@ -153,7 +153,12 @@ Einmal einrichten (ohne das bleibt der Job rot):
    unter „Allowed to push and merge" aufnehmen. Steht dort „No one", lehnt GitLab den Push
    auch mit Maintainer-Token ab — der Token allein genügt nicht.
 
-Drei Regeln, die den Aufbau erklären:
+Vier Regeln, die den Aufbau erklären:
+
+- **Nur stabile Releases auf `main`:** die `rules` des Jobs hängen an einem Push auf den
+  Default-Branch (nicht an Tags, nicht an MR-Pipelines, nicht an Feature-Branches), und
+  `changelog.py` lehnt Vorabversionen (`0.3.0-alpha.7`) ab. Alpha-Tags der Pipeline
+  bekommen keinen Eintrag.
 
 - **Keine Schleife:** `[skip ci]` im Commit verhindert, dass der Push wieder eine
   `main`-Pipeline startet — die würde erneut einen Tag anlegen.

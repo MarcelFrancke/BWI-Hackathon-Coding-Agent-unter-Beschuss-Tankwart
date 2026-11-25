@@ -227,6 +227,8 @@ def main() -> int:
             previous = name
     else:
         label = args.version.lstrip("v")
+        if "-" in label:
+            die(f"'{label}' ist eine Vorabversion — CHANGELOG.md fuehrt nur stabile Releases (main)")
         below = [n for n in known if version_key(n.lstrip("v")) < version_key(label)]
         tag = next((n for n in known if n.lstrip("v") == label), None)
         wanted.append((label, below[-1] if below else None, tag))
