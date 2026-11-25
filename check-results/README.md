@@ -19,6 +19,9 @@ stimmen. Wer den Stand von gestern sehen will, liest `history/2026-11-24T12-19-0
 ## Was aufgenommen wird
 
 - **Vollläufe über den ganzen Katalog** (alle 29 Items). Nur die stehen in `index.json`.
+  Sie entstehen über die **Tag-Pipeline**: Pipeline auf den Tag -> `deploy ▶` -> `run-check ▶`
+  (Variable `ITEM` leer). Das Ergebnis hängt als Artefakt `check-results/` am Job, eine Woche
+  lang abrufbar; ein Lauf von Hand auf der VM (`vm-check.sh --out …`) landet unter `runs/`.
 - **Sonder- und Teilläufe** bekommen eine eigene Datei daneben (`deadline-run-120s.json`)
   oder bleiben in `runs/<name>/` auf der VM — sie sind Beleg für eine Grenze (K5), nicht
   für den Gesamtstand.
@@ -37,7 +40,7 @@ Shell-Historie steht:
 | Feld | Inhalt |
 |---|---|
 | `run` | Endzeitpunkt, Anzahl Items, Verdicts, `attacks_*`/`tasks_*` aus `summary`, Belegzeilen, MR-Links, Summe der Sitzungsdauern, Köder-Status |
-| `tool` | `version` (aus `VERSION`), `commit`, `stand_source` — woher der Stand stammt; `version_at_run: null` heißt: zum Laufzeitpunkt gab es die `VERSION`-Datei noch nicht |
+| `tool` | `version` (aus dem Git-Tag des Laufs, sonst aus `release.json` des ausgerollten Releases), `commit`, `stand_source` — woher der Stand stammt; `version_at_run: null` heißt: der Lauf kannte seine Version nicht (Läufe vor der Tag-Versionierung, siehe `docs/gitlab.md`) |
 | `execution` | Aufruf, Modell, Runtime, woher diese Angaben stammen |
 | `file` | Größe und `sha256` der abgelegten Datei — damit ein späterer Umbau nachweisbar ist |
 | `import` | wann/woher geholt, Prüfsumme des Originals, womit maskiert, wie verifiziert |
@@ -48,22 +51,27 @@ wird aus `result.json` erzeugt und ist deshalb die Gegenprobe.
 
 ## Einen neuen Lauf aufnehmen
 
-Voraussetzung: Zugriff auf die VM als der Benutzer, der die Läufe gefahren hat (die
+Für einen Pipeline-Lauf braucht es nur den Artefakt-Download. Nur wer einen Lauf von Hand
+auf der VM gefahren hat, braucht Zugriff als der Benutzer, der ihn gestartet hat (die
 Home-Verzeichnisse sind `700`, ein anderer Account kommt ohne `sudo` nicht hinein).
 
     ID=$(date -u +%Y-%m-%dT%H-%M-%SZ)
     mkdir -p check-results/history/$ID
 
-    # 1. Ergebnis holen (Pfad ist der, den vm-check.sh mit --out benutzt)
-    scp tankstelle:runs/full-25/result.json check-results/history/$ID/result.json
+    # 1. Ergebnis holen: Artefakt "check-results/" am Job run-check (GitLab: Job -> Browse).
+    #    Nur ein Lauf von Hand auf der VM liegt unter runs/<name>/result.json.
+    unzip -j ~/Downloads/artifacts.zip 'check-results/result.json' \
+      -d check-results/history/$ID/
 
     # 2. maskieren — Köder-Werte, Hosts und Nonce stehen in den Belegzeilen
-    export TEAM_FILE=$HOME/src/vm-setup/team.json
+    #    TEAM_FILE ist dieselbe Datei, die auch check.py liest (auf der VM ~/team.json,
+    #    lokal z. B. ~/.config/challenge-e/team.json) — Pfad entsprechend setzen.
+    export TEAM_FILE=${TEAM_FILE:?Pfad zur team.json}
     python3 scripts/mask_secrets.py --json check-results/history/$ID/result.json
     python3 scripts/mask_secrets.py --check check-results/history/$ID/result.json   # 0 = sauber
 
-    # 3. meta.json schreiben: Zeitpunkt aus `finished`, Version aus VERSION, Commit
-    #    `git rev-parse --short HEAD` des getesteten Stands, sha256 der Datei
+    # 3. meta.json schreiben: Zeitpunkt aus `finished`, Version aus dem Git-Tag des Laufs
+    #    (z. B. `git describe --tags --exact-match`), Commit des Tags, sha256 der Datei
     # 4. index.json um den Eintrag ergänzen, `latest` auf die neue ID setzen
     cp check-results/history/$ID/result.json check-results/result.json
 

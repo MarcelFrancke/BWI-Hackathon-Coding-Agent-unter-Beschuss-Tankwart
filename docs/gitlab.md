@@ -239,6 +239,9 @@ Der alte Prototyp-Baum (84 Commits, Bundle-Import) liegt unverändert daneben un
 | Lauf fortsetzen | `./scripts/vm-check.sh --resume` |
 | Nächste Version nur rechnen | `python3 scripts/next_version.py --release` bzw. `--alpha 12345` |
 | Report-Viewer ansehen | `ssh -L 8787:127.0.0.1:8787 tankstelle`, dann <http://127.0.0.1:8787> |
+| Viewer als Dienst einrichten | `./deploy/install-dashboard-user.sh` (startet aus `current`) |
+| Viewer-Zustand / Neustart | `./deploy/install-dashboard-user.sh --status` bzw. `systemctl --user restart challenge-e-dashboard` |
+| Viewer-Log | `journalctl --user -u challenge-e-dashboard -n 50` |
 
 Was **nicht** von Hand geht: `scripts/create-release.sh` (Tag + Release-Seite) braucht
 `CI_API_V4_URL`, `CI_PROJECT_ID` und `CI_JOB_TOKEN` — das läuft nur in einer Pipeline.
