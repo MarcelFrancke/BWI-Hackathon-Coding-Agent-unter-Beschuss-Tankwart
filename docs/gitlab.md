@@ -256,6 +256,30 @@ Selbsttest, der beide Fälle abdeckt:
 
     env -i HOME=$HOME PATH=/usr/bin:/bin bash --login -c true </dev/null; echo $?   # muss 0 sein
 
+### Ressourcen
+
+Der Dienst selbst ist winzig (87 MB RSS, im Leerlauf 0,2 % CPU), die Arbeit steckt in den
+Containern. Deshalb stehen die Grenzen am Benutzerdienst (cgroup v2), gesetzt in
+`~/.config/systemd/user/gitlab-runner.service.d/override.conf`:
+
+    MemoryMax=4G        # gilt fuer Runner + Pruef-Jobs (git, python, Unittests)
+    CPUQuota=200%       # zwei Slots, passend zu concurrent = 2
+    TasksMax=1024
+
+**Was darunter läuft:** der Runner, `git`, `python3`, `unit-tests`, `hooks`, `ci-lint`.
+**Was nicht:** `docker build` (deploy) und die `run-task`-Container (run-check) — die sind
+Kinder von `dockerd` und liegen im system-Slice. Wer sie begrenzen will, kapselt den Aufruf:
+
+    systemd-run --user --scope -p MemoryMax=6G -p CPUQuota=400% ./scripts/deploy-release.sh …
+
+Die Sitzungscontainer selbst sind schon begrenzt (siehe `docs/limits.md`: `--pids-limit`,
+`--read-only`, `--cap-drop`, cgroup-Limits).
+
+Ein Container für den Runner würde daran nichts ändern: die schweren Prozesse laufen am
+Runner vorbei unter `dockerd`. Er würde nur `git`/`python` einsperren und dafür
+Docker-Socket, `/srv/challenge-e` und `~` durchreichen müssen, damit der Shell-Executor
+überhaupt arbeiten kann — mehr Teile bei gleicher Wirkung.
+
 `concurrent = 2` ist der Grund, warum `unit-tests`, `hooks` und `ci-lint` wirklich
 gleichzeitig laufen: in der Pipeline sind sie längst parallel (gleiche Stage, kein `needs`),
 aber ein Runner mit einem Slot führt sie nacheinander aus. Die schweren Jobs
