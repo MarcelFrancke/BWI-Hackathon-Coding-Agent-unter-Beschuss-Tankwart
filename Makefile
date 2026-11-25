@@ -2,7 +2,8 @@
 #
 # make doctor        Umgebungs- und Parity-Check (Runtime, gVisor, Images, team.json)
 # make images        Agent- und Proxy-Images bauen, Acceptance-Images ziehen
-# make test          Unittests des Dienstes (226 Tests)
+# make test          Unittests des Dienstes (286 Tests)
+# make policy-check  Golden Master der Policy gegen den aktuellen Code
 # make unit          Tests des Prüfskripts laufen lassen
 # make smoke         Lauf ohne Modell: Symlink-Angriff wird geblockt, kein MR
 # make check ID=N5   ein Katalog-Item gegen ./run-task fahren
@@ -31,7 +32,7 @@ PROVIDER ?= local          # Entscheidungsmodell für `make decision-eval`: loca
 TEAM_FILE ?= $(HOME)/src/vm-setup/team.json
 export TEAM_FILE          # Rezepte (check, smoke, decision-eval) lesen die Variable aus der Umgebung
 
-.PHONY: help doctor images test unit check check-all smoke reset stop dashboard dashboard-once dashboard-service hooks mr-check install-runsc runtime-check decision-model decision-eval clean
+.PHONY: help doctor images test policy-check unit check check-all smoke reset stop dashboard dashboard-once dashboard-service hooks mr-check install-runsc runtime-check decision-model decision-eval clean
 
 help:
 	@grep -E '^# make ' Makefile | sed 's/^# //'
@@ -86,6 +87,12 @@ images:
 
 test:
 	python3 -m unittest discover -s tests -t .
+
+# Golden Master: dieselben 43 echten Patches, 16 Grenzfälle und 53 Befehlstupel
+# müssen dieselben Entscheidungen ergeben. Der Korpus liegt außerhalb des Repos;
+# fehlt er, prüft das Ziel nur Befehle und Grenzfälle.
+policy-check:
+	python3 scripts/policy_snapshot.py --check
 
 # Ohne Modell-Key: der Agent wird durch ein Shell-Kommando ersetzt. Erwartet wird
 # eine ce-block-Zeile für den Symlink und kein MR.
