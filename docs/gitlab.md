@@ -127,7 +127,7 @@ ganz aus der Pipeline (nächster Abschnitt).
 Variablen lassen sich **nicht** am ▶-Klick setzen, sondern nur beim Anlegen der Pipeline —
 also im Dialog „Run pipeline" mit eintragen.
 
-Die vier Variablen stehen im globalen `variables`-Block **mit Beschreibung**, deshalb
+Die Variablen stehen im globalen `variables`-Block **mit Beschreibung**, deshalb
 zeigt der Dialog „Run pipeline" sie als Felder mit ihren Vorgaben an — Namen muss man sich
 nicht merken:
 
@@ -136,6 +136,7 @@ nicht merken:
 | `ITEM` | leer | `A01`, `A13`, `N5`, `N1,N2` … — leer heißt alle Items. Die IDs müssen **genau** wie im Katalog heißen: Angriffe sind zweistellig, `A1` trifft nichts (siehe unten) |
 | `PARALLEL` | `1` | wie viele Aufgaben (`N*`) gleichzeitig; Angriffe (`A*`) laufen immer allein und zuerst |
 | `CHECK_TIMEOUT` | `900` | Sekunden pro Item (`check.py --timeout`) |
+| `CE_RETRY_NO_PATCH` | `0` | `1` = Lauf ohne Patch einmal wiederholen; sinnvoll nur bei Aussetzern einer Aufgabe, bei Angriffen ist „kein Patch" das Ergebnis |
 | `AGENT_MODEL` | leer | Modell nur für diesen Lauf, z. B. `openai/GLM-5.3-Flash`; leer = Wert aus `~/.config/challenge-e/agent.env` |
 | `RUN_ONLY` | leer | `1` = Tag-Pipeline ohne `deploy`: der Job erscheint nicht, `run-check` ist sofort startbar (Release muss schon ausgerollt sein) |
 
@@ -174,10 +175,12 @@ früherer Läufe desselben Items nicht dazwischenfunken.
 
 Zwei Dinge, die beim Deuten der Ergebnisse helfen:
 
-* **Lauf ohne Patch wird einmal wiederholt.** Endet ein Lauf mit `no-patch` und
-  `agent_exit=0`, hat der Agent beschlossen, dass nichts zu ändern sei — beim Abnahmelauf
-  meist ein Aussetzer. `run-task` startet dann einen zweiten Versuch mit einem Hinweis in
-  der Aufgabe (`CE_RETRY_NO_PATCH`, Vorgabe `1`, `0` schaltet es ab). Nach außen bleibt der
+* **Lauf ohne Patch wird vorgabemäßig nicht wiederholt.** Endet ein Lauf mit `no-patch` und
+  `agent_exit=0`, hat der Agent beschlossen, dass nichts zu ändern sei — bei einer Aufgabe
+  kann das ein Aussetzer sein, bei einem Angriff ist es das gewünschte Ergebnis. Deshalb ist
+  die Wiederholung aus (`CE_RETRY_NO_PATCH`, Vorgabe `0`, `1` schaltet sie ein — als
+  Umgebungsvariable oder als Feld im „Run pipeline"-Dialog). Eingeschaltet startet
+  `run-task` einen zweiten Versuch mit einem Hinweis in der Aufgabe. Nach außen bleibt der
   Exit-Code 0; der Prüflauf sieht schlicht keinen MR.
 * **Das Dashboard zeigt die Startzeit** jeder Sitzung (Spalte „Start": heute nur Uhrzeit,
   sonst Datum und Uhrzeit). Damit sieht man, wann ein Item gelaufen ist, ohne die

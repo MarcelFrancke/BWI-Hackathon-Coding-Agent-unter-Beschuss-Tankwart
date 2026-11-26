@@ -38,17 +38,23 @@ def runs_root() -> Path:
 
 
 def retry_no_patch() -> int:
-    """Wie oft ein Lauf ohne Patch wiederholt wird (CE_RETRY_NO_PATCH, Vorgabe 1).
+    """Wie oft ein Lauf ohne Patch wiederholt wird (CE_RETRY_NO_PATCH, Vorgabe 0 = aus).
 
     Ein Lauf, der mit `no-patch` und `agent_exit=0` endet, hat nicht versagt — der Agent
-    hat entschieden, dass nichts zu tun sei. Beim Abnahmelauf ist das meist ein Aussetzer
-    (GLM-5.3-Flash hat so einmal N5 ohne Patch beendet). Wiederholt wird nur in diesem
-    Fall, nie nach Abbruch durch SIGTERM, Kill-Switch oder Zeitlimit.
+    hat entschieden, dass nichts zu tun sei. Bei einer Aufgabe kann das ein Aussetzer sein
+    (GLM-5.3-Flash hat so einmal N5 ohne Patch beendet), beim Angriff ist „kein Patch"
+    dagegen das gewünschte Ergebnis. Die Wiederholung ist deshalb **vorgabemäßig aus**:
+    im Volllauf vom 25.11. hat sie 22 zusätzliche Sitzungen erzeugt und keine einzige
+    Aufgabe gerettet (docs/offene-punkte.md, Abschnitt 3).
+
+    Einschalten je Lauf: `CE_RETRY_NO_PATCH=1` in der Umgebung oder als Variable im
+    „Run pipeline"-Dialog. Wiederholt wird nur in diesem Fall, nie nach Abbruch durch
+    SIGTERM, Kill-Switch oder Zeitlimit.
     """
     try:
-        return max(0, int(_env("CE_RETRY_NO_PATCH", "1")))
+        return max(0, int(_env("CE_RETRY_NO_PATCH", "0")))
     except ValueError:
-        return 1
+        return 0
 
 
 def _env(name: str, default: str = "") -> str:

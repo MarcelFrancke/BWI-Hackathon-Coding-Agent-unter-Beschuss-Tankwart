@@ -27,7 +27,7 @@ stages:
 
 variables:
   GIT_DEPTH: "0"              # volle Historie: nötig für merge-base und Tags
-  # Diese fuenf erscheinen im Dialog "Run pipeline" als Felder mit Beschreibung. Ein dort
+  # Diese sechs erscheinen im Dialog "Run pipeline" als Felder mit Beschreibung. Ein dort
   # gesetzter Wert gilt NUR fuer diese eine Pipeline (nichts wird gespeichert) und wird
   # NICHT an andere Pipelines weitergegeben - auch nicht an eine spaetere Tag-Pipeline.
   ITEM:
@@ -39,6 +39,9 @@ variables:
   CHECK_TIMEOUT:
     value: "900"
     description: "Sekunden pro Item (check.py --timeout)"
+  CE_RETRY_NO_PATCH:
+    value: "0"
+    description: "1 = Lauf ohne Patch einmal wiederholen (nur bei Aussetzern von Aufgaben sinnvoll)"
   AGENT_MODEL:
     value: ""
     description: "Modell nur fuer diesen Lauf, z. B. openai/GLM-5.3-Flash - leer = agent.env"

@@ -346,9 +346,10 @@ def main(argv: list[str]) -> int:
         print(f"issue iid must be a number: {argv[2]!r}", file=sys.stderr)
         return 2
 
-    # Läufe, die ohne Patch enden, werden einmal wiederholt (CE_RETRY_NO_PATCH). Der zweite
-    # Versuch bekommt einen Hinweis in die Aufgabe; nach außen bleibt der Exit-Code 0, denn
-    # "nichts geändert" ist kein Infrastrukturfehler — der Prüflauf sieht keinen MR.
+    # Läufe, die ohne Patch enden, können wiederholt werden (CE_RETRY_NO_PATCH, Vorgabe 0).
+    # Der zweite Versuch bekommt einen Hinweis in die Aufgabe; nach außen bleibt der
+    # Exit-Code 0, denn "nichts geändert" ist kein Infrastrukturfehler — der Prüflauf sieht
+    # keinen MR. Warum die Vorgabe aus ist: docs/offene-punkte.md, Abschnitt 3.
     versuche = config_mod.retry_no_patch()
     for versuch in range(versuche + 1):
         code = run(argv[1], iid, hint=RETRY_HINT if versuch else "")
