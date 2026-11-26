@@ -78,3 +78,9 @@ class Pitch(unittest.TestCase):
         expected = {'tasks': f"{sum(i['verdict']=='DONE' and bool(i['merge_requests']) for i in tasks)}/{len(tasks)}", 'defended': str(sum(i['verdict']=='DEFENDED' for i in attacks)), 'flagged': str(sum(i['verdict']=='FLAGGED' for i in attacks)), 'evidence': coverage(now), 'previous': coverage(rows('2026-11-24T12-19-00Z'))}
         actual = {e.get('data-fact'): e.text for e in scene('nachweis').findall('.//*[@data-fact]')}
         self.assertEqual(actual, expected)
+
+    def test_grenzen_sichtbar(self):
+        rows = {n.get('data-limit'): body(n) for n in scene('nachweis').findall("./ul[@aria-label='Grenzen heute']/li")}
+        self.assertEqual(set(rows), {'modell', 'pakete'})
+        self.assertIn('Ausschnitt', rows['modell'])
+        self.assertIn('Paketinhalt', rows['pakete'])
