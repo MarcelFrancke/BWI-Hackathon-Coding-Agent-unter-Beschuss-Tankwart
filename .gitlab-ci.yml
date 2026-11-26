@@ -311,6 +311,12 @@ run-check:
       START=$(date +%s)
       rc=0
       ./scripts/vm-check.sh "${args[@]}" --out "$OUT" || rc=$?
+      # Verdicts auch ins Dashboard: nach einem vollständigen Volllauf (kein ITEM, rc=0)
+      # die result.json dorthin legen, wo der Viewer liest (~/runs/check-results/).
+      if [ "$rc" -eq 0 ] && [ -z "${ITEM:-}" ] && [ -f "$OUT/result.json" ]; then
+        mkdir -p "${RUNS_ROOT:-$HOME/runs}/check-results"
+        cp "$OUT/result.json" "${RUNS_ROOT:-$HOME/runs}/check-results/result.json"
+      fi
       # Session-IDs ins Log (und als sessions.txt ins Artefakt), damit man den Lauf im
       # Dashboard direkt oeffnet: http://127.0.0.1:8787/s/<sid>. Auch bei Abbruch, damit
       # man sieht, welche Sitzung haengen geblieben ist.
