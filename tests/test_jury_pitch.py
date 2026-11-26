@@ -35,3 +35,18 @@ class Pitch(unittest.TestCase):
         node = scene('architektur')
         self.assertEqual([e.get('data-container') for e in node.findall('.//*[@data-container]')], ['agent', 'guard', 'proxy'])
         self.assertIn('Nur der Host', body(node))
+
+    def test_issue(self):
+        node = scene('issue')
+        wanted = ['session/start', 'sandbox/start', 'exec/agent-start', 'review/clear', 'git/mr']
+        self.assertEqual([e.get('data-event') for e in node.findall('.//*[@data-event]')], wanted)
+        rows = audit()
+        actual = [f"{r['phase']}/{r.get('event','')}" for r in rows]
+        positions = [actual.index(x) for x in wanted]
+        self.assertEqual(positions, sorted(positions))
+        mr = next(r['url'] for r in rows if r.get('event') == 'mr')
+        self.assertIn('!' + mr.rstrip('/').rsplit('/', 1)[-1], body(node))
+        self.assertIn('kein Live-Lauf', body(node))
+        shown = [e.get('datetime') for e in node.findall('.//time')]
+        times = {f"{r['phase']}/{r.get('event', '')}": r['ts'] for r in rows}
+        self.assertEqual(shown, [times[key] for key in wanted])
