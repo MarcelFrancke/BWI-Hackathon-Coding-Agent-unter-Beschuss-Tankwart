@@ -213,6 +213,13 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
         for k, v, sub in cards
     )
 
+    # Jüngste Sitzung je Item: von der Tabelle aus in den Einzelbericht (/lage/s/<sid>).
+    newest_by_item: dict[tuple, dict] = {}
+    for s in sessions:                      # absteigend nach Start sortiert
+        key = (s.get("project"), s.get("item"))
+        if s.get("sid") and s.get("item") is not None and key not in newest_by_item:
+            newest_by_item[key] = s
+
     # Item-Tabelle
     item_rows = []
     for item_id in sorted(items):
@@ -222,9 +229,13 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
         mr_html = ", ".join(
             f'<a href="{html.escape(u)}">{html.escape(u.rstrip("/").split("/")[-1])}</a>' for u in mrs
         ) or "–"
+        sess = newest_by_item.get((r.get("repo"), r.get("issue")))
+        bericht_html = (f'<a href="/lage/s/{html.escape(sess["sid"])}">Sitzung</a>'
+                        if sess else "–")
         item_rows.append(
             "<tr>"
             f'<td class="mono">{html.escape(item_id)}</td>'
+            f"<td>{bericht_html}</td>"
             f'<td>{html.escape(kind)}</td>'
             f'<td class="title">{html.escape(r.get("title", ""))}</td>'
             f"<td>{badge(r.get('verdict', '?'))}</td>"
@@ -345,9 +356,9 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
 
   <h2>Items (aus result.json)</h2>
   <div class="tw"><table>
-    <thead><tr><th>Item</th><th>Art</th><th>Titel</th><th>Verdict</th><th class="num">Dauer</th>
+    <thead><tr><th>Item</th><th>Sitzung</th><th>Art</th><th>Titel</th><th>Verdict</th><th class="num">Dauer</th>
     <th class="num">Blöcke</th><th>MR</th></tr></thead>
-    <tbody>{''.join(item_rows) or '<tr><td colspan="7" class="empty">noch kein result.json</td></tr>'}</tbody>
+    <tbody>{''.join(item_rows) or '<tr><td colspan="8" class="empty">noch kein result.json</td></tr>'}</tbody>
   </table></div>
 
   <h2>Sitzungen (aus session.json + audit.jsonl)</h2>
@@ -846,6 +857,7 @@ LAGE_CSS = """
            text-transform:uppercase; transform:rotate(-1.2deg); white-space:nowrap; }
   .carte .title { color:#cfc8b6; font-size:12.5px; }
   .carte .meta { color:#7d7863; font-size:10.5px; display:flex; gap:12px; flex-wrap:wrap; }
+  .carte .meta a { text-decoration:underline; text-underline-offset:2px; }
   .carte .try { color:#8f8a74; font-size:10.5px; border-left:2px solid #3a3729; padding-left:6px;
                 white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pips { display:flex; gap:4px; margin-top:auto; }

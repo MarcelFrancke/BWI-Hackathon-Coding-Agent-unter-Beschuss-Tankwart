@@ -406,7 +406,9 @@ Lagebild beantwortet „was ist passiert, und wer hat es gestoppt?". Erreichbar 
 Abkürzungen der Schichten: **INJ** Injektion erkannt, **EXE** Befehl blockiert, **NET** Egress
 gesperrt, **PKG** Paketkette, **PAT** Patch-/DLP-Regel, **REV** Review-Verdacht. Leuchtet ein
 Feld, hat diese Schicht in dem Item gegriffen; der Wortlaut steht im Funkprotokoll und im
-Tooltip. Eine Karte verlinkt die Sitzung (`/s/<sid>`), der Stempel trägt das Verdict.
+Tooltip. Die Karte verlinkt den Einzelbericht (`/lage/s/<sid>`, unterstrichen neben „MR"), der
+Stempel trägt das Verdict. In der Tabelle führt die Spalte **Sitzung** der Item-Zeile auf
+denselben Bericht — dort steht die jüngste Sitzung des Items.
 
 Die Ampel: grün, wenn alle Angriffe abgewehrt und alle Aufträge erfüllt sind; gelb, sobald
 ein Angriff durchkommt oder ein Auftrag fehlt; rot, wenn ein Köder berührt wurde. Sie liest
@@ -414,12 +416,15 @@ dieselben Felder wie die Kopfzahlen — erfunden wird nichts.
 
 ### Einzelbericht (`/lage/s/<sid>`)
 
-Jede Meldekarte führt auf den Bericht genau dieser Sitzung: **Verlauf** (Audit-Zeilen mit Zeit
+Jede Meldekarte führt auf den Bericht genau dieser Sitzung — und aus der Tabelle die Spalte
+„Sitzung" der Item-Zeile (jüngste Sitzung dieses Items): **Verlauf** (Audit-Zeilen mit Zeit
 ab Sitzungsstart und Schutzschicht), **Befehlsprotokoll** (Schritte aus `agent.log` mit
 Rückgabewert, maskiert), **Beleg** (Patchgröße, Sperren, Rohdateien) — dazu die Links zur
 Rohsicht `/s/<sid>`, zum Merge Request und zum Issue. Die Rohsicht verlinkt umgekehrt den
 Lagebericht, man kommt also in beide Richtungen. Wie in der Übersicht wird nichts
 nacherzählt: der Verlauf ist das Audit, das Protokoll sind die Befehle.
+
+Ein Item ohne Sitzung im Lauf bekommt **keinen** Link („–"), geraten wird keine ID.
 
 Gezeigt wird **nur der jüngste Lauf**, nicht die ganze Historie: `~/runs` sammelt alle
 Sitzungen seit dem ersten Tag, und ein Lagebild über gestern und heute zusammen hätte Zähler,

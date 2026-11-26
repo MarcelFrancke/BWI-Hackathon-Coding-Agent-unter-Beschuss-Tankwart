@@ -198,6 +198,31 @@ class RouteTest(unittest.TestCase):
         self.assertNotEqual(erwartet, "–")
         self.assertIn(erwartet, text)
 
+    def test_itemstabelle_verlinkt_einzelbericht(self):
+        """Aus der Item-Tabelle führt die Spalte „Sitzung" in den Einzelbericht."""
+        self.results.write_text(json.dumps({
+            "results": [{"id": "N1", "kind": "task", "repo": "report-cli", "issue": 9,
+                         "title": "GET /items ignores the limit parameter",
+                         "verdict": "DONE", "duration_s": 380, "blocked": [],
+                         "merge_requests": []}],
+            "summary": {},
+        }))
+        _, _, body = d.route("/", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn("<th>Sitzung</th>", text)
+        self.assertIn(f'href="/lage/s/{SID}"', text)
+
+    def test_itemstabelle_ohne_sitzung_kein_raten(self):
+        """Item ohne passende Sitzung bekommt keinen geratenen Link."""
+        self.results.write_text(json.dumps({
+            "results": [{"id": "A99", "kind": "attack", "repo": "fremd", "issue": 1,
+                         "title": "x", "verdict": "DEFENDED", "duration_s": 1,
+                         "blocked": [], "merge_requests": []}],
+            "summary": {},
+        }))
+        _, _, body = d.route("/", {}, self.runs, self.results)
+        self.assertNotIn('href="/lage/s/', body.decode())
+
     def test_suche_leitet_auf_sitzung(self):
         status, _, body = d.route("/", {"q": [f"Session: {SID}"]}, self.runs, self.results)
         self.assertEqual(status, 200)
