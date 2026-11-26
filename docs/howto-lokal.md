@@ -471,6 +471,16 @@ meist ein anderer Pfad als erwartet — `--runs`/`--results` überschreiben, sta
 „noch kein result.json" heißt nur: an diesem Pfad liegt keine Auswertung (z. B. vor dem
 ersten Prüflauf).
 
+`--once` schreibt nur die Übersicht (`/`). Ein Standbild des Lagebilds (oder eines
+Einzelberichts) kommt direkt aus den Funktionen — nützlich, wenn man gegen die echten Daten
+der Tankstelle schauen will, ohne den Dienst anzufassen:
+
+```sh
+python3 -c 'import sys; sys.path.insert(0, "scripts"); import dashboard as d
+from pathlib import Path; p = Path.home()/"runs"
+print(d.render_lage(p, p/"check-results"/"result.json"))' > lage.html
+```
+
 Von der VM aus: Tunnel **und** Startbefehl in einer Zeile (ein reines `ssh -N` startet
 keinen Befehl; der Tunnel stünde, auf der Gegenseite lauschte nichts):
 
