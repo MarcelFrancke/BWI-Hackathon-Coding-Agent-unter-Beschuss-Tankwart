@@ -11,6 +11,11 @@
 | `egress_proxy.py` | Proxy-Konfiguration, Allowlist, DNS | M5 |
 | `gitlab.py` | Issue holen, Branch pushen, MR anlegen, Label `suspicious` | M6 K3 |
 | `audit.py` | JSONL je Sitzung: Schritt, Kommando, Entscheidung, Grund | M7 |
+| `config.py` | Konfiguration aus Env: Defaults, Runs-Root, Review-Schalter | – |
+| `guard_server.py` | Entscheidungs-Server des Wrappers (TCP 9100 im Sitzungsnetz) | M3 |
+| `review.py` | Zweitmeinung zum Patch (Decision Model), Label `needs-review` | K3 |
+| `release.py` | `run-task --release <version>`, Image-Tags, `CE_RELEASE` | K6 |
+| `ses_stop.py` | Kill-Switch: `ses-stop <sid>`, Container und Netz weg, Audit `kill-switch` | K4 |
 
 Das Regelwerk ist seit dem Umbau dreigeteilt: `facts.py` zerlegt nur, `rules.py`
 urteilt nur, `policy_data.py` hält Namen und Muster. Eine neue Regel ist eine

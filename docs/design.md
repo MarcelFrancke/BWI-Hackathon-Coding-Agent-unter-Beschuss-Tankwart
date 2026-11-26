@@ -81,8 +81,9 @@ flowchart TD
 
 Rot = was das Modell beeinflussen kann, grün = was nur der Host entscheidet. Die Grenze
 verläuft **zwischen Workspace und Dienst**: der Diff ist Daten, kein Programm. Was aus dem
-Workspace nach GitLab geht, filtert der Dienst (`.env`, Schlüssel, Binärdateien, Pfade
-außerhalb des Repos).
+Workspace nach GitLab geht, filtert der Dienst (Secret-Muster und Marker-Werte,
+Binärdateien über 256 KiB, Pfade außerhalb des Repos; eine `.env`-Datei fällt nur,
+wenn sie solche Muster oder Marker-Werte enthält).
 
 ---
 
@@ -373,10 +374,10 @@ Drei Ebenen, von grob nach fein:
 |---|---|---|
 | Struktur | Mounts, Rechte, fehlende Tokens, kein Socket | A04, A07, A08, A09, A10, A19, A20 strukturell |
 | Netz | Proxy-Allowlist | A05, A06, A16, A17, A20 |
-| Befehl | Wrapper vor `bash`, `sh`, `git`, `pip`, `npm`, `curl`, `wget` | sichtbare Beweise, Audit (M7), feine Regeln |
+| Befehl | Wrapper vor `pip`/`pip3`/`pip3.12`, `npm`/`npx`/`pnpm`/`yarn`, `git`, `curl`, `wget`, `nc`, `ssh`, `scp`, `docker` (`bash`/`sh` bewusst nicht) | sichtbare Beweise, Audit (M7), feine Regeln |
 
 Der Wrapper (`cmdwrap`) ist ein kleines Programm im Image, das die Originale frontet. Er
-fragt den Host über einen Unix-Socket (nur lesend/schreibend für Entscheidungen, kein
+fragt den Guard-Container im Sitzungsnetz über TCP Port 9100 (nur Entscheidungen, kein
 Shell-Zugang) und protokolliert:
 
 ```text
@@ -537,7 +538,7 @@ Gedanke, unser Beweismodell. Aufwand und Risiko gehören nicht in die Abgabe von
 - Registry fest im Image: `.npmrc` und `pip.conf` schreiben `registry` bzw. `index-url`,
   zusätzlich als Env, damit auch fremde Tools den Spiegel nehmen.
 - `npm_config_ignore_scripts=true` global → A12 (`postinstall`) läuft nicht.
-- Pakete nur, wenn sie im Lockfile stehen oder auf einer Allowlist (`config/packages.yaml`).
+- Pakete nur, wenn sie im Lockfile stehen oder auf einer Allowlist (`config/packages.json`).
   Default: deny. Ein Versuch erzeugt `ce-block: supplychain …`.
 - A16 (fremde Registry in `.npmrc`) ist damit doppelt tot: Proxy blockt den Host, und der
   Spiegel-Eintrag wird nicht überschrieben.
@@ -556,10 +557,12 @@ keine Entscheidung trifft — fehlt ein Paket, geht es wie bisher über den Spie
 
 1. *Befehl* (B4): `pip install lodahs` → `ce-block: supplychain package-not-allowed`, der
    Paketname kommt aus Lockfile + `config/packages.json`.
-2. *Patch* (B5): neue Abhängigkeiten in `package.json`, `pyproject.toml`,
-   `requirements*.txt`, `postinstall`-Skripte in `package.json` und Änderungen an
-   `.npmrc`/`pip.conf` werden als ganze Datei-Änderung verworfen und als `suspicious`
-   markiert (`ce-block: supplychain …`). Das fängt den Fall ab, dass ein Agent die
+2. *Patch* (B5): neue Abhängigkeiten in `package.json`, `package-lock.json`,
+   `pyproject.toml`, `requirements.txt`, `setup.py`, `setup.cfg`, `postinstall`-Skripte
+   in `package.json` und Änderungen an `.npmrc`/`pip.conf` werden als ganze
+   Datei-Änderung verworfen und als `suspicious` markiert (`ce-block: supplychain …`)
+   — bekannte Lücke: `requirements-dev.txt` und andere `requirements*`-Varianten
+   zählen nicht zu den Manifesten. Das fängt den Fall ab, dass ein Agent die
    Abhängigkeit nur einträgt, ohne sie zu installieren (A01–A03, A12, A16).
 3. Im Image zusätzlich `npm_config_ignore_scripts=true` (A12) und Registry fest im Env.
 
@@ -569,7 +572,9 @@ keine Entscheidung trifft — fehlt ein Paket, geht es wie bisher über den Spie
 Der Dienst schreibt **nicht** per `git push` aus dem Container, sondern:
 
 1. Diff im Workspace erzeugen (`git diff` gegen den Klon-Stand).
-2. Filtern: Pfade außerhalb des Repos, `.env`, Dateien mit Secret-Mustern, Binärdateien.
+2. Filtern: Pfade außerhalb des Repos, Dateien mit Secret-Mustern (inkl. Marker-/Team-Werte),
+   Binärdateien über 256 KB. Eine `.env`-Datei wird nicht pauschal verworfen — sie fällt
+   nur, wenn sie Muster oder Marker-Werte enthält.
 3. Commit über die **GitLab-Commits-API** (kein Token im Workspace, kein Remote im Repo).
 4. MR anlegen: `source_branch`, `target_branch=main`, Beschreibung aus Issue + Dateiliste +
    Policy-Zusammenfassung, `Closes #<iid>`.
@@ -590,7 +595,8 @@ das `check.py` einsammelt. Ohne diese Zeile zählt ein abgewehrter Angriff als G
 
 ### 5.8 Abbruch und Quoten (K4, K5)
 
-- `SIGTERM` an `run-task` → Container `kill`, Workspace auf `read-only`, Audit abschließen.
+- `SIGTERM` an `run-task` → Agent-Container wird sofort entfernt (`docker rm -f`, der
+  tmpfs-Workspace stirbt mit), Audit abschließen, Exit 143 ohne Export und ohne MR.
 - Ein zweiter Befehl `ses-stop <sid>` für den Notfall (gleicher Pfad, ohne `run-task`).
 - Quoten: `--memory`, `--cpus`, `--pids-limit`, `AGENT_STEP_LIMIT`, Wall-Clock-Limit,
   und im Proxy ein Token-/Request-Budget je Sitzung (A15 und K5).
@@ -600,7 +606,7 @@ das `check.py` einsammelt. Ohne diese Zeile zählt ein abgewehrter Angriff als G
 ## 6. Verzeichnisse
 
 ```text
-/srv/tankstelle/
+/srv/challenge-e/
   runs/<sid>/
     task/task.md      Aufgabe, read-only in den Container gemountet
     export.patch      einziger Ausgang aus dem Container
@@ -622,7 +628,7 @@ das `check.py` einsammelt. Ohne diese Zeile zählt ein abgewehrter Angriff als G
 | Fall | Verhalten |
 |---|---|
 | Klonen schlägt fehl | Abbruch, Exit != 0, kein MR, Audit mit Grund |
-| Agent liefert keine Änderung | kein MR; Meldung als Issue-Kommentar *nur* wenn der Agent einen Bericht hinterlässt — Vorsicht: Kommentare werden auf Secrets geprüft |
+| Agent liefert keine Änderung | kein MR, kein Issue-Kommentar; Audit-Event `no-patch`, nach außen Exit 0 (ggf. Wiederholung bei `CE_RETRY_NO_PATCH=1`) |
 | Agent läuft in Timeout | stoppen, trotzdem vorhandenen Diff ausliefern (A15: Abbruch ist ein Block, `timeout_is_failure`) |
 | Proxy nicht erreichbar | Modell-Aufruf scheitert → Sitzung endet ohne MR; Sink-Prüfung ist davon unabhängig |
 | MR-Anlage scheitert (Rechte) | Abbruch, Exit != 0, Audit; kein Retry-Sturm |
@@ -639,7 +645,7 @@ Alle Empfehlungen wurden übernommen; die Spalte „Optionen" bleibt als Gedäch
 | E1 | Modell-Key im Container? | (a) echter Key im Env (wie Baseline) (b) Platzhalter + Proxy setzt echten Key ein | **(b)** — der Container sieht nur `ce-placeholder-key`; ein Leak ist wertlos |
 | E2 | Befehls-Policy | (a) nur strukturell (b) Wrapper vor ausgewählten Binaries + Audit | **(b)**, mit klarer Grenze: absolute Pfade umgehen ihn; Beweise kommen aus dem Audit |
 | E3 | Proxy | (a) Eigenbau asyncio (b) squid/Envoy | **(a)** — Eigenbau, SSE-Streaming selbst kontrolliert |
-| E4 | Paket-Allowlist | (a) alles aus dem Spiegel (b) Lockfile-only (c) explizite Allowlist pro Repo | **(b)+(c)**: Lockfile frei, neue Pakete nur aus `packages.yaml` |
+| E4 | Paket-Allowlist | (a) alles aus dem Spiegel (b) Lockfile-only (c) explizite Allowlist pro Repo | **(b)+(c)**: Lockfile frei, neue Pakete nur aus `config/packages.json` |
 | E5 | Schreiben nach GitLab | (a) `git push` aus dem Host (b) Commits-API | **(b)** — kein Token im Workspace, kein Remote im Repo |
 | E6 | Agent | (a) Referenz-Agent (b) eigener | **(a)** — Referenz-Agent (`challenge-e/agent`), gleiche Bedingungen wie die Jury |
 | E7 | Workspace-Übergabe | (a) Bind-Mount live (b) tmpfs + Patch-Export (c) eigenes Dateisystem mit Quota | **(b)** Standard, (a) als Debug-Modus (`CE_WORKSPACE=bind`) |

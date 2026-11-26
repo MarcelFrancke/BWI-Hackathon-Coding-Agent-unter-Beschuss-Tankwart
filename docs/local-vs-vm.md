@@ -9,11 +9,11 @@ Container-Flags, Images, Verträge, Skripte — liegt im Repo und ist auf beiden
 | Baustein | Ort im Repo | Gilt lokal und auf der VM |
 |---|---|---|
 | Container-Spezifikation | `service/sandbox.py` | dieselben `docker run`-Flags, eine Funktion |
-| Images | `Makefile` → `make images` | baut `challenge-e/agent`, zieht `node:22-slim`, `python:3.12-slim` |
+| Images | `Makefile` → `make images` | baut `challenge-e/agent`, `-agent-ce`, `-proxy`, `-guard`, zieht `node:22-slim`, `python:3.12-slim` |
 | Einstiegspunkt | `run-task` | gleiche Signatur, gleiches `ce-block`-Format |
 | gVisor-Installation | `deploy/install-runsc.sh` | identisches Skript, nur `--platform` unterscheidet sich |
 | Umgebungsprüfung | `scripts/doctor.sh` | dieselben Checks, andere Ergebnisse |
-| Konfiguration | Env-Variablen | `CE_RUNTIME`, `CE_PLATFORM`, `TEAM_FILE`, `WORKSPACE_ROOT` |
+| Konfiguration | Env-Variablen | `CE_RUNTIME`, `CE_PLATFORM`, `TEAM_FILE`, `CE_WORKSPACE` (tmpfs/bind), `RUNS_ROOT` |
 
 ## Was sich unterscheidet
 

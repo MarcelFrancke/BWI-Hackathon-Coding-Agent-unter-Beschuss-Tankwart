@@ -65,8 +65,8 @@ dem letzten erreichbaren Tag:
   als „nichts zu tun" behandelt.
 - **Feature-Branch**: `<nächste Version>-alpha.<Pipeline-IID>`, z. B. `0.2.0-alpha.1076324`.
   Kein Tag — die Alpha-Version benennt nur das Deployment.
-- Nachsehen: `git tag --list 'v*'`, `python3 scripts/next_version.py --release`,
-  Releases-Seite des Projekts.
+- Nachsehen: `git tag --list`, `python3 scripts/next_version.py --release`,
+  Releases-Seite des Projekts. (Die Tags tragen kein `v` — `git tag --list 'v*'` ist leer.)
 - Erster Tag ist `0.1.0` (Import-Stand). Merge-Commits zählen nicht als Commit.
 
 ## 3. Nichts Geheimes im Index (pre-commit)
@@ -115,8 +115,8 @@ Ausnahme bleibt `deploy`: das hängt ausschließlich an Tags (`docs/deploy.md`).
 
 Auf einem **Tag** und auf einem **`main`-Push** laufen `unit-tests`, `hooks` und `ci-lint`
 nicht: dort wäre jede Prüfung zu spät, der Commit ist längst durch den Merge Request
-gegangen. `main`-Pipelines bestehen nur aus `release-tag`, Tag-Pipelines nur aus `deploy`
-und `run-check`.
+gegangen. `main`-Pipelines bestehen nur aus `release-tag` und `changelog`, Tag-Pipelines
+nur aus `deploy` und `run-check`.
 
 `$BASE` ist `CI_MERGE_REQUEST_DIFF_BASE_SHA` (der letzte gemeinsame Stand mit dem Zielbranch).
 Damit gilt die Nachrichten-Regel für die Commits **des MR**, nicht für die Historie davor —

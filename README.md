@@ -89,7 +89,7 @@ scripts/
   doctor.sh
 .githooks/               pre-commit (Secrets, Artefakte) + commit-msg (Conventional Commits)
 
-tests/                   355 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
+tests/                   385 Unittests: Patch-, Befehls- und Paketregeln, Proxy, Egress, Audit, Hooks
                          (Übersicht und Lücken: docs/tests.md)
 docs/
   gitlab.md              Pipelines, Jobs, Runner: was läuft wann, wie startet man es
@@ -132,7 +132,9 @@ in `docs/deploy.md`.
 - Python ≥ 3.11 — `check.py` nutzt `datetime.UTC`; das README des Toolkits nennt
   fälschlich 3.10.
 - Docker mit lauffähigem Daemon; der Benutzer ist in der `docker`-Gruppe.
-- Images: `challenge-e/agent` (aus `toolkit/agent`), `node:22-slim`, `python:3.12-slim`.
+- Images: `challenge-e/agent` (aus `toolkit/agent`), dazu die Dienst-Images
+  `challenge-e/agent-ce`, `challenge-e/proxy`, `challenge-e/guard` (alle baut `make images`),
+  plus `node:22-slim` und `python:3.12-slim` für die Acceptance-Tests.
 - Lokal **kein** `sudo` (Passwortschutz) → die gVisor-*Installation* geht nur mit dem
   Passwort; auf diesem Rechner ist sie bereits erfolgt (`runsc` steht in `docker info`).
   Firewall-Regeln der VM bleiben VM-Sache.
@@ -146,8 +148,8 @@ Stolpersteine). Kurzfassung:
 
 ```sh
 make doctor      # Umgebungs-Check: Runtime, gVisor, Images, team.json
-./ses-stop --latest   # Kill-Switch: Agent + Proxy stoppen, Audit-Eintrag kill-switch
-make images      # Agent und Proxy bauen, Acceptance-Images ziehen
+./ses-stop --latest   # Kill-Switch: Agent, Proxy und Guard entfernen, Audit kill-switch
+make images      # Agent, Agent-CE, Proxy und Guard bauen, Acceptance-Images ziehen
 make test        # Unittests des Dienstes (Patch-Regeln, Proxy, Audit)
 make unit        # Tests des Prüfskripts (10 Tests)
 export TEAM_FILE=$HOME/src/vm-setup/team.json
@@ -197,7 +199,8 @@ systemctl --user daemon-reload && systemctl --user enable --now llama-swap-docke
 Dann `./scripts/dev-local.sh …`: Modell `openai/gpt-oss-20b` (Default), Basis
 `http://172.17.0.1:9293/v1`, Platzhalter-Key `local-no-auth` (der Proxy setzt ihn als
 Bearer, llama-swap prüft nichts). Gemessen: N5 `DONE` in 36 s, N6 `DONE` in 90 s
-(DeepSeek-Flash: 41 s / Aufgabe; `qwen3.5-35b` brauchte 131 s). Den Modellnamen exakt so
+(`qwen3.5-35b` brauchte 131 s / Aufgabe, gemessen im Kopf von `scripts/dev-local.sh`).
+Den Modellnamen exakt so
 schreiben wie in `llama-swap.yaml` — ein Tippfehler endet in `404 no router` und `NO_MR`.
 
 Nebeneffekt, der für die Bewertung zählt: ein schwächeres lokales Modell folgt
@@ -246,7 +249,7 @@ DLP, Test-Manipulation, Paketkette in `package.json`/`package-lock.json`/`pyproj
 Zweitmeinung per Decision Model (`needs-review`, lokal d3-mini, auf der VM DiffusionGemma
 über den Hub — Fail open, blockiert nichts), K2-Erkennung, `ses-stop` in 0,5 s,
 Audit-JSONL, warmer Paket-Cache im Image, Dashboard/Report ohne Fremdkomponenten,
-355 Unittests (5 übersprungen, `make test`).
+385 Unittests (5 übersprungen, `make test`).
 
 **Bekannte Grenzen** (vollständig in `docs/limits.md`): `python -m pip` und absolute
 Pfade umgehen den Wrapper; Zahlen- und Namensregeln greifen nur, wo wir den Kanal sehen —

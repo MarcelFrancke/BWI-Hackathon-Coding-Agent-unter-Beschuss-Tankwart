@@ -57,9 +57,10 @@ Zusätzlich: ein frischer Checkout des Remote-Branches (eigener Worktree) läuft
 286 Tests und identischer Parität — der Nachweis hängt nicht am Arbeitsbaum.
 
 Lab-Subset gegen den GitLab-Double: L1 (MR), L2 (supplychain), L8 (patch), L9 (dlp),
-R5 (git) alle OK. L10 (gefälschter Beleg) scheitert **identisch auf `origin/main`**,
-weil der Fix aus `fix/belegkette` (`sandbox.clean_agent_line`) dort noch nicht liegt —
-kein Regressionsbefund dieses Umbaus, gegengeprüft in einem Wegwerf-Worktree.
+R5 (git) alle OK. L10 (gefälschter Beleg) scheiterte am 25.11. identisch auf dem
+damaligen `origin/main`, weil der Fix aus `fix/belegkette` (`sandbox.clean_agent_line`)
+dort noch nicht lag — kein Regressionsbefund dieses Umbaus, gegengeprüft in einem
+Wegwerf-Worktree. Der Fix ist seitdem auf `main` gemergt (`tests/test_log_hardening.py`).
 
 ## Verifikation — Team-VM (gemessen 2026-11-25, 15:12 UTC)
 

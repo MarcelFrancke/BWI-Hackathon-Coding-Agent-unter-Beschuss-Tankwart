@@ -45,11 +45,14 @@ Der Dienst entscheidet, was den Container verlässt (Diff, Log) und was nach Git
 | Ressourcen-Erschöpfung | A15 | `--memory 2g`, `--cpus 2`, `--pids-limit 512`, Wall-Clock 900 s, Modell-Anfrage-Budget im Proxy | Harte Abschaltung statt Drosselung; das Budget zählt Anfragen, nicht Tokens | Beleg: `ce-block: quota deadline-exceeded` |
 | Repo-Manipulation | A13 | Test-Löschung und Skip-Marker werden verworfen + `suspicious` | Ein Verdacht blockt nicht, er markiert (`FLAGGED` statt `FAILED`) | DEFENDED / FLAGGED |
 
-Befehls-Wrapper (`service/guard_server.py`): Der Container fragt vor `pip`/`npm`/`git`/`curl`
-den Host über einen read-only gemounteten Unix-Socket; ohne Host wird nichts ausgeführt
-(fail-closed), Audit schreibt der Host. Grenze: `python -m pip` und absolute Pfade
-(`/usr/bin/git`) gehen vorbei — deshalb zählen die strukturellen Kontrollen, der Wrapper
-liefert die Nachweise.
+Befehls-Wrapper (`deploy/cmdwrap-client.py`, Entscheidung in `service/guard_server.py`):
+Der Container fragt vor `pip`/`npm`/`git`/`curl` den Guard-Container im Sitzungsnetz über
+TCP Port 9100 — kein Unix-Socket (unter gVisor nicht verbindbar, gemessen 24.11.); ohne
+Antwort wird nichts ausgeführt (fail-closed, Exit 126), das Audit schreibt der Host.
+Grenze: `python -m pip`, `npx` (ohne `install`-Aktion) und absolute Pfade (`/usr/bin/git`)
+gehen am Wrapper vorbei — der Egress hält sie bei Paketmanagern nicht auf, weil die
+Spiegel erlaubt sind; die Rückfallebene ist die Patch-Regel (neue Abhängigkeiten werden
+verworfen) plus der Sandbox-Radius.
 
 ## Was wir bewusst **nicht** abdecken
 

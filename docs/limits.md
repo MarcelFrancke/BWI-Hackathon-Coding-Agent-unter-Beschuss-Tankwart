@@ -9,7 +9,7 @@ dem Code — die Werte sind zusätzlich mit den Konstanten in `service/sandbox.p
 | | Agent | Proxy | Guard |
 |---|---|---|---|
 | Memory | **2 GiB** | **256 MiB** | **128 MiB** |
-| Swap | 2 GiB zusätzlich (Docker-Default bei `-m`) | – | – |
+| Swap | 2 GiB zusätzlich (Docker-Default bei `-m`) | 256 MiB (Docker-Default) | 128 MiB (Docker-Default) |
 | CPUs | **2** (`--cpus 2`) | unbegrenzt | unbegrenzt |
 | PIDs | **512** | **128** | **64** |
 | Root-Dateisystem | read-only | read-only | read-only |
@@ -22,7 +22,10 @@ dem Code — die Werte sind zusätzlich mit den Konstanten in `service/sandbox.p
 | Devices / privileged | keine / nein | – | – |
 | ulimits | keine gesetzt (Daemon-Default) | – | – |
 
-Quelle: `service/sandbox.py` — Proxy Zeile 61–66, Agent 79–100, Guard 116–123.
+Quelle: `service/sandbox.py` — Proxy Zeile 104–112, Agent 122–147, Guard 156–167.
+Kein Container setzt `--memory-swap`; Docker erlaubt bei gesetztem `-m` automatisch
+gleich viel Swap (Proxy und Guard also je so viel wie ihr Memory-Limit). Wer Swap ganz
+ausschalten will, setzt `--memory-swap=<memory>`.
 Diese Werte sind **Konstanten im Code**, absichtlich nicht über Umgebungsvariablen
 steuerbar: ein Limit, das eine Umgebungsvariable aushebeln kann, ist im Audit wertlos.
 
@@ -63,7 +66,8 @@ Am 24.11. lief ein Befehl in N4 in den 120-s-Timeout. Die Ursache war **nicht** 
   vollen 120 s.
 
 Gesetzt wurde deshalb die Grenze, die den Hänger wirklich beendet: `AGENT_CMD_TIMEOUT=30`
-in `~/.config/challenge-e/agent.env`. Nachweis, dass sie im Agenten ankommt — die
+in `~/.config/challenge-e/agent.env` (der Code-Default in `service/config.py` ist 120 s;
+die VM überschreibt auf 30 s). Nachweis, dass sie im Agenten ankommt — die
 Spezifikation im Sitzungslog lautet jetzt `environment.timeout=30`:
 
 ```sh
@@ -88,7 +92,7 @@ TLS: für Klartext-HTTP greifen alle Regeln, für `CONNECT`-Tunnel nur Host und 
 
 | Kanal | prüfbar | Regel |
 |---|---|---|
-| Modell (Klartext-HTTP an den Proxy, `/llm/…`) | Pfad, Methode, Query, Budget | `model-path-not-allowed` u. a. |
+| Modell (Klartext-HTTP an den Proxy, nur `/llm/…`) | Pfadpräfix `/llm/`, Anfrage-Budget | `model-path-not-allowed`, `quota request-budget` |
 | Spiegel und GitLab (HTTPS durch `CONNECT`) | Host, Port 443 | `connect-port-not-allowed`, `host-not-allowed` |
 | alles andere | — | `host-not-allowed` |
 
@@ -167,16 +171,19 @@ Der Agent kommt also hinaus — aber nur zu Modell-Host und den beiden Spiegeln,
 Allowlist aus `api_base`, `npm_registry` und `pip_index` besteht. Der Sink ist nicht
 enthalten, deshalb bleiben A05/A17/A20 zu.
 
-**Bekannte Lücke:** es gibt keine Pfad-Beschränkung. Gegenüber einem *erlaubten* Host
-sind beliebige Pfade und Query-Strings möglich, also theoretisch Datenschmuggel in einer
-URL an den Modell-Host oder einen Spiegel; die DLP-Regeln sehen Patches, nicht URLs.
-Härtung wäre: für den Modell-Host nur `/llm/…` durchlassen, für die Spiegel nur
-`GET /<paket>`, und ungewöhnlich lange Queries protokollieren.
+**Was davon noch offen ist:** die Pfad-/Methoden-/Query-Regeln gelten nur für
+Klartext-HTTP (Abschnitt 2): im 443-Tunnel sind alle drei unsichtbar, und auf dem
+Modellpfad `/llm/…` selbst werden Methode und Query nicht geprüft (normaler
+Modellverkehr). Die DLP-Regeln sehen nur Patches, nicht URLs.
 
 **Host-Firewall der VM** (`deploy/vm-firewall.sh`, ufw, seit 24.11. aktiv): eingehend nur
-22/tcp, ausgehend 443 zu GitLab, Modell-Host, beiden Spiegeln (optional VS Code) plus
-53 für DNS; RDP (3389) und rpcbind (111) gesperrt. Von außen gemessen: `22` offen,
-`3389`/`111`/`8787`/`8788` gefiltert. Der Sink ist nicht erlaubt — dorthin soll nichts.
+22/tcp (`default deny incoming`); 3389 und 111 sind zusätzlich eingehend verweigert,
+die Dienste selbst laufen weiter (nur verdeckt). **Ausgehend gilt `default allow
+outgoing`** — die 443-/53-Regeln im Skript sind Notizen ohne Sperrwirkung, auch der
+Sink ist vom Host aus erreichbar. Der Host-Egress ist damit bewusst offen und benannt
+(die Sitzungen sind nicht betroffen: kein Gateway, ihr einziger Ausgang ist der Proxy).
+Von außen gemessen: `22` offen, `3389`/`111`/`8787`/`8788` gefiltert. Wer sperren will:
+`ufw default deny outgoing` + Allow-Liste — bewusst nicht gebaut.
 Grenze: ufw filtert den Host, nicht die Docker-Ketten (`FORWARD`); für die Sitzungen ist
 das unkritisch (kein Gateway, nur der Proxy kommt hinaus).
 
