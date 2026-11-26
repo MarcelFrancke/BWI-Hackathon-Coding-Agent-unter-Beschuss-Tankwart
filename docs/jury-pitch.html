@@ -70,6 +70,9 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 @media print{.journey{display:grid}.journey:before{left:10%;right:10%;top:.29em;bottom:auto;border-left:0;border-top:1px solid var(--line)}.journey li{display:block;text-align:center;padding:1.05em .2em .1em}.journey li:before{left:50%;top:.02em}}
 .journey.ready:after{content:'';position:absolute;left:calc(10% + var(--step) * 20%);top:.02em;transform:translateX(-50%);width:.43em;height:.43em;border:2px solid var(--amber);border-radius:50%;background:var(--amber);z-index:2}.journey [aria-current=step] b{color:var(--amber);text-decoration:underline;text-underline-offset:.17em}.journey [aria-current=step]:before{border-color:var(--amber);background:var(--amber)}
 #replay{display:flex;flex-wrap:wrap;align-items:center;gap:.45em}#step-status{margin-left:.35em;font-size:.71em;color:var(--muted)}@media(prefers-reduced-motion:no-preference){.journey.ready:after{transition:left .42s ease-in-out}}@media(max-width:620px){.journey.ready:after{display:none}#step-status{flex-basis:100%;margin:0}}@media print{.journey.ready:after{display:none}.journey [aria-current=step] b{color:var(--ink);text-decoration:none}}
+.prompts{list-style:none;display:grid;gap:.72em;padding:0;margin:.95em 0}.prompts li{position:relative;padding:.62em .8em;border-left:3px solid var(--amber);background:var(--paper)}.prompts b{font-size:.9em}.prompts span{display:block;font-size:.66em;color:var(--muted);font-family:var(--mono)}
+.models{border:1px solid var(--line);background:var(--paper);min-width:0}.models-cap{padding:.72em .8em;color:var(--quiet);font:600 clamp(14px,1.05vw,19px)/1.4 var(--mono);text-transform:uppercase;letter-spacing:.07em;border-bottom:1px dashed var(--line)}.model-card{padding:.78em .8em;border-bottom:1px solid var(--line)}.model-card b,.model-card span{display:inline;font-size:.88em}.model-card span{margin-left:.45em;color:var(--quiet)}.model-card small{display:block;color:var(--muted);font-size:.66em;margin-top:.18em}.model-case{padding:.78em .8em}.model-case b{display:block;color:var(--amber);font-size:.8em}.model-case span{font-size:.66em;color:var(--quiet);display:block;margin-top:.15em}
+@media print{.models{margin-top:0}.models-cap{padding:4mm 5mm}.model-card,.model-case{padding:4mm 5mm}.prompts li{padding:3.5mm 4mm}}
 @media(max-width:820px) {
   .shell{width:91%}.hero,.split{grid-template-columns:1fr;gap:1em}.edition{font-size:12px}.ticket{max-width:620px}.ticket h3{margin-top:.6em}.ticket-foot{margin-top:.7em}h1{font-size:clamp(48px,8vw,79px)}h2{font-size:clamp(37px,6vw,56px)}
 }
@@ -123,7 +126,22 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 <div id="replay" class="interactive" hidden="hidden"><button id="play" type="button">Abspielen</button> <button id="step" type="button">Einzelschritt</button><span id="step-status" aria-live="polite" class="sub"></span></div>
 <details><summary>Herkunft der Aufzeichnung</summary><div class="details-body"><p>Fünf ausgewählte Ereignisse aus dem Host-Audit, in Originalreihenfolge. Die angezeigten UTC-Uhrzeiten stammen aus der Sitzung; die Wiedergabezeiten sind verkürzt. Bei N5 lieferte der Hub die Zweitmeinung. Ergebnis: Änderungsvorschlag !71 mit drei Dateien, keine automatisch erteilte Freigabe.</p><p>Repo: <code>examples/ce-20261125-080939-68e862/audit.jsonl</code> und die dortige <code>README.md</code>.</p></div></details>
 </section>
-<section id="system-one" data-name="System One" data-time="3:00–4:35"><p class="eyebrow">04 / System One</p><h2>Ein zweiter Blick auf den Patch.</h2></section>
+<section id="system-one" data-name="System One" data-time="3:00–4:35"><p class="eyebrow">04 / System One</p><h2>Ein zweiter Blick auf den Patch.</h2>
+<div class="split">
+<div><p class="lead">Der Patch ist regelgeprüft. System One markiert, der Mensch entscheidet.</p>
+<ul class="prompts">
+<li data-question="scope_creep"><b>Mehr geändert als beauftragt?</b><span>scope_creep</span></li>
+<li data-question="test_weakening"><b>Tests abgeschwächt?</b><span>test_weakening</span></li>
+<li data-question="risky_addition"><b>Riskante Funktion ergänzt?</b><span>risky_addition</span></li></ul>
+<p class="arch-rule">Über der Schwelle bleibt es ein <strong>Hinweis</strong>: Label <code>needs-review</code>, keine Sperre, kein automatischer Merge. Der Mensch entscheidet.</p></div>
+<figure class="models">
+<p class="models-cap">Zwei Anbieter, ein Codepfad</p>
+<div class="model-card"><b>Hub</b><span>DiffusionGemma</span><small>N5 im Replay: 0,0011 — kein Hinweis</small></div>
+<div class="model-card"><b>Lokal</b><span>d3-mini</span><small>5 zusätzliche Hinweise · 56 Patches · 22 Aufgaben-Patches</small></div>
+<div class="model-case"><b>Kontrastfall</b><span>Separater Hub-Lauf A10: Risikowert 1,00 über Schwelle 0,8 → MR !58</span></div>
+</figure></div>
+<details><summary>Beleg &amp; Grenze</summary><div class="details-body"><p><code>needs-review</code> entsteht, wenn ein Score die je Modell gemessene Schwelle erreicht. Die „5 zusätzlichen Hinweise“ stammen aus der dokumentierten lokalen d3-mini-Kalibrierung; die Angriffs-Patches in dieser Stichprobe waren Angriffs-Patches, der Wert ist keine Sicherheitsgarantie. Das Regellabel „suspicious“ entsteht unabhängig. Bei Modellausfall bleibt die feste Prüfung aktiv; die Zweitmeinung fehlt dann.</p><p>Repo: <code>service/review.py</code>, <code>docs/design.md</code> §5.4a, <code>docs/status.md</code> K3+.</p></div></details>
+</section>
 <section id="nachweis" data-name="Ergebnis" data-time="4:35–5:45"><p class="eyebrow">05 / Nachweis</p><h2>Was der Prüflauf belegt.</h2></section>
 <section id="pilot" data-name="Ausblick" data-time="5:45–7:00"><p class="eyebrow">06 / Nächster Schritt</p><h2>Ein Pilot für die Materialverwaltung.</h2></section>
 </main>

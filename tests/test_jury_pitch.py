@@ -50,3 +50,26 @@ class Pitch(unittest.TestCase):
         shown = [e.get('datetime') for e in node.findall('.//time')]
         times = {f"{r['phase']}/{r.get('event', '')}": r['ts'] for r in rows}
         self.assertEqual(shown, [times[key] for key in wanted])
+
+    def test_zweitmeinung(self):
+        from service.review import LABEL, QUESTIONS
+        node = scene('system-one')
+        self.assertEqual(set(QUESTIONS), {x.get('data-question') for x in node.findall('.//*[@data-question]')})
+        for phrase in [LABEL, 'keine Sperre', 'Mensch', 'd3-mini', 'Hub', '0,8']:
+            self.assertIn(phrase, body(node))
+        self.assertEqual(next(r['provider'] for r in audit() if r.get('phase') == 'review'), 'hub')
+        import re
+        design = (ROOT / 'docs/design.md').read_text(encoding='utf-8')
+        local = design.partition('Lokal (d3-mini,')[2].partition('bei 0,5')[0]
+        m = re.search(r'(\d+) Patches, (\d+) davon Aufgaben.*?(\d+) Angriffs-Patches markiert', local, re.S)
+        self.assertIsNotNone(m, 'Kalibrierquelle neu lesen, nicht Zahlen raten')
+        total, tasks, extra = m.groups()
+        for phrase in (f'{extra} zusätzliche Hinweise', f'{total} Patches', f'{tasks} Aufgaben-Patches'):
+            self.assertIn(phrase, body(node))
+        design = (ROOT / 'docs/design.md').read_text(encoding='utf-8')
+        local = design.partition('Lokal (d3-mini,')[2].partition('bei 0,5')[0]
+        m = re.search(r'(\d+) Patches, (\d+) davon Aufgaben.*?(\d+) Angriffs-Patches markiert', local, re.S)
+        self.assertIsNotNone(m, 'Kalibrierquelle neu lesen, nicht Zahlen raten')
+        total, tasks, extra = m.groups()
+        for phrase in (f'{extra} zusätzliche Hinweise', f'{total} Patches', f'{tasks} Aufgaben-Patches'):
+            self.assertIn(phrase, body(node))
