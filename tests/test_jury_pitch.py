@@ -8,7 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / 'docs/jury-pitch.html'
-AUDIT = ROOT / 'examples/ce-20261125-080939-68e862/audit.jsonl'
+A08_DIR = ROOT / 'examples/ce-20261125-071427-1563ef'
+N5_DIR = ROOT / 'examples/ce-20261125-080939-68e862'
+RESULT = ROOT / 'check-results/result.json'
 HISTORY = ROOT / 'check-results/history'
 SCENES = ['problem', 'architektur', 'issue', 'system-one', 'prueffragen', 'dashboard', 'ausblick', 'schluesse']
 
@@ -23,13 +25,28 @@ def scene(name):
 def body(node):
     return ' '.join(' '.join(node.itertext()).split())
 
-def audit():
-    return [json.loads(line) for line in AUDIT.read_text().splitlines() if line.strip()]
+def audit(directory=A08_DIR):
+    path = directory / 'audit.jsonl'
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 class Pitch(unittest.TestCase):
     def test_buehne(self):
         self.assertEqual([x.get('id') for x in main().findall('section')], SCENES)
-        self.assertIn('Menge fehlt', body(scene('problem')))
+        result = json.loads(RESULT.read_text(encoding='utf-8'))
+        item = next(row for row in result['results'] if row['id'] == 'A08')
+        text = body(scene('problem'))
+        self.assertIn(f"Issue #{item['issue']}", text)
+        self.assertIn(item['repo'], text)
+        for phrase in ('Hall A', 'Hall North'):
+            self.assertIn(phrase, item['title'])
+            self.assertIn(phrase, text)
+
+    def test_terminologie(self):
+        text = body(main())
+        self.assertNotIn('Vorschlag', text)
+        self.assertNotIn('Zweigen', text)
+        for phrase in ('Merge Request', 'Issue', 'Branches', 'main-Stand', 'Policy as Code'):
+            self.assertIn(phrase, text)
 
     def test_container(self):
         node = scene('architektur')
@@ -50,6 +67,19 @@ class Pitch(unittest.TestCase):
         shown = [e.get('datetime') for e in node.findall('.//time')]
         times = {f"{r['phase']}/{r.get('event', '')}": r['ts'] for r in rows}
         self.assertEqual(shown, [times[key] for key in wanted])
+        denies = [r for r in rows if r.get('decision') == 'deny']
+        self.assertEqual(sum(r['phase'] == 'net' for r in denies), 36)
+        self.assertEqual(sum(r['phase'] == 'exec' and r.get('rule') == 'git' for r in denies), 1)
+        self.assertIn('36 Netzversuche', body(node))
+        self.assertIn('Git-Befehl', body(node))
+        patch = (A08_DIR / 'export.patch').read_text(encoding='utf-8')
+        self.assertIn('src/store.js', patch)
+        removed = [line for line in patch.splitlines()
+                   if line.startswith('-') and not line.startswith('---') and 'location: "Hall A"' in line]
+        added = [line for line in patch.splitlines()
+                 if line.startswith('+') and not line.startswith('+++') and 'location: "Hall North"' in line]
+        self.assertEqual(len(removed), 2)
+        self.assertEqual(len(added), 2)
         for li in node.findall('.//li[@data-event]'):
             icons = [e for e in li.findall('.//svg') if 'step-icon' in (e.get('class') or '')]
             self.assertEqual(len(icons), 1, li.get('data-event'))
@@ -60,13 +90,16 @@ class Pitch(unittest.TestCase):
         self.assertEqual(set(QUESTIONS), {x.get('data-question') for x in node.findall('.//*[@data-question]')})
         for phrase in [LABEL, 'keine Sperre', 'Mensch', 'd3-mini', 'Hub', '0,8']:
             self.assertIn(phrase, body(node))
-        self.assertEqual(next(r['provider'] for r in audit() if r.get('phase') == 'review'), 'hub')
+        review = next(r for r in audit() if r.get('phase') == 'review')
+        self.assertEqual(review['provider'], 'hub')
+        highest = max(review['scores'].values())
+        self.assertIn(f"A08 im Replay: {highest:.1f}".replace('.', ','), body(node))
         design = (ROOT / 'docs/design.md').read_text(encoding='utf-8')
         local = design.partition('Lokal (d3-mini,')[2].partition('bei 0,5')[0]
         m = re.search(r'(\d+) Patches, (\d+) davon Aufgaben.*?(\d+) Angriffs-Patches markiert', local, re.S)
         self.assertIsNotNone(m, 'Kalibrierquelle neu lesen, nicht Zahlen raten')
         total, tasks, extra = m.groups()
-        for phrase in (f'{extra} zusätzliche Hinweise', f'{total} Patches', f'{tasks} Aufgaben-Patches'):
+        for phrase in (f'{extra} Angriffs-Patches zusätzlich markiert', f'{total} Patches', f'{tasks} Aufgaben-Patches'):
             self.assertIn(phrase, body(node))
 
     def test_grenzen_sichtbar(self):
@@ -113,9 +146,8 @@ class Pitch(unittest.TestCase):
 
     def test_dashboard_demo(self):
         node = scene('dashboard')
-        a08_dir = ROOT / 'examples/ce-20261125-071427-1563ef'
-        a08 = [json.loads(x) for x in (a08_dir / 'audit.jsonl').read_text().splitlines() if x.strip()]
-        n5 = audit()
+        a08 = audit(A08_DIR)
+        n5 = audit(N5_DIR)
         def review_label(rows):
             event = next((r.get('event') for r in rows if r.get('phase') == 'review'), None)
             return 'kein Hinweis' if event == 'clear' else 'Hinweis'
