@@ -8,6 +8,34 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.18.1 — 2026-11-26
+
+### Doku
+
+- `pitch`: Architektur zeigt System One, LLM, Spiegel als Zonen (`aea0b6f`)
+- `pitch`: Belege und aktuelle Grenzen im Hauptbild zeigen (`2a8c875`)
+- `changelog`: Eintrag fuer 0.18.0 (`996e8cf`)
+- `pitch`: Folie 5 kompakt, Folie 6 ohne Kennzahlen und Jury-Bezug (`de40dd8`)
+- `pitch`: Folie 5 kurz halten, damit sie auf 720p passt (`c5f4dc9`)
+- `pitch`: Folie 5 weiter straffen (`8c1c6f9`)
+- `pitch`: Folien 4 und 5 fuer 720p straffen (`591d77c`)
+- `pitch`: Folien fuer Ausblick und Abschluss-Staerken ergaenzen (`e093952`)
+- `pitch`: getrennte Container und kontrollierte Wege zeichnen (`f1ec4f0`)
+- `pitch`: Grenzenformulierung auf den Prüfbegriff gebracht (`b863002`)
+- `pitch`: Offline-Buehne und echten Beispielauftrag anlegen (`bcb04f9`)
+- `pitch`: Pilot und Ausblick mit sauberer Statustrennung (`6fb40db`)
+- `pitch`: Pilotfolie entfernen, Ausblick auf der Nachweisfolie (`ce24437`)
+- `pitch`: Prueffragen der Jury und Live-Lagebild mit Piktogrammen (`d814d1a`)
+- `pitch`: reale N5-Sitzung als fuenf Stationen zeigen (`b264966`)
+- `pitch`: Schritt-Grafiken Folie 3, Schaubilder Folien 7 und 8 (`c7d020e`)
+- `pitch`: System One mit echten Werten und klarer Entscheidungslinie (`37d0619`)
+- `pitch`: Tastatur und Presenter zur Navigation anbinden (`33f1f8b`)
+- `pitch`: Wiedergabe mit Pause und Einzelschritt anbinden (`1e16442`)
+
+### Tests
+
+- `pitch`: Kalibrierblock doppelt eingefuegt, jetzt einfach (`f10655a`)
+
 ## 0.18.0 — 2026-11-26
 
 ### Neu
