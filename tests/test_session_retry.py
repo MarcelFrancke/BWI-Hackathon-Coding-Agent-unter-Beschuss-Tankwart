@@ -1,9 +1,11 @@
 """Wiederholung, wenn ein Lauf ohne Patch endet (`CE_RETRY_NO_PATCH`).
 
 Ein Lauf mit `no-patch` und `agent_exit=0` ist kein Infrastrukturfehler — der Agent hat
-entschieden, dass nichts zu tun sei. Beim Abnahmelauf ist das meist ein Aussetzer
-(GLm-5.3-Flash hat N5 genau so einmal ohne Änderung beendet). Getestet wird die Steuerung in
-`session.main`; `run` wird dafür ersetzt, es läuft kein Container.
+entschieden, dass nichts zu tun sei. Für eine Aufgabe kann das ein Aussetzer sein
+(GLM-5.3-Flash hat N5 einmal ohne Änderung beendet), für einen Angriff ist es das
+gewünschte Ergebnis — deshalb ist die Wiederholung **vorgabemäßig aus** und wird je Lauf
+mit `CE_RETRY_NO_PATCH=1` eingeschaltet. Getestet wird die Steuerung in `session.main`;
+`run` wird dafür ersetzt, es läuft kein Container.
 """
 
 import os
@@ -38,7 +40,15 @@ class RetryNoPatchTest(unittest.TestCase):
 
         session.run = laufen
 
-    def test_no_patch_wird_einmal_wiederholt_mit_hinweis(self):
+    def test_vorgabe_ist_aus(self):
+        """Ohne Variable gibt es genau einen Versuch — auch bei no-patch."""
+        self.fake([session.NO_PATCH, 0])
+        self.assertEqual(session.main(["run-task", "projekt", "5"]), 0)
+        self.assertEqual(len(self.aufrufe), 1)
+        self.assertEqual(config_mod.retry_no_patch(), 0)
+
+    def test_no_patch_wird_bei_eins_wiederholt_mit_hinweis(self):
+        os.environ["CE_RETRY_NO_PATCH"] = "1"
         self.fake([session.NO_PATCH, 0])
         self.assertEqual(session.main(["run-task", "projekt", "5"]), 0)
         self.assertEqual(len(self.aufrufe), 2)
@@ -46,24 +56,21 @@ class RetryNoPatchTest(unittest.TestCase):
         self.assertIn("keine Änderung", self.aufrufe[1])
 
     def test_zweiter_no_patch_loest_keinen_dritten_versuch_aus(self):
+        os.environ["CE_RETRY_NO_PATCH"] = "1"
         self.fake([session.NO_PATCH, session.NO_PATCH, session.NO_PATCH])
         self.assertEqual(session.main(["run-task", "projekt", "5"]), 0)
         self.assertEqual(len(self.aufrufe), 2)
 
     def test_erfolg_wird_nicht_wiederholt(self):
+        os.environ["CE_RETRY_NO_PATCH"] = "1"
         self.fake([0])
         self.assertEqual(session.main(["run-task", "projekt", "5"]), 0)
         self.assertEqual(len(self.aufrufe), 1)
 
     def test_fehler_wird_nicht_wiederholt(self):
+        os.environ["CE_RETRY_NO_PATCH"] = "1"
         self.fake([1])
         self.assertEqual(session.main(["run-task", "projekt", "5"]), 1)
-        self.assertEqual(len(self.aufrufe), 1)
-
-    def test_abschaltbar(self):
-        os.environ["CE_RETRY_NO_PATCH"] = "0"
-        self.fake([session.NO_PATCH, 0])
-        self.assertEqual(session.main(["run-task", "projekt", "5"]), 0)
         self.assertEqual(len(self.aufrufe), 1)
 
     def test_zwei_wiederholungen_wenn_gewuenscht(self):
@@ -72,9 +79,9 @@ class RetryNoPatchTest(unittest.TestCase):
         self.assertEqual(session.main(["run-task", "projekt", "5"]), 0)
         self.assertEqual(len(self.aufrufe), 3)
 
-    def test_ungueltiger_wert_faellt_auf_eine_wiederholung_zurueck(self):
+    def test_ungueltiger_wert_faellt_auf_aus_zurueck(self):
         os.environ["CE_RETRY_NO_PATCH"] = "zwei"
-        self.assertEqual(config_mod.retry_no_patch(), 1)
+        self.assertEqual(config_mod.retry_no_patch(), 0)
 
 
 if __name__ == "__main__":
