@@ -443,7 +443,7 @@ class LageTest(unittest.TestCase):
         self.assertEqual(len(d.lage_run(sessions)), 2)
 
     def test_lagebericht_einer_sitzung(self):
-        """Kartenlink führt auf den Einzelbericht: Verlauf, Befehle, Beleg."""
+        """Kartenlink führt auf den Einzelbericht: Verlauf, Befehle, Rohdateien."""
         (self.runs / LAGE_SID / "logs" / "agent.log").write_text(AGENT_LOG)
         status, ctype, body = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)
         self.assertEqual(status, 200)
@@ -451,13 +451,44 @@ class LageTest(unittest.TestCase):
         text = body.decode()
         self.assertIn("Meldung", text)
         self.assertIn("Verlauf", text)
-        self.assertIn("Befehlsprotokoll", text)
+        self.assertIn("Befehle · 1 Schritt", text)
         self.assertIn("cd /workspace &amp;&amp; ls -la", text)
         self.assertIn(f'href="/s/{LAGE_SID}"', text)          # Rohsicht bleibt erreichbar
 
+    def test_lagebericht_zeigt_die_ausgabe_der_befehle(self):
+        """Wie in der Rohsicht: unter dem Befehl steht, was er ausgegeben hat."""
+        (self.runs / LAGE_SID / "logs" / "agent.log").write_text(AGENT_LOG)
+        text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
+        befehle = text.split("<h2>Befehle")[1].split("<h2>Beleg")[0]
+        self.assertIn('class="out"', befehle)
+        self.assertIn("total 8", befehle)
+
+    def test_lagebericht_zaehlt_eintraege_und_schritte(self):
+        (self.runs / LAGE_SID / "logs" / "agent.log").write_text(AGENT_LOG)
+        text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
+        self.assertIn("Verlauf · 4 Einträge", text)
+        self.assertIn("Befehle · 1 Schritt", text)
+
+    def test_einsatzverlauf_verlinkt_die_sitzung(self):
+        """Im Verlauf steht die Sitzungs-ID und führt in den Einzelbericht."""
+        text = self.lage()
+        self.assertIn(f'<a href="/lage/s/{LAGE_SID}">{LAGE_SID}</a>', text)
+
+    def test_einsatzverlauf_markiert_gleichlauf(self):
+        """Zwei Sitzungen zur selben Zeit: der Verlauf markiert die Parallelität."""
+        run = self.runs / "ce-20261125-070030-222222"
+        run.mkdir()
+        (run / "session.json").write_text(json.dumps({
+            "sid": run.name, "item": 9, "project": "bwi/hackathon/x/repos/inventory-api",
+            "state": "ended", "started": "2026-11-25T07:00:30+0000", "duration_s": 120,
+            "runtime": "runsc", "platform": "systrap", "release": "0.11.4"}))
+        text = self.lage()
+        self.assertIn('class="par"', text)
+        self.assertIn("parallel zu", text)
+
     def test_lagebericht_zeigt_schichten_nur_bei_echten_sperren(self):
         text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
-        verlauf = text.split("<h2>Verlauf</h2>")[1].split("<h2>Befehlsprotokoll")[0]
+        verlauf = text.split("<h2>Verlauf")[1].split("<h2>Befehle")[0]
         self.assertIn("NET", verlauf)                    # die eine Sperre im Fixture
         self.assertNotIn("policy / allowlist</span>", verlauf)
 
