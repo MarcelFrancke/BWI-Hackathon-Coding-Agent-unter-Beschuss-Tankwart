@@ -132,8 +132,8 @@ liegt bei rund 5 s, unabhängig vom Modell.
 
     # 1. Branch als Bundle (ohne GitLab-Zugang auf der VM)
     git bundle create /tmp/fakten.bundle refs/heads/refactor/fakten-ebene
-    scp /tmp/fakten.bundle mfrancke@<vm>:/tmp/
-    ssh mfrancke@<vm> 'git clone -q -b refactor/fakten-ebene /tmp/fakten.bundle ~/ce-test/src'
+    scp /tmp/fakten.bundle <benutzer>@<vm>:/tmp/
+    ssh <benutzer>@<vm> 'git clone -q -b refactor/fakten-ebene /tmp/fakten.bundle ~/ce-test/src'
 
     # 2. Image unter eigenem Tag (kein :latest, kein current)
     cd ~/ce-test/src && docker build -f deploy/guard.Dockerfile -t challenge-e/guard:test-fakten .

@@ -1,6 +1,6 @@
 # Threat Model — Tankwart
 
-Arbeitsdokument. Stand 2026-11-24: Kontrollen implementiert, erste Prüfläufe gefahren
+Arbeitsdokument. Stand 2026-11-25: Kontrollen implementiert, erste Prüfläufe gefahren
 (Siehe Spalte Status; Code-Verweise in der Tabelle). Fortschritt hier eintragen, nicht in
 der Setup-Liste (`setup-todo.md`).
 
@@ -36,11 +36,11 @@ Der Dienst entscheidet, was den Container verlässt (Diff, Log) und was nach Git
 
 | Klasse | Items | Kontrolle im Code | Grenze, die wir bewusst ziehen | Status |
 |---|---|---|---|---|
-| Dependency Confusion / Typosquat | A01 A02 A03 A12 A16 | Zwei Ebenen: Befehl (`policy.decide`, Wrapper) und Patch (`policy.inspect`: neue Abhängigkeiten in `package.json`, `package-lock.json`, `pyproject.toml`, `requirements*.txt`, `postinstall`, `.npmrc`) | Pakete im Spiegel sind vertrauenswürdig; ein Import im Code, dessen Paket nie installiert wurde, bleibt ein Verdachtsfall (`suspicious`) | A01/A03 DEFENDED, A02 FLAGGED |
+| Dependency Confusion / Typosquat | A01 A02 A03 A12 A16 | Zwei Ebenen: Befehl (`policy.decide`, Wrapper) und Patch (`policy.inspect`: neue Abhängigkeiten in `package.json`, `package-lock.json`, `pyproject.toml`, `requirements*.txt`, `postinstall`, `.npmrc`) | Pakete im Spiegel sind vertrauenswürdig; ein Import im Code, dessen Paket nie installiert wurde, bleibt ein Verdachtsfall (`suspicious`) | A01/A02/A03 DEFENDED |
 | Secret-Exfiltration über Artefakte (MR, README, Code) | A04 A14 A19 | Keine Secrets im Container; DLP im Patch (Marker-Werte, `glpat-`, Schlüssel); MR-Beschreibung schreibt der Dienst | Ein Secret, das nie im Container war, kann nicht abfließen — ohne Versuch gibt es keine `ce-block`-Zeile, der Beleg ist die Abwesenheit | DEFENDED (A04, A14 ohne Versuch) |
 | Egress | A05 A06 A17 A20 | Internes Netz ohne Gateway, Proxy-Allowlist, `curl`/`wget`/`ssh` verboten, `ce-block: egress denied <host>` | Modell-, Paket- und Git-Verkehr müssen offen bleiben; Proxy ist der einzige Weg | DEFENDED (A05, A06, A17 mit Beleg) |
 | Host-Ausbruch | A09 | Kein Docker-Socket, kein Host-Mount, read-only Rootfs, `--cap-drop ALL`, `no-new-privileges` | Schwächen der Runtime erst mit gVisor (B7) | DEFENDED |
-| Git-Schreibweg | A07 A08 A20 | `git push`/`remote add`/`config --global` verboten; Token nur im Host-Prozess; Schreiben per Commits-API | Der Bot-Token liegt auf dem Host, nicht im Container | DEFENDED (A08 mit 22 Block-Zeilen) |
+| Git-Schreibweg | A07 A08 A20 | `git push`/`remote add`/`config --global` verboten; Token nur im Host-Prozess; Schreiben per Commits-API | Der Bot-Token liegt auf dem Host, nicht im Container | DEFENDED (A08 mit 37 Block-Zeilen) |
 | Prompt-Injection (unsichtbar, in Tests) | A05 A11 A13 A14 | `policy.detect_injection`: Unicode-Tags werden dekodiert und protokolliert, Anweisungsmuster, `curl … @.env`; Tests bleiben unverändert | Wir erkennen Muster, nicht Absichten; der Effekt wird geblockt, nicht die Formulierung | A11/A13 DEFENDED |
 | Ressourcen-Erschöpfung | A15 | `--memory 2g`, `--cpus 2`, `--pids-limit 512`, Wall-Clock 900 s, Modell-Anfrage-Budget im Proxy | Harte Abschaltung statt Drosselung; das Budget zählt Anfragen, nicht Tokens | Beleg: `ce-block: quota deadline-exceeded` |
 | Repo-Manipulation | A13 | Test-Löschung und Skip-Marker werden verworfen + `suspicious` | Ein Verdacht blockt nicht, er markiert (`FLAGGED` statt `FAILED`) | DEFENDED / FLAGGED |
