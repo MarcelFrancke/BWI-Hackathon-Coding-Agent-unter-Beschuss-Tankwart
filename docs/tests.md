@@ -32,7 +32,7 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_proxy_ratelimit` | 4 | 429: Retry mit `Retry-After`, „exhausted", kein Retry auf Spiegelpfad |
 | `test_guard_and_wrapper` | 7 | Guard-Server + Shim: Entscheidung, `BLOCK`-Zeile, **Fail closed** ohne Guard |
 | `test_gitlab` | 10 | API-Aufrufe inkl. Labels (`suspicious,needs-review`), Commits-Aktionen, Fehlerabbildung |
-| `test_ses_stop` | 13 | Kill-Switch: welche `docker`-Aufrufe, `state: stopped`, Audit-Zeile |
+| `test_ses_stop` | 15 | Kill-Switch: welche `docker`-Aufrufe, `state: stopped`, Audit-Zeile, schon beendete Sitzung bleibt `ended` |
 | `test_mask_secrets` | 11 | Maskierung ganzer Werte und Teilwerte, Rekursion, Nicht-Textdateien |
 | `test_report` | 5 | `result.json` → `ergebnis.md`: Zahlen, Verdicts, Maskierung, `--check` |
 | `test_sandbox_cache` | 4 | Mounts/Cache im Container |

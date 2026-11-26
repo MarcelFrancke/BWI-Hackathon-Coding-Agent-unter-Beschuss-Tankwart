@@ -183,6 +183,54 @@ Zwei Dinge, die beim Deuten der Ergebnisse helfen:
   sonst Datum und Uhrzeit). Damit sieht man, wann ein Item gelaufen ist, ohne die
   `session.json` zu öffnen.
 
+### Einen laufenden Lauf stoppen
+
+Zwei Schritte, in dieser Reihenfolge. Ein Job-Cancel allein räumt keine Container, ein
+`ses-stop` allein hält `check.py` nicht auf — das läuft sonst mit dem nächsten Item weiter.
+
+1. **Job in GitLab abbrechen:** CI/CD → Pipelines → laufende Pipeline → `run-check` →
+   Cancel. Von der Kommandozeile:
+   `POST /projects/14937/jobs/<job-id>/cancel`. Das beendet `check.py` und `run-task`
+   (Prozessgruppe des Jobs). Gemessen am 26.11.: Job 5018472, Start 06:55:13Z, Cancel um
+   07:10Z → Status `canceled`, danach kein `check.py`/`run-task` mehr auf der Maschine.
+2. **Auf der Tankstelle aufräumen** (der Runner kennt die Docker-Container nicht):
+
+```sh
+ssh tankstelle
+cd ~/src/tankstelle
+RUNS_ROOT=/home/adobrick/runs ./ses-stop --latest     # oder ./ses-stop <sid>
+```
+
+   Läuft die Sitzung noch, entfernt das Agent, Proxy, Guard und danach das Sitzungsnetz; ein
+   Kill während des Exports schreibt `export-skipped` statt `ce-block`. Ist die Sitzung
+   schon von selbst zu Ende gegangen (`state: ended`), räumt `ses-stop` nur noch auf: der
+   Zustand bleibt `ended`, es entsteht **keine** `kill-switch`-Zeile — und ein bereits
+   gelöschtes Netz ist kein Rückstand, der Aufruf endet mit 0.
+3. **Gegenprobe**, alle drei müssen leer sein:
+
+```sh
+pgrep -af 'check.py|run-task'
+docker ps --format '{{.Names}}'
+docker network ls --format '{{.Name}}' | grep '^ce-net'
+```
+
+4. **Kein Artefakt bei einem Cancel.** Der Teilstand liegt im Build-Verzeichnis
+   (`check-results/ci-<zeit>/`) und je Item in `~/runs/ce-*` (`audit.jsonl`,
+   `logs/agent.log`, `export.patch`); weitermachen geht mit
+   `./scripts/vm-check.sh --resume`.
+
+Der Cancel lässt das ausgerollte Release unangetastet (`current` zeigt weiter auf denselben
+Stand). Umgekehrt gilt: **nicht deployen, während ein Lauf läuft** — der Deploy tauscht
+Images und `current` unter dem Lauf weg. Also erst stoppen, dann deployen, dann laufen lassen.
+
+**Warum dafür kein eigener Job in der Pipeline:** Der Job müsste den laufenden Job über die
+Jobs-API abbrechen; `CI_JOB_TOKEN` ist für solche Verwaltungsaufrufe nicht gedacht, es bräuchte
+einen Projekt-Token mit `api`-Scope als CI-Variable — ein Geheimnis mit Breitbandrechten in
+jeder Pipeline. Dazu müsste der Aufräum-Job auf derselben Maschine laufen, also auf einem
+Runner-Slot, den der laufende Job mitbenutzt (`concurrent = 2`), und er würde dem
+Abbruch des anderen Jobs hinterherlaufen. Zwei Klicks und zwei Befehle sind der kürzere,
+nachvollziehbare Weg; die Container-Reste gehören ohnehin nicht in die Pipeline.
+
 ### Teile einer Alpha-Version parallel prüfen
 
 Für „läuft mein Anteil am Branch noch sauber durch“ reicht eine Teilmenge — und mehrere

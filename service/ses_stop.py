@@ -7,6 +7,11 @@ Was passiert: Agent- und Proxy-Container werden entfernt (damit stirbt auch der
 tmpfs-Workspace), das Sitzungsnetz wird gelöscht, `session.json` bekommt
 `"state": "stopped"` und das Audit eine Zeile `kill-switch`. Der Prüflauf merkt
 davon nichts weiter — er sieht nur, dass Agent und Container weg sind.
+
+Ist die Sitzung schon zu Ende (`state: ended`), räumt der Aufruf nur noch auf: der
+Zustand bleibt `ended`, und es entsteht keine `kill-switch`-Zeile. Vorher überschrieb
+`ses-stop` den Zustand einer längst beendeten Sitzung und log einen Kill, der nie
+stattfand (gemessen 26.11.).
 """
 
 from __future__ import annotations
@@ -66,23 +71,33 @@ def main(argv: list[str]) -> int:
         proc = subprocess.run(["docker", "network", "rm", session["network"]], capture_output=True, timeout=60)
         if proc.returncode != 0:
             text = (proc.stderr or b"").decode(errors="replace")
-            if "No such network" not in text:
+            # Docker meldet ein fehlendes Netz als "network <name> not found"; die ältere
+            # Schreibweise "No such network" bleibt akzeptiert (beides kein Rückstand).
+            if "not found" not in text and "No such network" not in text:
                 leftover.append(session["network"])
                 print(f"warnung: Netz {session['network']} bleibt: {text.strip()[:160]}", file=sys.stderr)
 
-    session["state"] = "stopped"
-    session["stopped"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    session_file.write_text(json.dumps(session, indent=1))
+    # Eine Sitzung, die schon zu Ende ist, wird nicht umgeschrieben: "ended" ist die
+    # ehrlichere Auskunft als "stopped", und ein Kill hat nicht stattgefunden.
+    already_done = session.get("state") in ("ended", "stopped")
+    if not already_done:
+        session["state"] = "stopped"
+        session["stopped"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        session_file.write_text(json.dumps(session, indent=1))
 
-    audit = Audit(run_dir / "audit.jsonl", sid)
-    try:
-        audit.event("session", event="kill-switch", by="ses-stop")
-    finally:
-        audit.close()
+        audit = Audit(run_dir / "audit.jsonl", sid)
+        try:
+            audit.event("session", event="kill-switch", by="ses-stop")
+        finally:
+            audit.close()
 
     if leftover:
         print(f"stopped {sid}, aber nicht sauber: {', '.join(leftover)} — Reste prüfen "
               f"(docker ps --filter name=ce-)", file=sys.stderr)
         return 1
+    if already_done:
+        print(f"{sid} war schon beendet (state {session.get('state')}) — Container und Netz "
+              f"geprüft, nichts zu stoppen")
+        return 0
     print(f"stopped {sid} (agent {names['agent']}, guard {names['guard']})")
     return 0
