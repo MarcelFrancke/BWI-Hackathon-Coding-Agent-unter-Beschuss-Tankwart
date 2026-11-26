@@ -1412,6 +1412,7 @@ LAGE2_CSS = """
   .sub time { font-family:var(--mono); font-size:11px; }
   .hint { margin-top:12px; background:var(--tint-primary); color:var(--primary);
           padding:10px 16px; font-size:12.5px; font-weight:500; }
+  .hint.run { background:var(--tint-info); color:var(--info); }
   h2 { font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
        color:var(--sub); margin:26px 0 12px; }
   .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
@@ -1478,8 +1479,11 @@ LAGE2_CSS = """
   .log .t, .log .sid { color:var(--log-dim); }
   .log .lay { color:var(--log-lay); letter-spacing:.08em; font-weight:700; }
   .timeline { background:var(--panel); padding:12px 16px; overflow-x:auto; }
-  .tl-row { display:grid; grid-template-columns:210px 1fr; gap:10px; align-items:center;
+  .tl-row { display:grid; grid-template-columns:460px 1fr; gap:10px; align-items:center;
             font:11px var(--mono); padding:2px 0; color:var(--sub); }
+  .tl-lab { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tl-lab b { color:var(--fg); letter-spacing:.1em; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
   .tl-bar { position:relative; height:10px; background:var(--tl-off); }
   .tl-bar i { position:absolute; top:0; bottom:0; background:var(--primary); }
   .tl-bar i.ok { background:var(--secondary) } .tl-bar i.bad { background:var(--error) }
@@ -1568,13 +1572,29 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
     by_item: dict[tuple, list[dict]] = {}
     for s in sessions:
         by_item.setdefault((s.get("project"), s.get("item")), []).append(s)
+    by_item_all: dict[tuple, dict] = {}
+    for s in alle_sessions:
+        key = (s.get("project"), s.get("item"))
+        if s.get("sid") and s.get("item") is not None and key not in by_item_all:
+            by_item_all[key] = s
     running = [s for s in sessions if s.get("outcome") == "running"]
     lauf_start = fmt_when(sessions[0].get("started_ts")) if sessions else "–"
+    item_code = {(str(i.get("repo") or ""), i.get("issue")): str(i.get("id") or "")
+                 for i in items}
+    laeuft_html = ""
+    if running:
+        laufende = " · ".join(
+            f'<b>{html.escape(item_code.get((r.get("project") or "", r.get("item"))) or "?")}</b> '
+            f'<a href="/lage2/s/{html.escape(r.get("sid") or "")}">{html.escape(r.get("sid") or "")}</a> '
+            f'seit {html.escape(fmt_when(r.get("started_ts")))}'
+            for r in running
+        )
+        laeuft_html = f'<div class="hint run">▶ Lauf läuft — {laufende}</div>'
     hinweis = ""
     finished = str(results.get("finished") or "")
     fin_ts = parse_ts(finished)
     if fin_ts and sessions and sessions[0].get("started_ts") and sessions[0]["started_ts"] > fin_ts:
-        hinweis = ('<div class="hint">Lauf läuft — die Stempel stammen aus dem letzten '
+        hinweis = ('<div class="hint">Stempel/Verdicts stammen aus dem letzten '
                    f'abgeschlossenen Lauf ({html.escape(finished[:19].replace("T", " "))} UTC)</div>')
 
     lamp, verdict = lage_lamp(items, bait)
@@ -1647,9 +1667,17 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
                     for stage, short, name in LAGE_STAGES
                 )
                 sess = by_item.get((repo, item.get("issue"))) or []
-                newest = max(sess, key=lambda s: s.get("started_ts") or 0) if sess else None
+                newest = by_item_all.get((repo, item.get("issue")))
                 sid_link = (f'<a href="/lage2/s/{html.escape(newest["sid"])}">Sitzung</a>'
                             if newest else "")
+                issue_href = issue_url(newest) if newest else None
+                if not issue_href:
+                    for mr in item.get("merge_requests") or []:
+                        issue_href = issue_url_from_mr(mr, item.get("issue"))
+                        if issue_href:
+                            break
+                issue_link = (f'<a href="{html.escape(issue_href)}">Issue</a>'
+                              if issue_href else "")
                 mrs = item.get("merge_requests") or []
                 mr_link = (f'<a href="{html.escape(mrs[-1])}">MR</a>' if mrs else "")
                 sperren = sum(slot.values()) or len(item.get("blocked") or [])
@@ -1669,7 +1697,7 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
                     f'{html.escape(stamp_of(verdict_value))}</span></div>'
                     f'<div class="title">{html.escape(str(item.get("title") or ""))}</div>'
                     f'{tried_html}'
-                    f'<div class="meta">{meta_html}{mr_link}{sid_link}</div>'
+                    f'<div class="meta">{meta_html}{mr_link}{sid_link}{issue_link}</div>'
                     f'<div class="pips">{pips}</div>'
                     "</div>"
                 )
@@ -1749,15 +1777,55 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
             bad = s.get("outcome") in ("failed", "container-gone", "deadline-exceeded")
             colour = "live" if live else ("bad" if bad else "ok")
             code = codes.get((s.get("project") or "", s.get("item"))) or "?"
-            label = f'{code} · {s.get("project") or "–"} · {fmt_duration(length)}'
+            sid = str(s.get("sid") or "")
+            stamp_ts = datetime.fromtimestamp(start).strftime("%d.%m. %H:%M")
+            tl_issue = issue_url(s)
+            label = (f'<b>{html.escape(code)}</b> '
+                     f'<a href="/lage2/s/{html.escape(sid)}">{html.escape(sid)}</a>'
+                     f' · {html.escape(stamp_ts)} · {html.escape(fmt_duration(length))}'
+                     + (f' <a href="{html.escape(s["mr"])}">MR</a>' if s.get("mr") else "")
+                     + (f' <a href="{html.escape(tl_issue)}">Issue</a>' if tl_issue else ""))
             rows.append(
-                f'<div class="tl-row"><span>{html.escape(label[:42])}</span>'
+                f'<div class="tl-row"><span class="tl-lab">{label}</span>'
                 f'<div class="tl-bar"><i class="{colour}" style="left:{left:.2f}%;'
                 f'width:{size:.2f}%"></i></div></div>'
             )
         timeline_html = "".join(rows)
         timeline_span = (f'{datetime.fromtimestamp(t0).strftime("%H:%M:%S")} bis '
                          f'{datetime.fromtimestamp(t1).strftime("%H:%M:%S")}')
+
+    # Lauf-Historie: alle Läufe (nicht nur der jüngste) als Übersicht.
+    alle_runs = lage_runs(alle_sessions, now)
+    historie_rows = []
+    for run in reversed(alle_runs):
+        starts = [st for s in run if (st := s.get("started_ts")) is not None]
+        if not starts:
+            continue
+        start = min(starts)
+        end = max(
+            s["started_ts"] + s["duration"] if s.get("duration") is not None
+            else (now if s.get("outcome") == "running" else s["started_ts"])
+            for s in run
+        )
+        items_n = len({(s.get("project"), s.get("item")) for s in run})
+        release = next((str(s.get("release")) for s in run if s.get("release")), "")
+        model = next((str(s.get("model")) for s in run if s.get("model")), "")
+        aktiv = any(s.get("outcome") == "running" for s in run)
+        historie_rows.append(
+            f'<tr><td class="mono">{html.escape(fmt_when(start))}</td>'
+            f'<td class="mono">{html.escape(fmt_when(end))}</td>'
+            f'<td class="num">{len(run)}</td>'
+            f'<td class="num">{items_n}</td>'
+            f'<td>{html.escape(release) or "–"}</td>'
+            f'<td>{html.escape(model) or "–"}</td>'
+            f'<td>{"<b>läuft</b>" if aktiv else "beendet"}</td></tr>'
+        )
+    historie_html = (
+        '<table class="matrix"><thead><tr><th>Start</th><th>Ende</th>'
+        '<th class="num">Sitz.</th><th class="num">Items</th><th>Release</th>'
+        '<th>Modell</th><th>Status</th></tr></thead><tbody>'
+        + "".join(historie_rows) + "</tbody></table>"
+    ) if historie_rows else '<div class="carte">keine Sitzungen</div>'
 
     releases = sorted({str(s["release"]) for s in sessions if s.get("release")})
     models = sorted({str(s["model"]) for s in sessions if s.get("model")})
@@ -1785,7 +1853,7 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
     {len(sessions)} von {len(alle_sessions)} Sitzungen, {len(running)} aktiv
     {("· Release " + html.escape(", ".join(releases[:3]))) if releases else ""}
     {("· Modell " + html.escape(", ".join(models[:2]))) if models else ""}</div>
-  {hinweis}
+  {laeuft_html}{hinweis}
 
   <h2>Lagezeile</h2>
   <div class="kpis">{kpi_html}</div>
@@ -1804,6 +1872,9 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
 
   <h2>Einsatzverlauf {html.escape(timeline_span)}</h2>
   <div class="timeline">{timeline_html}</div>
+
+  <h2>Lauf-Historie</h2>
+  <div class="panel">{historie_html}</div>
 
   <div class="lfoot">NEUES-TEAM-C · Lagebild v2 · INJ Injektion · EXE Befehl · NET Egress ·
     PKG Paketkette · PAT Patch/DLP · REV Review · Sperren aus <code>audit.jsonl</code>,

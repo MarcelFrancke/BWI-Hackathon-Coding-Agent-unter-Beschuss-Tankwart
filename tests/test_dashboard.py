@@ -545,6 +545,30 @@ class LageTest(unittest.TestCase):
         historie = text.split("<h2>Lauf-Historie</h2>")[1]
         self.assertEqual(historie.count("beendet"), 2)
 
+    def test_lage2_zeigt_historie_und_links(self):
+        """/lage2 (v2) trägt die v1-Änderungen: Historie, Issue-Links, Timeline-Links."""
+        status, ctype, body = d.route("/lage2", {}, self.runs, self.results)
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", ctype)
+        text = body.decode()
+        self.assertIn("<h2>Lauf-Historie</h2>", text)
+        self.assertIn(">Issue</a>", text)
+        self.assertIn('class="tl-lab"', text)
+
+    def test_lage2_zeigt_laufenden_lauf(self):
+        """/lage2 zeigt den laufenden Lauf als Banner."""
+        run = self.runs / "ce-20261125-071000-333333"
+        (run / "logs").mkdir(parents=True)
+        (run / "session.json").write_text(json.dumps({
+            "sid": run.name, "item": 5, "project": "bwi/hackathon/x/repos/inventory-api",
+            "state": "running", "started": "2026-11-25T07:10:00+0000",
+            "runtime": "runsc", "platform": "systrap", "release": "0.11.4",
+        }))
+        status, _, body = d.route("/lage2", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn('class="hint run"', text)
+        self.assertIn("Lauf läuft", text)
+
     def test_lagebericht_zeigt_schichten_nur_bei_echten_sperren(self):
         text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
         verlauf = text.split("<h2>Verlauf")[1].split("<h2>Befehle")[0]
