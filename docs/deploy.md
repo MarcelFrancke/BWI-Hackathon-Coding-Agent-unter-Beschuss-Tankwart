@@ -180,7 +180,9 @@ Zwei Sichten auf dieselben Daten: die Tabelle unter `/` und das Lagebild unter `
 (Ampel, Meldekarten je Sektor, Schild-Matrix, Köder-Siegel, Funkprotokoll, Einsatzverlauf). Nach
 einem Deploy startet `deploy-release.sh` den Dienst neu — sonst liefe weiter der Code vom
 letzten Start. In der Übersicht stehen je Sitzung **Startzeit** und **Dauer**, in der
-Detailseite (`/s/<session-id>`) zusätzlich die **Gesamtzeit** des Laufs.
+Detailseite (`/s/<session-id>`) zusätzlich die **Gesamtzeit** des Laufs. Die Spalte
+**Sitzung** der Item-Tabelle führt in den Einzelbericht dieser Sitzung (`/lage/s/<sid>`),
+die Meldekarte des Lagebilds ebenfalls (unterstrichener Link neben „MR").
 
 Der Kopf der Detailseite verlinkt neben dem **Merge Request** auch das **Ursprungs-Issue**
 (`<projekt>/-/issues/<item>`, Item = Issue-Nummer aus `session.json`). Den Host nimmt der
