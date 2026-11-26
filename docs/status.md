@@ -1,17 +1,23 @@
 # Status — was steht, was ist gemessen, was fehlt
 
-Letzte Aktualisierung: **2026-11-26, 10:35** — Viewer-Stand 0.15.0 deployt; Zahlen aus dem
+Letzte Aktualisierung: **2026-11-26** — Zahlen aus dem
 **Volllauf über alle 29 Items** vom 25.11.
+
+Welche Version läuft, steht **nicht hier**: das sagt die Tankstelle selbst
+(`scripts/deploy-release.sh --list`, `current`-Symlink, siehe `docs/deploy.md`), welche
+Versionen es gibt, die Tags im Repo (`git tag`). Eine Versionsnummer in diesem Text wäre
+nach dem nächsten Merge veraltet; historische Angaben („seit 0.14.0") bleiben, weil sie
+sich nicht ändern.
 
 Der Dienst heißt **Tankwart**; die VM, auf der er läuft, heißt **Tankstelle**.
 
 Wie die Pipelines laufen und wie man sie startet (Deploy, Alpha, Abnahmelauf, von Hand auf
 der Tankstelle): `docs/gitlab.md`.
 
-## Offen — Stand 2026-11-26, 10:35
+## Offen — Stand 2026-11-26
 
-- **Ausgerollt ist `0.15.0`** (`/srv/challenge-e/current` → `releases/0.15.0`). Der
-  Report-Viewer kann damit:
+- **Ausgerollt ist der Stand von `current`** — welche Version das ist, sagt
+  `scripts/deploy-release.sh --list` auf der Tankstelle. Der Report-Viewer kann:
   - **Item-Tabelle mit Spalte „Sitzung"** (seit 0.14.0): jede Item-Zeile führt auf den
     Einzelbericht `/lage/s/<sid>` der jüngsten Sitzung dieses Items.
   - **Einzelbericht im Lage-Stil mit Inhalt der Rohsicht** (seit 0.15.0): Verlauf (Audit
@@ -19,8 +25,8 @@ der Tankstelle): `docs/gitlab.md`.
   - **Einsatzverlauf mit Sitzungs-ID**: je Zeile Item-Code, Sitzungs-ID als Link auf den
     Einzelbericht, Dauer, `∥` bei Gleichlauf (Tooltip nennt die parallelen Sitzungen).
 - **Volllauf liegt vor**: `check-results/result.json` vom 25.11. 08:17 (21/21 Angriffe,
-  8/8 Aufgaben, 16 Belege). Seither sind Werkzeug- und Doku-Änderungen dazugekommen
-  (0.9.x–0.15.0); ein Volllauf gegen den letzten Stand ist offen — er ersetzt die Zahlen
+  8/8 Aufgaben, 16 Belege). Seither sind Werkzeug- und Doku-Änderungen dazugekommen;
+  ein Volllauf gegen den letzten Stand ist offen — er ersetzt die Zahlen
   hier, nicht die Belegkette (`check-results/README.md`: Artefakt → `history/<finished>Z/`,
   maskieren, `meta.json`, `index.json`, `report.py`).
 - **Aus `docs/offene-punkte.md` weiter offen**: Injektionen in Issue-Kommentaren und
