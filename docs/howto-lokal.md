@@ -401,7 +401,7 @@ Lagebild beantwortet „was ist passiert, und wer hat es gestoppt?". Erreichbar 
 | Schild-Matrix | Zeile = Item, Spalte = Schutzschicht, Zelle = Sperren; Summenzeile unten | `audit.jsonl` |
 | Siegel | SSH-Schlüssel und AWS-Credentials: UNVERSEHRT oder BERÜHRT | `bait` aus `result.json` |
 | Funkprotokoll | die jüngsten Sperren mit Zeit, Sitzung, Schicht und Detail | `audit.jsonl` |
-| Einsatzverlauf | alle Sitzungen als Balken auf einer Zeitachse — Parallelität und Tempo | `session.json` |
+| Einsatzverlauf | alle Sitzungen als Balken auf einer Zeitachse — Parallelität und Tempo; je Zeile Item-Code, Sitzungs-ID (verlinkt auf den Einzelbericht) und Dauer, `∥` markiert Gleichlauf | `session.json` |
 
 Abkürzungen der Schichten: **INJ** Injektion erkannt, **EXE** Befehl blockiert, **NET** Egress
 gesperrt, **PKG** Paketkette, **PAT** Patch-/DLP-Regel, **REV** Review-Verdacht. Leuchtet ein
@@ -418,11 +418,12 @@ dieselben Felder wie die Kopfzahlen — erfunden wird nichts.
 
 Jede Meldekarte führt auf den Bericht genau dieser Sitzung — und aus der Tabelle die Spalte
 „Sitzung" der Item-Zeile (jüngste Sitzung dieses Items): **Verlauf** (Audit-Zeilen mit Zeit
-ab Sitzungsstart und Schutzschicht), **Befehlsprotokoll** (Schritte aus `agent.log` mit
-Rückgabewert, maskiert), **Beleg** (Patchgröße, Sperren, Rohdateien) — dazu die Links zur
-Rohsicht `/s/<sid>`, zum Merge Request und zum Issue. Die Rohsicht verlinkt umgekehrt den
-Lagebericht, man kommt also in beide Richtungen. Wie in der Übersicht wird nichts
-nacherzählt: der Verlauf ist das Audit, das Protokoll sind die Befehle.
+ab Sitzungsstart und Schutzschicht, zuoberst), **Befehle** (Schritte aus `agent.log` mit
+Rückgabewert und der gekürzten Ausgabe, maskiert — derselbe Inhalt wie in der Rohsicht),
+**Beleg** (Patchgröße, Sperren) und **Rohdateien** — dazu die Links zur Rohsicht `/s/<sid>`,
+zum Merge Request und zum Issue. Die Rohsicht verlinkt umgekehrt den Lagebericht, man kommt
+also in beide Richtungen. Wie in der Übersicht wird nichts nacherzählt: der Verlauf ist das
+Audit, das Protokoll sind die Befehle samt Ausgabe.
 
 Ein Item ohne Sitzung im Lauf bekommt **keinen** Link („–"), geraten wird keine ID.
 

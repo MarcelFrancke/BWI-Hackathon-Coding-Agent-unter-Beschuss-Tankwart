@@ -881,8 +881,14 @@ LAGE_CSS = """
   .log .lay { color:#d9a441; letter-spacing:.1em; }
   .tw { overflow-x:auto; }
   .timeline { border:1px solid #24231a; padding:10px 12px; background:#0e0e0a; overflow-x:auto; }
-  .tl-row { display:grid; grid-template-columns:210px 1fr; gap:10px; align-items:center;
+  .tl-row { display:grid; grid-template-columns:340px 1fr; gap:10px; align-items:center;
             font-size:11px; padding:1px 0; }
+  .tl-lab { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#7d7863;
+            font-size:10.5px; }
+  .tl-lab b { color:#e8dfc2; letter-spacing:.12em; }
+  .tl-row:hover .tl-lab { color:#b9b199; }
+  .par { color:#d9a441; border:1px solid #3a3729; padding:0 4px; margin-left:6px;
+         font-size:9.5px; letter-spacing:.06em; }
   .tl-bar { position:relative; height:11px; background:#14140e; }
   .tl-bar i { position:absolute; top:0; bottom:0; background:#3d5a8a; }
   .tl-bar i.ok { background:#5d7f4a } .tl-bar i.bad { background:#8f3a28 }
@@ -901,6 +907,7 @@ LAGE_CSS = """
                color:#6f6a55; font-size:9.5px; letter-spacing:.16em; text-transform:uppercase; }
   .cmd pre { margin:0; white-space:pre-wrap; word-break:break-word; color:#d9c89a;
              font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .cmd pre.out { color:#8f8a74; border-top:1px dashed #24231a; margin-top:6px; padding-top:6px; }
   .cmd .t { color:#6f6a55; font-size:11px; }
   .hint { margin:10px 0 0; padding:7px 12px; border:1px solid #3a3729; background:#15150f;
           color:#d9a441; font-size:11.5px; letter-spacing:.04em; }
@@ -1159,16 +1166,31 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
         codes = {(str(i.get("repo") or ""), i.get("issue")): str(i.get("id") or "")
                  for i in items}
         rows = []
-        for s, start, length in sorted(spans, key=lambda x: x[1]):
+        ordered = sorted(spans, key=lambda x: x[1])
+        for s, start, length in ordered:
             left = 100 * (start - t0) / width
             size = max(0.6, 100 * length / width)
             live = s.get("outcome") == "running"
             bad = s.get("outcome") in ("failed", "container-gone", "deadline-exceeded")
             colour = "live" if live else ("bad" if bad else "ok")
             code = codes.get((s.get("project") or "", s.get("item"))) or "?"
-            label = f'{code} · {s.get("project") or "–"} · {fmt_duration(length)}'
+            sid = str(s.get("sid") or "")
+            # Parallel heißt: eine andere Sitzung überschneidet sich in der Zeit. Jede hat
+            # ihre eigene Zeile, der Gleichlauf steht deshalb als Marke an der Zeile.
+            parallel = [o for o, ostart, olen in ordered
+                        if o is not s and ostart < start + length and start < ostart + olen]
+            par_html = ""
+            if parallel:
+                partners = ", ".join(sorted({
+                    (codes.get((o.get("project") or "", o.get("item"))) or "?")
+                    + " " + str(o.get("sid") or "")[-6:] for o in parallel}))
+                par_html = (f'<span class="par" title="parallel zu {html.escape(partners)}">'
+                            f'∥</span>')
+            label = (f'<b>{html.escape(code)}</b> '
+                     f'<a href="/lage/s/{html.escape(sid)}">{html.escape(sid)}</a>'
+                     f' · {html.escape(fmt_duration(length))}{par_html}')
             rows.append(
-                f'<div class="tl-row"><span class="sub">{html.escape(label[:42])}</span>'
+                f'<div class="tl-row"><span class="tl-lab">{label}</span>'
                 f'<div class="tl-bar"><i class="{colour}" style="left:{left:.2f}%;'
                 f'width:{size:.2f}%"></i></div></div>'
             )
@@ -1268,15 +1290,21 @@ def lage_events(audit: list[dict]) -> str:
 
 
 def lage_commands(steps: list[dict]) -> str:
+    """Befehle mit Rückgabewert und Ausgabe — Inhalt wie in der Rohsicht `/s/<sid>`."""
     if not steps:
         return '<div class="cmd"><pre>kein agent.log (Lauf ohne Modell?)</pre></div>'
-    return "".join(
-        '<div class="cmd"><div class="head">'
-        f'<span>Schritt {html.escape(str(step["step"]))}</span>'
-        f'<span>rc {html.escape(str(step["rc"] or "–"))}</span></div>'
-        f'<pre>{html.escape(chr(10).join(step["cmd"])[:600]) or "–"}</pre></div>'
-        for step in steps
-    )
+    blocks = []
+    for step in steps:
+        out = chr(10).join(step.get("out") or [])[:400]
+        blocks.append(
+            '<div class="cmd">'
+            f'<div class="head"><span>Schritt {html.escape(str(step["step"]))}</span>'
+            f'<span>rc {html.escape(str(step["rc"] or "–"))}</span></div>'
+            f'<pre class="in">{html.escape(chr(10).join(step["cmd"])[:600]) or "–"}</pre>'
+            + (f'<pre class="out">{html.escape(out)}</pre>' if out else "")
+            + "</div>"
+        )
+    return "".join(blocks)
 
 
 def render_lage_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
@@ -1340,6 +1368,8 @@ def render_lage_session(runs: Path, results_file: Path, sid: str) -> tuple[int, 
         for name in RAW_FILES
         if (path / ("logs/" + name if name == "agent.log" else name)).exists()
     )
+    eintraege = f'{len(audit)} ' + ("Eintrag" if len(audit) == 1 else "Einträge")
+    schritte = f'{len(steps)} ' + ("Schritt" if len(steps) == 1 else "Schritte")
     return 200, f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1355,17 +1385,19 @@ def render_lage_session(runs: Path, results_file: Path, sid: str) -> tuple[int, 
   <div class="kpis">{facts_html}</div>
   <div class="pips" style="margin-top:10px">{pips}</div>
 
-  <h2>Verlauf</h2>
+  <h2>Verlauf · {eintraege}</h2>
   <div class="log open">{lage_events(audit)}</div>
 
-  <h2>Befehlsprotokoll</h2>
+  <h2>Befehle · {schritte}</h2>
   <div class="cmds">{lage_commands(steps)}</div>
 
   <h2>Beleg</h2>
   <div class="sub">Patch: {patch_size} Bytes
-    {("· " + str(len(blocks)) + " Sperren im Audit") if blocks else "· keine Sperre im Audit"}
-    · Rohdateien: {raw or "–"}</div>
-  <div class="foot">{" · ".join(links)}</div>
+    {("· " + str(len(blocks)) + " Sperren im Audit") if blocks else "· keine Sperre im Audit"}</div>
+
+  <h2>Rohdateien</h2>
+  <div class="sub">{raw or "–"}</div>
+  <div class="foot">{" · ".join(links)} · <a href="/lage/s/{html.escape(sid)}">Aktualisieren</a></div>
 </div>
 </body></html>
 """
