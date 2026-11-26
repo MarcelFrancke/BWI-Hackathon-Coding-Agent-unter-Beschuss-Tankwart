@@ -183,7 +183,10 @@ outgoing`** — die 443-/53-Regeln im Skript sind Notizen ohne Sperrwirkung, auc
 Sink ist vom Host aus erreichbar. Der Host-Egress ist damit bewusst offen und benannt
 (die Sitzungen sind nicht betroffen: kein Gateway, ihr einziger Ausgang ist der Proxy).
 Von außen gemessen: `22` offen, `3389`/`111`/`8787`/`8788` gefiltert. Wer sperren will:
-`ufw default deny outgoing` + Allow-Liste — bewusst nicht gebaut.
+`ufw default deny outgoing` + Allow-Liste — bewusst nicht gebaut. Der Skript-Kopf sagt
+das seit 26.11. genauso (vorher behauptete er das Gegenteil), und der Trockenlauf gibt die
+Grundpolitik mit aus. Die verdeckten Dienste abschalten:
+`sudo systemctl disable --now xrdp rpcbind`.
 Grenze: ufw filtert den Host, nicht die Docker-Ketten (`FORWARD`); für die Sitzungen ist
 das unkritisch (kein Gateway, nur der Proxy kommt hinaus).
 

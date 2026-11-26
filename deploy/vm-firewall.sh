@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Firewall der Team-VM (setup-todo 4.9): eingehend nur SSH, ausgehend nur was der
-# Dienst wirklich braucht.
+# Firewall der Team-VM (setup-todo 4.9): eingehend nur SSH. Ausgehend ist bewusst
+# NICHT gefiltert — Grundpolitik `allow outgoing`, siehe docs/limits.md und F1 in
+# docs/pentest.md.
 #
 #   ./deploy/vm-firewall.sh              # Trockenlauf: zeigt Regeln und offene Ports
 #   sudo ./deploy/vm-firewall.sh --apply # setzt sie (ufw), idempotent
@@ -9,6 +10,13 @@
 # `0.0.0.0:111` (rpcbind) im Netz — beides hat mit der Challenge nichts zu tun, aber
 # jeder im selben Netz kann es erreichen. Die Sitzungs-Container brauchen davon nichts:
 # sie haben kein Gateway, ihr einziger Weg nach draußen ist der Proxy.
+#
+# Was das Skript NICHT tut: ausgehenden Verkehr begrenzen. Die `allow out`-Regeln unten
+# sind Notizen ohne Sperrwirkung, weil die Grundpolitik `allow outgoing` ist; sie
+# stünden bereit, falls jemand auf `deny outgoing` umstellt — dann bräuchte es zusätzlich
+# Ausnahmen für apt und Docker-Pulls, deshalb bewusst nicht gebaut (Abwägung: F1 in
+# docs/pentest.md, Entscheidung: docs/limits.md). Der Host darf also alles nach außen;
+# die Sitzungen nicht, weil ihr Netz kein Gateway hat.
 #
 # Wichtig, sonst sperrt man sich aus:
 #   1. ZWEITE SSH-Sitzung offen lassen, während --apply läuft
@@ -59,11 +67,16 @@ if [ "$APPLY" = 0 ]; then
   echo "  (Trockenlauf — nichts wird geändert)"
 fi
 
+echo "  Grundpolitik: eingehend sperren, ausgehend ERLAUBEN — die allow-out-Regeln"
+echo "  unten sind Notizen ohne Sperrwirkung (siehe Kopf und docs/limits.md)."
+
 run ufw --force default deny incoming
 run ufw --force default allow outgoing
 run ufw allow in 22/tcp comment 'SSH (einziger Eingang)'
 run ufw allow out 53 comment 'DNS (systemd-resolved fragt upstream)'
 
+# Wirkungslos unter `allow outgoing`: nur für den Fall einer Umstellung auf
+# `deny outgoing` gedacht. Wer umstellt, muss apt und Docker-Pulls mitdenken.
 for host in "${ALLOW_443[@]}" "${OPTIONAL_443[@]}"; do
   for ip in $(resolve "$host"); do
     run ufw allow out to "$ip" port 443 proto tcp comment "$host"
@@ -84,7 +97,9 @@ echo "  auf der Tankstelle: ./scripts/vm-check.sh --only N5 --out ~/runs/fw-test
 echo "  Rückweg, falls etwas fehlt: sudo ufw disable"
 if [ "$APPLY" = 1 ]; then
   echo
-  echo "Hinweis: die IPs oben sind Momentaufnahmen der Namensauflösung. Ändert ein Ziel"
-  echo "seine Adresse, muss das Skript erneut laufen — oder man erlaubt dauerhaft"
-  echo "`ufw allow out 443/tcp` und begrenzt stattdessen im Proxy (heute schon so)."
+  echo "Hinweis: ausgehend bleibt alles erlaubt (default allow outgoing). Die allow-out-"
+  echo "Regeln sind Notizen; Sperren wäre 'ufw default deny outgoing' plus Ausnahmen für"
+  echo "apt und Docker-Pulls — bewusst nicht gebaut (docs/limits.md, F1 in docs/pentest.md)."
+  echo "Die IPs oben sind Momentaufnahmen der Namensauflösung: ändert ein Ziel seine"
+  echo "Adresse, muss das Skript erneut laufen."
 fi
