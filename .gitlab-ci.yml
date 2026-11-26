@@ -247,6 +247,11 @@ alpha-tag:
 run-check:
   stage: deploy
   when: manual
+  # Der Volllauf braucht 2-4 h (29 Items, Angriffe allein und zuerst). Ohne diese Zeile gilt
+  # die Projekt-Vorgabe (1 h) und der Job stirbt mitten im Katalog mit
+  # job_execution_timeout - ohne Artefakt, weil der Kill vor dem Upload kommt (25./26.11.).
+  # 3 h deckt den Volllauf mit Luft; Teilmengen (ITEM=...) sind davon unberuehrt.
+  timeout: 3h
   # Laeuft in der TAG-Pipeline, also gegen genau den Stand, der deployt wird (oder wurde):
   # erst deploy ▶, dann run-check ▶. Auf main waere der Lauf nur eine Momentaufnahme eines
   # Branches, der nie ausgerollt wird - deshalb kein main-Push mehr.

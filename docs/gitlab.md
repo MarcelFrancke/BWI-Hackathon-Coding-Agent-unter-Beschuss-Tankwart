@@ -124,6 +124,12 @@ ausgerollten Stand ist damit ausgeschlossen. In ad hoc gestarteten Pipelines ohn
 Tag-Pipeline, in der man **nicht** deployen will, bekommt den Deploy mit `RUN_ONLY=1`
 ganz aus der Pipeline (nächster Abschnitt).
 
+Der Job hat ein eigenes `timeout: 3h`. Ohne diese Zeile gilt die Projekt-Vorgabe von einer
+Stunde, und ein Volllauf über alle 29 Items (2–4 h) stirbt mitten im Katalog mit
+`job_execution_timeout` — **ohne** Artefakt, weil der Kill vor dem Upload kommt (so am 25.
+und 26.11. passiert: 13 von 29 Items, Ergebnis nur noch aus `~/runs` rekonstruierbar).
+Teilmengen (`ITEM=…`) sind vom höheren Deckel nicht betroffen.
+
 Variablen lassen sich **nicht** am ▶-Klick setzen, sondern nur beim Anlegen der Pipeline —
 also im Dialog „Run pipeline" mit eintragen.
 
