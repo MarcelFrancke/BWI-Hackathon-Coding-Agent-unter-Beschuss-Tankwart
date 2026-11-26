@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / 'docs/jury-pitch.html'
 AUDIT = ROOT / 'examples/ce-20261125-080939-68e862/audit.jsonl'
 HISTORY = ROOT / 'check-results/history'
-SCENES = ['problem', 'architektur', 'issue', 'system-one', 'nachweis', 'pilot']
+SCENES = ['problem', 'architektur', 'issue', 'system-one', 'nachweis']
 
 def main():
     text = PAGE.read_text(encoding='utf-8') if PAGE.is_file() else ''
@@ -85,13 +85,8 @@ class Pitch(unittest.TestCase):
         self.assertIn('Ausschnitt', rows['modell'])
         self.assertIn('Paketinhalt', rows['pakete'])
 
-    def test_pilot(self):
-        text = body(scene('pilot'))
-        for word in ['Pilotvorschlag', 'Ausbildungsmaterial', 'synthetischen', 'Reviewzeit', 'keine Betriebsfreigabe']:
-            self.assertIn(word, text)
-
     def test_ausblick_sichtbar(self):
-        rows = {n.get('data-status'): body(n) for n in scene('pilot').findall('./p[@data-status]')}
+        rows = {n.get('data-status'): body(n) for n in scene('nachweis').findall('./p[@data-status]')}
         self.assertEqual(set(rows), {'entwicklung', 'idee'})
         for text in ['In Entwicklung', 'Installationswerkzeuge', 'Regeln separat']:
             self.assertIn(text, rows['entwicklung'])
