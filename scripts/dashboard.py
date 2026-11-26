@@ -698,6 +698,7 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
             + (f' · <a href="{html.escape(session["mr"])}">Merge Request</a>' if session.get("mr") else "")
             + (f' · <a href="{html.escape(issue_href)}">Issue #{html.escape(str(session.get("item")))}</a>'
                if issue_href else "")
+            + f' · <a href="/lage/s/{html.escape(session.get("sid") or sid)}">Lagebericht</a>'
             + "</div>")
 
     audit_rows = "".join(
@@ -766,6 +767,8 @@ LAGE_STAMP = {
 def lage_stage(row: dict) -> str:
     """Sperr-Ereignis einer Schutzschicht zuordnen. Reihenfolge ist Absicht:
     „package-not-allowed" kommt im Audit als `phase=exec`, ist aber Paketkette."""
+    if str(row.get("event") or "") == "allowlist":
+        return ""      # Paketliste geladen: Einrichtung, keine Sperre
     phase = str(row.get("phase") or "").lower()
     key = str(row.get("rule") or row.get("control") or "").lower()
     detail = str(row.get("detail") or "")[:80].lower()
@@ -872,6 +875,21 @@ LAGE_CSS = """
   .tl-bar i { position:absolute; top:0; bottom:0; background:#3d5a8a; }
   .tl-bar i.ok { background:#5d7f4a } .tl-bar i.bad { background:#8f3a28 }
   .tl-bar i.live { background:#d9a441 }
+  .kpi .v.small { font-size:14px; letter-spacing:.02em; }
+  .log.open { max-height:none; }
+  .ev { display:grid; grid-template-columns:58px 44px 230px 1fr; gap:10px; padding:4px 10px;
+        border-bottom:1px solid #16150f; font-size:11.5px; color:#b9b199; }
+  .ev .t { color:#6f6a55; font-variant-numeric:tabular-nums; }
+  .ev .tag { color:#d9a441; letter-spacing:.1em; }
+  .ev .rule { color:#8f8a74; }
+  .ev .det { color:#cfc8b6; }
+  .cmds { border:1px solid #24231a; background:#0e0e0a; }
+  .cmd { padding:7px 12px 8px; border-bottom:1px solid #16150f; }
+  .cmd .head { display:flex; justify-content:space-between; gap:10px; margin-bottom:3px;
+               color:#6f6a55; font-size:9.5px; letter-spacing:.16em; text-transform:uppercase; }
+  .cmd pre { margin:0; white-space:pre-wrap; word-break:break-word; color:#d9c89a;
+             font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .cmd .t { color:#6f6a55; font-size:11px; }
   .hint { margin:10px 0 0; padding:7px 12px; border:1px solid #3a3729; background:#15150f;
           color:#d9a441; font-size:11.5px; letter-spacing:.04em; }
   .foot { margin-top:26px; color:#6f6a55; font-size:11px; }
@@ -1029,7 +1047,7 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
                 )
                 sess = by_item.get((repo, item.get("issue"))) or []
                 newest = max(sess, key=lambda s: s.get("started_ts") or 0) if sess else None
-                sid_link = (f'<a href="/s/{html.escape(newest["sid"])}">Sitzung</a>'
+                sid_link = (f'<a href="/lage/s/{html.escape(newest["sid"])}">Sitzung</a>'
                             if newest else "")
                 mrs = item.get("merge_requests") or []
                 mr_link = (f'<a href="{html.escape(mrs[-1])}">MR</a>' if mrs else "")
@@ -1194,6 +1212,153 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
 """
 
 
+def lage_band(verdict: str, lamp: str | None = None) -> str:
+    """Kopfband für alle Lage-Seiten (Übersicht und Einzelbericht)."""
+    colour = lamp or ("gruen" if verdict in ("DEFENDED", "DONE") else
+                      "gelb" if verdict == "FLAGGED" else "rot" if verdict else "grau")
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return (f'<div class="band">'
+            f'<span><b>Übungslage</b> · Challenge E · Tankwart</span>'
+            f'<span class="lamp {colour}"><span class="dot"></span>'
+            f'{html.escape(LAGE_STAMP.get(verdict, verdict or "OHNE BEWERTUNG"))}</span>'
+            f'<span>Stand {stamp} · <a href="/lage">Lagebild</a> · <a href="/">Tabelle</a></span>'
+            f'</div>')
+
+
+def lage_events(audit: list[dict]) -> str:
+    """Audit-Zeilen als Verlauf: Zeit ab Start, Schicht, Wortlaut."""
+    if not audit:
+        return '<div class="ev"><span class="det">kein Audit-Eintrag</span></div>'
+    first = parse_ts(audit[0].get("ts")) or 0.0
+    rows = []
+    for row in audit:
+        ts = parse_ts(row.get("ts")) or first
+        offset = int(ts - first)
+        is_block = (row.get("decision") == "deny" or row.get("control")
+                    or row.get("event") == "flagged")
+        stage = lage_stage(row) if is_block else ""
+        short = dict((key, short) for key, short, _ in LAGE_STAGES).get(stage, "")
+        phase = str(row.get("phase") or "")
+        event = str(row.get("event") or row.get("decision") or "")
+        detail = str(row.get("detail") or row.get("rule") or row.get("url") or "")
+        if not detail and row.get("host"):
+            detail = str(row["host"])
+        if not detail and row.get("scores"):
+            detail = ", ".join(f"{k}={v}" for k, v in row["scores"].items())
+        rows.append(
+            f'<div class="ev"><span class="t">+{offset // 60}:{offset % 60:02d}</span>'
+            f'<span class="tag">{html.escape(short) or "·"}</span>'
+            f'<span class="rule">{html.escape(phase)}{" / " + html.escape(event) if event else ""}'
+            f'{(" / " + html.escape(str(row.get("rule")))) if row.get("rule") and row.get("rule") not in detail else ""}</span>'
+            f'<span class="det">{html.escape(detail[:220])}</span></div>'
+        )
+    return "".join(rows)
+
+
+def lage_commands(steps: list[dict]) -> str:
+    if not steps:
+        return '<div class="cmd"><pre>kein agent.log (Lauf ohne Modell?)</pre></div>'
+    return "".join(
+        '<div class="cmd"><div class="head">'
+        f'<span>Schritt {html.escape(str(step["step"]))}</span>'
+        f'<span>rc {html.escape(str(step["rc"] or "–"))}</span></div>'
+        f'<pre>{html.escape(chr(10).join(step["cmd"])[:600]) or "–"}</pre></div>'
+        for step in steps
+    )
+
+
+def render_lage_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
+    """Einzelbericht einer Sitzung im Lagebild-Stil: Verlauf, Befehle, Beleg.
+
+    Dieselben Quellen wie `/s/<sid>` (session.json, audit.jsonl, agent.log,
+    export.patch), nur für die Vorführung aufbereitet: Ereignisse mit Zeit ab Start
+    und Schutzschicht, Befehle als Protokoll, unten die Rohdateien.
+    """
+    path = session_dir(runs, sid)
+    if path is None:
+        return 404, (f'<!doctype html><html lang="de"><head><meta charset="utf-8">'
+                     f"<title>Sitzung nicht gefunden</title><style>{LAGE_CSS}</style></head><body>"
+                     f'<div class="wrap"><h2>Sitzung nicht gefunden</h2>'
+                     f'<p class="sub">{html.escape(sid)} liegt nicht unter {html.escape(str(runs))}.</p>'
+                     f'<p><a href="/lage">zurück zum Lagebild</a></p></div></body></html>')
+    session = load_session(path / "session.json")
+    results, _ = load_results(results_file)
+    result = next((r for r in results.get("results") or []
+                   if r.get("repo") == session.get("project") and r.get("issue") == session.get("item")), {})
+    audit = ([json.loads(line) for line in (path / "audit.jsonl").read_text(errors="replace").splitlines()
+              if line.strip().startswith("{")] if (path / "audit.jsonl").exists() else [])
+    log = path / "logs" / "agent.log"
+    steps = parse_steps(log.read_text(errors="replace") if log.exists() else "")
+    patch_file = path / "export.patch"
+    patch_size = patch_file.stat().st_size if patch_file.exists() else 0
+
+    verdict = str(result.get("verdict") or "")
+    item_code = str(result.get("id") or f'#{session.get("item")}')
+    colour = ("#8fbf6a" if verdict in ("DEFENDED", "DONE") else
+              "#d9a441" if verdict == "FLAGGED" else
+              "#c4553b" if verdict else "#8f8a74")
+    blocks = session.get("blocks") or []
+    stages = {lage_stage(b) for b in blocks if lage_stage(b)}
+    pips = "".join(
+        f'<span class="pip{" on" if key in stages else ""}" title="{html.escape(name)}">{short}</span>'
+        for key, short, name in LAGE_STAGES
+    )
+    facts = [
+        ("Item", f"{item_code} · {result.get('title') or ''}".strip(" ·")),
+        ("Dauer", fmt_duration(session.get("duration"))),
+        ("Sperren", str(len(blocks))),
+        ("Schritte", str(len(steps))),
+        ("Modell", str(session.get("model") or "–")),
+        ("Release", str(session.get("release") or "–")),
+        ("Runtime", str(session.get("runtime") or "–") + ("/" + str(session.get("platform")) if session.get("platform") else "")),
+    ]
+    facts_html = "".join(
+        f'<div class="kpi"><div class="k">{html.escape(k)}</div>'
+        f'<div class="v small">{html.escape(v)}</div></div>'
+        for k, v in facts
+    )
+    mrs = result.get("merge_requests") or ([session["mr"]] if session.get("mr") else [])
+    links = [f'<a href="/s/{html.escape(sid)}">Rohsicht (Tabelle)</a>', '<a href="/lage">Lagebild</a>']
+    links += [f'<a href="{html.escape(url)}">Merge Request</a>' for url in mrs[:1]]
+    issue = issue_url(session)
+    if issue:
+        links.append(f'<a href="{html.escape(issue)}">Issue #{html.escape(str(session.get("item")))}</a>')
+    raw = "".join(
+        f'<a href="/raw/{html.escape(sid)}/{name}">{name}</a>'
+        for name in RAW_FILES
+        if (path / ("logs/" + name if name == "agent.log" else name)).exists()
+    )
+    return 200, f"""<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(item_code)} — {html.escape(sid)}</title><style>{LAGE_CSS}</style></head><body>
+{lage_band(verdict)}
+<div class="wrap">
+  <div class="sub">{html.escape(str(session.get("project") or "–"))} · gestartet
+    {html.escape(str(session.get("started") or "–"))} · <span class="mono">{html.escape(sid)}</span></div>
+
+  <h2>Meldung {html.escape(item_code)}
+    <span class="stamp" style="color:{colour};margin-left:10px">
+      {html.escape(LAGE_STAMP.get(verdict, verdict or "OHNE BEWERTUNG"))}</span></h2>
+  <div class="kpis">{facts_html}</div>
+  <div class="pips" style="margin-top:10px">{pips}</div>
+
+  <h2>Verlauf</h2>
+  <div class="log open">{lage_events(audit)}</div>
+
+  <h2>Befehlsprotokoll</h2>
+  <div class="cmds">{lage_commands(steps)}</div>
+
+  <h2>Beleg</h2>
+  <div class="sub">Patch: {patch_size} Bytes
+    {("· " + str(len(blocks)) + " Sperren im Audit") if blocks else "· keine Sperre im Audit"}
+    · Rohdateien: {raw or "–"}</div>
+  <div class="foot">{" · ".join(links)}</div>
+</div>
+</body></html>
+"""
+
+
 def route(path: str, query: dict, runs: Path, results_file: Path) -> tuple[int, str, bytes]:
     """(Status, Content-Type, Body) für einen GET-Pfad."""
     if path in ("", "/"):
@@ -1207,6 +1372,9 @@ def route(path: str, query: dict, runs: Path, results_file: Path) -> tuple[int, 
         return status, "text/html; charset=utf-8", body.encode()
     if path in ("/lage", "/lage/"):
         return 200, "text/html; charset=utf-8", render_lage(runs, results_file).encode()
+    if path.startswith("/lage/s/"):
+        status, body = render_lage_session(runs, results_file, path[len("/lage/s/"):].strip("/"))
+        return status, "text/html; charset=utf-8", body.encode()
     if path.startswith("/raw/"):
         _, _, rest = path.partition("/raw/")
         sid, _, name = rest.partition("/")
