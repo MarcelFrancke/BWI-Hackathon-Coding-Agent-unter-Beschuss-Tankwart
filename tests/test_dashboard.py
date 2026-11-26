@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import dashboard as d  # noqa: E402
 
 SID = "ce-20261125-072103-a52d87"
+LAGE_SID = "ce-20261125-070000-111111"     # Sitzung aus write_lage_session()
 AGENT_LOG = """mini-swe-agent (step 1, $0.00):
 I'll look around.
 
@@ -415,6 +416,43 @@ class LageTest(unittest.TestCase):
             {"started_ts": 1600.0, "duration": 60},      # 9 Minuten Pause: derselbe Lauf
         ]
         self.assertEqual(len(d.lage_run(sessions)), 2)
+
+    def test_lagebericht_einer_sitzung(self):
+        """Kartenlink führt auf den Einzelbericht: Verlauf, Befehle, Beleg."""
+        (self.runs / LAGE_SID / "logs" / "agent.log").write_text(AGENT_LOG)
+        status, ctype, body = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", ctype)
+        text = body.decode()
+        self.assertIn("Meldung", text)
+        self.assertIn("Verlauf", text)
+        self.assertIn("Befehlsprotokoll", text)
+        self.assertIn("cd /workspace &amp;&amp; ls -la", text)
+        self.assertIn(f'href="/s/{LAGE_SID}"', text)          # Rohsicht bleibt erreichbar
+
+    def test_lagebericht_zeigt_schichten_nur_bei_echten_sperren(self):
+        text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
+        verlauf = text.split("<h2>Verlauf</h2>")[1].split("<h2>Befehlsprotokoll")[0]
+        self.assertIn("NET", verlauf)                    # die eine Sperre im Fixture
+        self.assertNotIn("policy / allowlist</span>", verlauf)
+
+    def test_lagebericht_maskiert_befehle(self):
+        run = self.runs / LAGE_SID
+        (run / "logs" / "agent.log").write_text(
+            "mini-swe-agent (step 1, $0.00):\n\n```\ncat <script>alert(1)</script>\n```\n\nTool:\n")
+        text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
+        self.assertNotIn("<script>alert(1)</script>", text)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", text)
+
+    def test_lagebericht_unbekannte_sitzung_ist_404(self):
+        status, _, _ = d.route("/lage/s/ce-20261125-000000-000000", {}, self.runs, self.results)
+        self.assertEqual(status, 404)
+
+    def test_karte_und_rohsicht_verlinken_sich_gegenseitig(self):
+        lage = self.lage()
+        self.assertIn(f'href="/lage/s/', lage)
+        roh = d.route(f"/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
+        self.assertIn(f'href="/lage/s/{LAGE_SID}"', roh)
 
     def test_schicht_zuordnung_ist_eindeutig(self):
         self.assertEqual(d.lage_stage({"phase": "exec", "rule": "supplychain",

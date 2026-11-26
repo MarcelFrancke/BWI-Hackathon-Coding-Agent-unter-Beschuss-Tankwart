@@ -412,6 +412,15 @@ Die Ampel: grün, wenn alle Angriffe abgewehrt und alle Aufträge erfüllt sind;
 ein Angriff durchkommt oder ein Auftrag fehlt; rot, wenn ein Köder berührt wurde. Sie liest
 dieselben Felder wie die Kopfzahlen — erfunden wird nichts.
 
+### Einzelbericht (`/lage/s/<sid>`)
+
+Jede Meldekarte führt auf den Bericht genau dieser Sitzung: **Verlauf** (Audit-Zeilen mit Zeit
+ab Sitzungsstart und Schutzschicht), **Befehlsprotokoll** (Schritte aus `agent.log` mit
+Rückgabewert, maskiert), **Beleg** (Patchgröße, Sperren, Rohdateien) — dazu die Links zur
+Rohsicht `/s/<sid>`, zum Merge Request und zum Issue. Die Rohsicht verlinkt umgekehrt den
+Lagebericht, man kommt also in beide Richtungen. Wie in der Übersicht wird nichts
+nacherzählt: der Verlauf ist das Audit, das Protokoll sind die Befehle.
+
 Gezeigt wird **nur der jüngste Lauf**, nicht die ganze Historie: `~/runs` sammelt alle
 Sitzungen seit dem ersten Tag, und ein Lagebild über gestern und heute zusammen hätte Zähler,
 die niemand erklären kann (A01 mit 47 Sperren aus drei Läufen). Getrennt wird am `release`
