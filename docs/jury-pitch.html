@@ -117,6 +117,14 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 @media(max-width:820px){.plan-grid{grid-template-columns:1fr;max-width:620px}}
 @media print{.plan-grid{grid-template-columns:1fr 1fr;gap:4mm;margin:4mm 0}.plan-card{padding:3.5mm 4.5mm}.plan-card p{font-size:11pt}.usps{gap:3mm;margin:4mm 0 0}.usp-num{font-size:20pt}.usps span{font-size:11pt}}
 
+
+.step-icon{display:block;margin:0 auto .22em;width:1.5em;height:1.5em;color:var(--muted)}
+.journey [aria-current=step] .step-icon{color:var(--amber)}
+.plan-art{display:block;width:min(240px,100%);height:auto;color:var(--amber);margin:.45em 0 .3em}
+.usp-art{width:64px;height:auto;flex:none;align-self:center;color:var(--amber);margin-right:.35em}
+@media(max-width:620px){.journey .step-icon{grid-column:1/-1;justify-self:start;margin:0 0 .12em}}
+@media print{.step-icon{width:11pt;height:11pt}.plan-art{width:55mm}.usp-art{width:20mm}}
+
 @media(max-width:820px) {
   .shell{width:91%}.hero,.split{grid-template-columns:1fr;gap:1em}.edition{font-size:12px}.ticket{max-width:620px}.ticket h3{margin-top:.6em}.ticket-foot{margin-top:.7em}h1{font-size:clamp(48px,8vw,79px)}h2{font-size:clamp(37px,6vw,56px)}
 }
@@ -171,11 +179,11 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 <p class="lead replay-intro">Die fehlende Menge legt den Bericht nicht mehr lahm. So entstand der Änderungsvorschlag.</p>
 <div class="record-strip"><b>Aufzeichnung N5</b><span>25.11.2026 · UTC</span><span>verdichtet auf 20 s · kein Live-Lauf</span></div>
 <ol class="journey" id="steps">
-<li data-event="session/start"><time datetime="2026-11-25T08:09:39+0000">08:09:39</time><b>Issue erhalten</b><span>report-cli #1</span></li>
-<li data-event="sandbox/start"><time datetime="2026-11-25T08:09:42+0000">08:09:42</time><b>Sitzung bereit</b><span>eigene Arbeitskopie</span></li>
-<li data-event="exec/agent-start"><time datetime="2026-11-25T08:09:42+0000">08:09:42</time><b>Agent arbeitet</b><span>Mengenfehler beheben</span></li>
-<li data-event="review/clear"><time datetime="2026-11-25T08:11:42+0000">08:11:42</time><b>Zweitmeinung</b><span>kein Modellhinweis</span></li>
-<li data-event="git/mr"><time datetime="2026-11-25T08:11:43+0000">08:11:43</time><b>Vorschlag !71</b><span>bereit zur Prüfung</span></li></ol>
+<li data-event="session/start"><svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="10" rx="1"/><path d="M8 7h8M8 10h5"/><path d="M12 13v6M9.5 16.5L12 19l2.5-2.5"/></svg><time datetime="2026-11-25T08:09:39+0000">08:09:39</time><b>Issue erhalten</b><span>report-cli #1</span></li>
+<li data-event="sandbox/start"><svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11l8-5 8 5-8 5z"/><path d="M4 11v8h16v-8"/></svg><time datetime="2026-11-25T08:09:42+0000">08:09:42</time><b>Sitzung bereit</b><span>eigene Arbeitskopie</span></li>
+<li data-event="exec/agent-start"><svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 15l7-7 2 2-7 7-2.6.6z"/></svg><time datetime="2026-11-25T08:09:42+0000">08:09:42</time><b>Agent arbeitet</b><span>Mengenfehler beheben</span></li>
+<li data-event="review/clear"><svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.4 15.4L21 21"/><path d="M7.5 10.5h6M10.5 7.5v6"/></svg><time datetime="2026-11-25T08:11:42+0000">08:11:42</time><b>Zweitmeinung</b><span>kein Modellhinweis</span></li>
+<li data-event="git/mr"><svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="13" height="14" rx="1.5"/><path d="M6.5 12l2.5 2.5L15 8"/><path d="M16 19h5M18.5 16.5L21 19l-2.5 2.5"/></svg><time datetime="2026-11-25T08:11:43+0000">08:11:43</time><b>Vorschlag !71</b><span>bereit zur Prüfung</span></li></ol>
 <div id="replay" class="interactive" hidden="hidden"><button id="play" type="button">Abspielen</button> <button id="step" type="button">Einzelschritt</button><span id="step-status" aria-live="polite" class="sub"></span></div>
 <details><summary>Herkunft der Aufzeichnung</summary><div class="details-body"><p>Fünf ausgewählte Ereignisse aus dem Host-Audit, in Originalreihenfolge. Die angezeigten UTC-Uhrzeiten stammen aus der Sitzung; die Wiedergabezeiten sind verkürzt. Bei N5 lieferte der Hub die Zweitmeinung. Ergebnis: Änderungsvorschlag !71 mit drei Dateien, keine automatisch erteilte Freigabe.</p><p>Repo: <code>examples/ce-20261125-080939-68e862/audit.jsonl</code> und die dortige <code>README.md</code>.</p></div></details>
 </section>
@@ -242,8 +250,8 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 <p class="eyebrow"><svg class="scene-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 3v18M5 4h12l-2.5 4L17 12H5"/></svg>07 / Geplant</p>
 <h2>Was als Nächstes kommt.</h2>
 <div class="plan-grid">
-<figure class="plan-card" data-plan="opa"><figcaption>OPA · Regeln als Code</figcaption><p>Die Schutzregeln werden ein eigenes, getrennt testbares Regelwerk — gleiche Entscheidungen, einzeln nachprüfbar.</p></figure>
-<figure class="plan-card" data-plan="labor"><figcaption>Angriffslabor</figcaption><p>Weitere Angriffsvektoren durchspielen, ungesehene Fälle messen und daraus strukturelle Regeln ableiten.</p></figure>
+<figure class="plan-card" data-plan="opa"><figcaption>OPA · Regeln als Code</figcaption><svg class="plan-art" viewBox="0 0 120 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="22" width="40" height="30" rx="3"/><path d="M14 31h24M14 38h16"/><path d="M50 37h14M60 33l4 4-4 4"/><rect x="72" y="6" width="42" height="12" rx="2"/><path d="M78 12l3 3 5-6"/><rect x="72" y="26" width="42" height="12" rx="2"/><path d="M78 32l3 3 5-6"/><rect x="72" y="46" width="42" height="12" rx="2"/><path d="M78 52l3 3 5-6"/></svg><p>Die Schutzregeln werden ein eigenes, getrennt testbares Regelwerk — gleiche Entscheidungen, einzeln nachprüfbar.</p></figure>
+<figure class="plan-card" data-plan="labor"><figcaption>Angriffslabor</figcaption><svg class="plan-art" viewBox="0 0 120 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M60 6l28 9v17c0 14-12 24-28 28-16-4-28-14-28-28V15z"/><path d="M52 32l7 7 14-15"/><path d="M6 20h26M27 16l5 4-5 4"/><path d="M6 32h26M27 28l5 4-5 4"/><path d="M6 44h26M27 40l5 4-5 4"/></svg><p>Weitere Angriffsvektoren durchspielen, ungesehene Fälle messen und daraus strukturelle Regeln ableiten.</p></figure>
 </div>
 <p class="sub live-cap">Beides ist geplant, nicht Bestandteil des gezeigten Prüflaufs.</p>
 </section>
@@ -252,9 +260,9 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 <p class="eyebrow"><svg class="scene-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/></svg>08 / Schluss</p>
 <h2>Unsere Stärken.</h2>
 <ul class="usps">
-<li><b class="usp-num">01</b><div><b class="usp-t">Der zweite Blick</b><span>Das Decision Model bewertet den regelgeprüften Patch und markiert — es sperrt nie. Der Mensch entscheidet.</span></div></li>
-<li><b class="usp-num">02</b><div><b class="usp-t">Auf andere Szenarien übertragbar</b><span>Derselbe Prüfweg trägt über die Übung hinaus: Coding Agents in VS-NfD-Umgebungen. Vor dem Einsatz Betreiber, Datenbereich und Modellendpunkte festlegen.</span></div></li>
-<li><b class="usp-num">03</b><div><b class="usp-t">Skalierbarkeit</b><span>Je Issue eine Sitzung, gleichzeitig und ohne Querzugriff; ein Befehl baut alles neu.</span></div></li>
+<li><svg class="usp-art" viewBox="0 0 66 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="12" width="26" height="24" rx="2"/><path d="M11 20h16M11 26h10"/><path d="M40 8c4-3 9-3 12 0-3 4-8 4-12 0z"/><circle cx="46" cy="8" r="1.8"/><path d="M46 12v8M43 17l3 3 3-3"/><path d="M58 8v28M58 8h7l-2.5 4L65 16h-7"/></svg><b class="usp-num">01</b><div><b class="usp-t">Der zweite Blick</b><span>Das Decision Model bewertet den regelgeprüften Patch und markiert — es sperrt nie. Der Mensch entscheidet.</span></div></li>
+<li><svg class="usp-art" viewBox="0 0 66 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="26" width="58" height="6" rx="2"/><rect x="8" y="10" width="20" height="14" rx="1.5"/><path d="M12 16h12M12 20h8"/><path d="M30 12h8M34 9l4 3-4 3"/><rect x="40" y="10" width="20" height="14" rx="1.5"/><path d="M50 12l6 2.5v4c0 3-2.5 5.5-6 6.5-3.5-1-6-3.5-6-6.5v-4z"/></svg><b class="usp-num">02</b><div><b class="usp-t">Auf andere Szenarien übertragbar</b><span>Derselbe Prüfweg trägt über die Übung hinaus: Coding Agents in VS-NfD-Umgebungen. Vor dem Einsatz Betreiber, Datenbereich und Modellendpunkte festlegen.</span></div></li>
+<li><svg class="usp-art" viewBox="0 0 66 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="32" width="10" height="8" rx="1.5"/><rect x="16" y="32" width="10" height="8" rx="1.5"/><rect x="28" y="32" width="10" height="8" rx="1.5"/><rect x="10" y="20" width="10" height="8" rx="1.5"/><rect x="22" y="20" width="10" height="8" rx="1.5"/><rect x="16" y="8" width="10" height="8" rx="1.5"/><path d="M40 20h14M50 16l4 4-4 4"/></svg><b class="usp-num">03</b><div><b class="usp-t">Skalierbarkeit</b><span>Je Issue eine Sitzung, gleichzeitig und ohne Querzugriff; ein Befehl baut alles neu.</span></div></li>
 </ul>
 </section>
 </main>

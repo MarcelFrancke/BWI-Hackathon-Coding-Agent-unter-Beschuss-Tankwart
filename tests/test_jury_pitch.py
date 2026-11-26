@@ -50,6 +50,9 @@ class Pitch(unittest.TestCase):
         shown = [e.get('datetime') for e in node.findall('.//time')]
         times = {f"{r['phase']}/{r.get('event', '')}": r['ts'] for r in rows}
         self.assertEqual(shown, [times[key] for key in wanted])
+        for li in node.findall('.//li[@data-event]'):
+            icons = [e for e in li.findall('.//svg') if 'step-icon' in (e.get('class') or '')]
+            self.assertEqual(len(icons), 1, li.get('data-event'))
 
     def test_zweitmeinung(self):
         from service.review import LABEL, QUESTIONS
@@ -160,6 +163,9 @@ class Pitch(unittest.TestCase):
         self.assertIn('Angriffsvektoren', plans['labor'])
         self.assertIn('geplant', body(node).lower())
         self.assertNotIn('Jury', body(node))
+        for card in node.findall('.//*[@data-plan]'):
+            arts = [e for e in card.findall('.//svg') if 'plan-art' in (e.get('class') or '')]
+            self.assertEqual(len(arts), 1, card.get('data-plan'))
 
     def test_schluesse(self):
         node = scene('schluesse')
@@ -169,3 +175,8 @@ class Pitch(unittest.TestCase):
         self.assertIn('gleichzeitig', status)
         self.assertIn('gleichzeitig', body(node))
         self.assertNotIn('Jury', body(node))
+        usp_li = [li for li in node.findall('.//li') if li.find(".//*[@class='usp-num']") is not None]
+        self.assertEqual(len(usp_li), 3)
+        for li in usp_li:
+            arts = [e for e in li.findall('.//svg') if 'usp-art' in (e.get('class') or '')]
+            self.assertEqual(len(arts), 1)
