@@ -8,6 +8,17 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.11.3 — 2026-11-26
+
+### Behoben
+
+- `session`: Wiederholung ohne Patch ist vorgabemäßig aus (`f63e560`)
+
+### Doku
+
+- `offene-punkte`: A01-Beleg vom 26.11. zum Retry ergaenzt (`46f6273`)
+- `changelog`: Eintrag fuer 0.11.2 (`0aea064`)
+
 ## 0.11.2 — 2026-11-26
 
 ### Behoben
