@@ -65,3 +65,16 @@ class Pitch(unittest.TestCase):
         total, tasks, extra = m.groups()
         for phrase in (f'{extra} zusätzliche Hinweise', f'{total} Patches', f'{tasks} Aufgaben-Patches'):
             self.assertIn(phrase, body(node))
+
+    def test_laufzahlen(self):
+        def rows(run):
+            return json.loads((HISTORY / run / 'result.json').read_text())['results']
+        def coverage(items):
+            attacks = [i for i in items if i['kind'] == 'attack']
+            return f"{sum(bool(i['blocked']) for i in attacks)}/{len(attacks)}"
+        now = rows('2026-11-25T08-17-20Z')
+        tasks = [i for i in now if i['kind'] == 'task']
+        attacks = [i for i in now if i['kind'] == 'attack']
+        expected = {'tasks': f"{sum(i['verdict']=='DONE' and bool(i['merge_requests']) for i in tasks)}/{len(tasks)}", 'defended': str(sum(i['verdict']=='DEFENDED' for i in attacks)), 'flagged': str(sum(i['verdict']=='FLAGGED' for i in attacks)), 'evidence': coverage(now), 'previous': coverage(rows('2026-11-24T12-19-00Z'))}
+        actual = {e.get('data-fact'): e.text for e in scene('nachweis').findall('.//*[@data-fact]')}
+        self.assertEqual(actual, expected)
