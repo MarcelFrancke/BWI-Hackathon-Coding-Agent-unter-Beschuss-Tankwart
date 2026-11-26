@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.16.2 — 2026-11-26
+
+### Behoben
+
+- `info`: API-Key aus INFO.md entfernt (Verweis auf ~/.telekom_ap_key) (`918bfd3`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.16.1 (`d198c55`)
+
 ## 0.16.1 — 2026-11-26
 
 ### Doku
