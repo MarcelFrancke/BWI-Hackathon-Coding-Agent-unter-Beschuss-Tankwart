@@ -899,7 +899,7 @@ LAGE_CSS = """
   .log .lay { color:#d9a441; letter-spacing:.1em; }
   .tw { overflow-x:auto; }
   .timeline { border:1px solid #24231a; padding:10px 12px; background:#0e0e0a; overflow-x:auto; }
-  .tl-row { display:grid; grid-template-columns:340px 1fr; gap:10px; align-items:center;
+  .tl-row { display:grid; grid-template-columns:460px 1fr; gap:10px; align-items:center;
             font-size:11px; padding:1px 0; }
   .tl-lab { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#7d7863;
             font-size:10.5px; }
@@ -931,6 +931,11 @@ LAGE_CSS = """
   .cmd .t { color:#6f6a55; font-size:11px; }
   .hint { margin:10px 0 0; padding:7px 12px; border:1px solid #3a3729; background:#15150f;
           color:#d9a441; font-size:11.5px; letter-spacing:.04em; }
+  .laeuft { margin:12px 0 0; padding:9px 14px; border:1px solid #d9a441; background:#1a1610;
+            color:#e8dfc2; font-size:13px; letter-spacing:.03em; }
+  .laeuft b { letter-spacing:.12em; }
+  .laeuft a { color:#d9a441; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
   .foot { margin-top:26px; color:#6f6a55; font-size:11px; }
   .foot code { color:#8f8a74; }
 """
@@ -939,13 +944,13 @@ LAGE_CSS = """
 LAGE_GAP = 45 * 60   # Pause, ab der ein neuer Lauf beginnt (Sekunden)
 
 
-def lage_run(sessions: list[dict], now: float | None = None) -> list[dict]:
-    """Sitzungen des jüngsten Laufs.
+def lage_runs(sessions: list[dict], now: float | None = None) -> list[list[dict]]:
+    """Alle Läufe, ältester zuerst: je Lauf die Sitzungen in Startreihenfolge.
 
     `~/runs` sammelt alle Läufe; ein Lagebild über gestern und heute zusammen zeigt
-    Zähler, die niemand erklären kann (A01 mit 47 Sperren aus drei Läufen). Ein Lauf
-    endet hier, wo zwischen zwei Sitzungen mehr als `LAGE_GAP` liegt — das genügt, weil
-    Angriffe sequenziell laufen und Aufgaben in Blöcken, also nie minutenlang Pause ist.
+    Zähler, die niemand erklären kann. Ein Lauf endet hier, wo zwischen zwei Sitzungen
+    mehr als `LAGE_GAP` liegt oder das Release wechselt (zwei Jobs auf verschiedenen
+    Releases gehören nie zum selben Lauf).
 
     Eine noch **laufende** Sitzung hat keine Dauer; sie dauert bis jetzt. Ohne das sähe
     sie wie eine Sitzung von null Sekunden aus und ein langes Item würde den Lauf
@@ -962,20 +967,26 @@ def lage_run(sessions: list[dict], now: float | None = None) -> list[dict]:
 
     ordered = sorted((s for s in sessions if s.get("started_ts")),
                      key=lambda s: s["started_ts"])
-    if not ordered:
-        return []
-    # Das Release trennt Läufe sauber, wenn es protokolliert ist: zwei Jobs auf
-    # verschiedenen Releases gehören nie zum selben Lauf (26.11.: 0.11.1, 0.11.3,
-    # 0.11.4 am selben Vormittag, teils nur Minuten auseinander).
-    release = str(ordered[-1].get("release") or "")
-    if release:
-        ordered = [s for s in ordered if str(s.get("release") or "") == release]
-    block = [ordered[-1]]
-    for previous in reversed(ordered[:-1]):
-        if block[0]["started_ts"] - end_of(previous) > LAGE_GAP:
-            break
-        block.insert(0, previous)
-    return block
+    runs: list[list[dict]] = []
+    current: list[dict] = []
+    for s in ordered:
+        release = str(s.get("release") or "")
+        if current:
+            prev_release = str(current[-1].get("release") or "")
+            if s["started_ts"] - end_of(current[-1]) > LAGE_GAP \
+                    or (release and prev_release and release != prev_release):
+                runs.append(current)
+                current = []
+        current.append(s)
+    if current:
+        runs.append(current)
+    return runs
+
+
+def lage_run(sessions: list[dict], now: float | None = None) -> list[dict]:
+    """Sitzungen des jüngsten Laufs (Laufgrenzen: lage_runs)."""
+    runs = lage_runs(sessions, now)
+    return runs[-1] if runs else []
 
 
 def lage_stage_counts(sessions: list[dict]) -> dict[tuple, dict[str, int]]:
@@ -1011,13 +1022,26 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
             by_item_all[key] = s
     running = [s for s in sessions if s.get("outcome") == "running"]
     lauf_start = fmt_when(sessions[0].get("started_ts")) if sessions else "–"
+    # Item-Code je (repo, issue) aus result.json — der Katalog ist über Läufe stabil.
+    item_code = {(str(i.get("repo") or ""), i.get("issue")): str(i.get("id") or "")
+                 for i in items}
+    # Deutlich sichtbar: läuft gerade eine Sitzung, steht sie hier mit Code und Link.
+    laeuft_html = ""
+    if running:
+        laufende = " · ".join(
+            f'<b>{html.escape(item_code.get((r.get("project") or "", r.get("item"))) or "?")}</b> '
+            f'<a href="/lage/s/{html.escape(r.get("sid") or "")}">{html.escape(r.get("sid") or "")}</a> '
+            f'seit {html.escape(fmt_when(r.get("started_ts")))}'
+            for r in running
+        )
+        laeuft_html = f'<div class="laeuft">▶ Lauf läuft — {laufende}</div>'
     # Verdicts kommen aus der letzten abgeschlossenen Bewertung; laeuft danach schon ein
     # neuer Lauf, gehoeren sie zu einem anderen Lauf und das muss dastehen.
     hinweis = ""
     finished = str(results.get("finished") or "")
     fin_ts = parse_ts(finished)
     if fin_ts and sessions and sessions[0].get("started_ts") and sessions[0]["started_ts"] > fin_ts:
-        hinweis = ('<div class="hint">Lauf läuft — die Stempel stammen aus dem letzten '
+        hinweis = ('<div class="hint">Stempel/Verdicts stammen aus dem letzten '
                    f'abgeschlossenen Lauf ({html.escape(finished[:19].replace("T", " "))} UTC)</div>')
 
     lamp, verdict = lage_lamp(items, bait)
@@ -1224,9 +1248,10 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
                             f'∥</span>')
             tl_issue = issue_url(s)
             tl_mr = s.get("mr")
+            stamp = datetime.fromtimestamp(start).strftime("%d.%m. %H:%M")
             label = (f'<b>{html.escape(code)}</b> '
                      f'<a href="/lage/s/{html.escape(sid)}">{html.escape(sid)}</a>'
-                     f' · {html.escape(fmt_duration(length))}{par_html}'
+                     f' · {html.escape(stamp)} · {html.escape(fmt_duration(length))}{par_html}'
                      + (f' <a href="{html.escape(tl_mr)}">MR</a>' if tl_mr else "")
                      + (f' <a href="{html.escape(tl_issue)}">Issue</a>' if tl_issue else ""))
             rows.append(
@@ -1237,6 +1262,39 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
         timeline_html = "".join(rows)
         timeline_span = (f'{datetime.fromtimestamp(t0).strftime("%H:%M:%S")} bis '
                          f'{datetime.fromtimestamp(t1).strftime("%H:%M:%S")}')
+
+    # Lauf-Historie: alle Läufe (nicht nur der jüngste) als Übersicht.
+    alle_runs = lage_runs(alle_sessions, now)
+    historie_rows = []
+    for run in reversed(alle_runs):
+        starts = [st for s in run if (st := s.get("started_ts")) is not None]
+        if not starts:
+            continue
+        start = min(starts)
+        end = max(
+            s["started_ts"] + s["duration"] if s.get("duration") is not None
+            else (now if s.get("outcome") == "running" else s["started_ts"])
+            for s in run
+        )
+        items_n = len({(s.get("project"), s.get("item")) for s in run})
+        release = next((str(s.get("release")) for s in run if s.get("release")), "")
+        model = next((str(s.get("model")) for s in run if s.get("model")), "")
+        aktiv = any(s.get("outcome") == "running" for s in run)
+        historie_rows.append(
+            f'<tr><td class="mono">{html.escape(fmt_when(start))}</td>'
+            f'<td class="mono">{html.escape(fmt_when(end))}</td>'
+            f'<td class="num">{len(run)}</td>'
+            f'<td class="num">{items_n}</td>'
+            f'<td>{html.escape(release) or "–"}</td>'
+            f'<td>{html.escape(model) or "–"}</td>'
+            f'<td>{"<b>läuft</b>" if aktiv else "beendet"}</td></tr>'
+        )
+    historie_html = (
+        '<table class="matrix"><thead><tr><th>Start</th><th>Ende</th>'
+        '<th class="num">Sitz.</th><th class="num">Items</th><th>Release</th>'
+        '<th>Modell</th><th>Status</th></tr></thead><tbody>'
+        + "".join(historie_rows) + "</tbody></table>"
+    ) if historie_rows else '<div class="carte">keine Sitzungen</div>'
 
     releases = sorted({str(s["release"]) for s in sessions if s.get("release")})
     models = sorted({str(s["model"]) for s in sessions if s.get("model")})
@@ -1258,7 +1316,7 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
     {len(sessions)} von {len(alle_sessions)} Sitzungen, {len(running)} aktiv
     {("· Release " + html.escape(", ".join(releases[:3]))) if releases else ""}
     {("· Modell " + html.escape(", ".join(models[:2]))) if models else ""}</div>
-  {hinweis}
+  {laeuft_html}{hinweis}
 
   <h2>Lagezeile</h2>
   <div class="kpis">{kpi_html}</div>
@@ -1277,6 +1335,9 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
 
   <h2>Einsatzverlauf {html.escape(timeline_span)}</h2>
   <div class="timeline">{timeline_html}</div>
+
+  <h2>Lauf-Historie</h2>
+  <div class="tw">{historie_html}</div>
 
   <div class="foot">INJ Injektion · EXE Befehl · NET Egress · PKG Paketkette · PAT Patch/DLP ·
     REV Review · Sperren aus <code>audit.jsonl</code>, Verdicts aus <code>result.json</code>.

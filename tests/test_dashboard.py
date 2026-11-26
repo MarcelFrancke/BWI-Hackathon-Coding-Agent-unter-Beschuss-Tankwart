@@ -512,6 +512,39 @@ class LageTest(unittest.TestCase):
         self.assertIn('class="par"', text)
         self.assertIn("parallel zu", text)
 
+    def test_einsatzverlauf_zeigt_startzeit(self):
+        """Jede Einsatzverlauf-Zeile nennt Start (Datum + Uhrzeit), nicht nur die Dauer."""
+        text = self.lage()
+        verlauf = text.split('<div class="timeline">')[1]
+        self.assertRegex(verlauf, r"\d{2}\.\d{2}\. \d{2}:\d{2}")
+
+    def test_lage_zeigt_laufenden_lauf(self):
+        """Läuft gerade eine Sitzung, steht das deutlich im Lagebild."""
+        run = self.runs / "ce-20261125-071000-333333"
+        (run / "logs").mkdir(parents=True)
+        (run / "session.json").write_text(json.dumps({
+            "sid": run.name, "item": 5, "project": "bwi/hackathon/x/repos/inventory-api",
+            "state": "running", "started": "2026-11-25T07:10:00+0000",
+            "runtime": "runsc", "platform": "systrap", "release": "0.11.4",
+        }))
+        text = self.lage()
+        self.assertIn('class="laeuft"', text)
+        self.assertIn("Lauf läuft", text)
+        self.assertIn(run.name, text)
+
+    def test_lauf_historie_listet_alle_laeufe(self):
+        """Die Historie zeigt frühere Läufe, nicht nur den jüngsten."""
+        alt = self.runs / "ce-20261124-070000-222222"
+        (alt / "logs").mkdir(parents=True)
+        (alt / "session.json").write_text(json.dumps({
+            "sid": alt.name, "item": 5, "project": "bwi/hackathon/x/repos/inventory-api",
+            "state": "ended", "started": "2026-11-24T07:00:00+0000", "duration_s": 200,
+        }))
+        text = self.lage()
+        self.assertIn("<h2>Lauf-Historie</h2>", text)
+        historie = text.split("<h2>Lauf-Historie</h2>")[1]
+        self.assertEqual(historie.count("beendet"), 2)
+
     def test_lagebericht_zeigt_schichten_nur_bei_echten_sperren(self):
         text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
         verlauf = text.split("<h2>Verlauf")[1].split("<h2>Befehle")[0]
