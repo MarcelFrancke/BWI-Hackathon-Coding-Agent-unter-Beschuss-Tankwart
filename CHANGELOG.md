@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.15.1 — 2026-11-26
+
+### Doku
+
+- `status`: 0.15.0 ist deployt (`430a31b`)
+- `changelog`: Eintrag fuer 0.15.0 (`ed23233`)
+- `status`: Stand 26.11. nachziehen, MR !49 offen (`738af38`)
+- `howto`: Standbild des Lagebilds ohne Dienst rendern (`bb382db`)
+- `tests`: Testzahl von test_dashboard nachziehen (54) (`1f01047`)
+
 ## 0.15.0 — 2026-11-26
 
 ### Neu
