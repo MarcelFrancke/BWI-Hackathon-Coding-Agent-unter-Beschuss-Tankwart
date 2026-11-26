@@ -8,6 +8,13 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.16.1 — 2026-11-26
+
+### Doku
+
+- `konsistenz`: Doku gegen den Code auf main angleichen (`5ab305d`)
+- `changelog`: Eintrag fuer 0.16.0 (`83b8fc3`)
+
 ## 0.16.0 — 2026-11-26
 
 ### Neu
