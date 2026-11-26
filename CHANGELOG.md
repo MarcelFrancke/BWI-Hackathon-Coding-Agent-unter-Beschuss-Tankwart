@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.13.0 — 2026-11-26
+
+### Neu
+
+- `dashboard`: Einzelbericht je Sitzung unter /lage/s/<sid> (`a5230ad`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.12.0 (`dec6347`)
+
 ## 0.12.0 — 2026-11-26
 
 ### Neu
