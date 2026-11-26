@@ -153,8 +153,9 @@ Der Job `run-check` (manuell) fährt `scripts/vm-check.sh` auf der VM und hängt
 Provider-Präfix `openai/` (das Image fährt mini-swe-agent, das den Präfix abschneidet und
 nur die Modell-ID an die API schickt). Verfügbar sind dort `GLM-5.2`, `GLM-5.3` und
 `GLM-5.3-Flash`; die Key-Datei `~/.config/challenge-e/agent.env` bleibt unverändert, weil
-eine explizit gesetzte Variable Vorrang hat. Das gewählte Modell steht in der ersten
-Zeile des Job-Logs (`Modell : …`) und im Ergebnis von `check.py`.
+eine explizit gesetzte Variable Vorrang hat. Das gewählte Modell steht im Kopf des
+Job-Logs (`Modell : …`, nach den `before_script`-Ausgaben der Pipeline) und im Ergebnis
+von `check.py`.
 
 Geprüft wird der Commit **dieser Pipeline** (`REPO=$CI_PROJECT_DIR`), nicht der Stand in
 `~/src/tankstelle` — sonst wüsste man nach einem Deploy nicht, welche Version das Ergebnis
