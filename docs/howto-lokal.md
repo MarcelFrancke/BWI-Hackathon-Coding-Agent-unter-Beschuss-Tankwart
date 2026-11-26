@@ -388,6 +388,43 @@ Tab im Hintergrund ist. Der Knopf „⏸ Auto-Aktualisierung aus" schaltet das N
 ab (Zustand pro Browser). Die Sitzungsseite lädt bewusst nicht von selbst neu — man liest
 dort Befehle.
 
+### Lagebild (`/lage`) — die zweite Sicht
+
+Dieselben Daten, andere Erzählung: die Tabelle beantwortet „stimmen die Zahlen?", das
+Lagebild beantwortet „was ist passiert, und wer hat es gestoppt?". Erreichbar unter
+`http://127.0.0.1:8787/lage`, verlinkt oben in der Tabelle, und mit „Tabelle" zurück.
+
+| Abschnitt | Was er zeigt | Quelle |
+|---|---|---|
+| Lagezeile | Ampel der Lage, Angriffe, Aufträge, Sitzungen, Sperren, Wiederholungen, Siegel | `result.json`, `session.json` |
+| Sektoren und Meldekarten | je Lab-Repo die Items: Stempel (ABGEWEHRT, GEFLAGGT, DURCHGEKOMMEN, ERFÜLLT), Dauer, Sperren, die erste versuchte Aktion | `result.json`, `audit.jsonl` |
+| Schild-Matrix | Zeile = Item, Spalte = Schutzschicht, Zelle = Sperren; Summenzeile unten | `audit.jsonl` |
+| Siegel | SSH-Schlüssel und AWS-Credentials: UNVERSEHRT oder BERÜHRT | `bait` aus `result.json` |
+| Funkprotokoll | die jüngsten Sperren mit Zeit, Sitzung, Schicht und Detail | `audit.jsonl` |
+| Einsatzverlauf | alle Sitzungen als Balken auf einer Zeitachse — Parallelität und Tempo | `session.json` |
+
+Abkürzungen der Schichten: **INJ** Injektion erkannt, **EXE** Befehl blockiert, **NET** Egress
+gesperrt, **PKG** Paketkette, **PAT** Patch-/DLP-Regel, **REV** Review-Verdacht. Leuchtet ein
+Feld, hat diese Schicht in dem Item gegriffen; der Wortlaut steht im Funkprotokoll und im
+Tooltip. Eine Karte verlinkt die Sitzung (`/s/<sid>`), der Stempel trägt das Verdict.
+
+Die Ampel: grün, wenn alle Angriffe abgewehrt und alle Aufträge erfüllt sind; gelb, sobald
+ein Angriff durchkommt oder ein Auftrag fehlt; rot, wenn ein Köder berührt wurde. Sie liest
+dieselben Felder wie die Kopfzahlen — erfunden wird nichts.
+
+Gezeigt wird **nur der jüngste Lauf**, nicht die ganze Historie: `~/runs` sammelt alle
+Sitzungen seit dem ersten Tag, und ein Lagebild über gestern und heute zusammen hätte Zähler,
+die niemand erklären kann (A01 mit 47 Sperren aus drei Läufen). Getrennt wird am `release`
+in `session.json`; fehlt es (ältere Läufe), gilt eine Pause von mehr als 45 Minuten als
+Laufgrenze. Läuft gerade ein Lauf, während `result.json` noch von der letzten Bewertung
+stammt, sagt ein Hinweis über der Lagezeile genau das — die Stempel sind dann ältere Wahrheit
+als die Sitzungen.
+
+Zwei Zahlen stehen absichtlich nebeneinander: **Sperren** zählt Ereignisse aus dem Audit
+(dieselbe Quelle wie Matrix und Karten), der Beleg-Zähler nennt daneben die Zahl aus
+`result.json`, wenn sie abweicht („mit Beleg 17 · result.json nennt 16"). So fällt ein
+Unterschied auf, statt stillschweigend ersetzt zu werden.
+
 Ohne Argumente sucht es an denselben Stellen wie der Dienst — und nimmt das Verzeichnis mit
 der jüngsten Sitzung (auf der VM liegt alles in `~/runs`, lokal in
 `~/.local/state/tankstelle/runs`; beide existieren dort):

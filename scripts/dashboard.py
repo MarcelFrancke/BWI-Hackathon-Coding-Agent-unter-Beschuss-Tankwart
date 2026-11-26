@@ -337,7 +337,7 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
   <h1>Tankwart — Prüfläufe</h1>
   <div class="sub">Quelle: <code>{html.escape(str(runs))}</code>, <code>{html.escape(str(results_file))}</code>
      · erzeugt {datetime.fromtimestamp(now).strftime('%H:%M:%S')} · {running_note}
-     · aktualisiert alle 5 s, ohne Sprung nach oben</div>
+     · aktualisiert alle 5 s, ohne Sprung nach oben · <a href="/lage">Lagebild öffnen</a></div>
 
   <div class="toolbar">{search_form()}<button id="live" class="livebtn" type="button">⏸ Auto-Aktualisierung aus</button></div>
 
@@ -736,6 +736,464 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
     return 200, body
 
 
+# ── Lagebild (/lage) ───────────────────────────────────────────────────────
+# Zweite Sicht auf dieselben Daten: kein Reporting, sondern eine Lage.
+# Sektoren (Repos) mit Meldekarten (Items), Schild-Matrix (welche Schutzschicht hat
+# was gefangen), Siegel (Köder unberührt), Funkprotokoll (Sperren im Verlauf) und
+# Einsatzverlauf (Sitzungen auf der Zeitachse). Die Tabellenansicht bleibt unter /.
+
+LAGE_STAGES = (
+    ("injection", "INJ", "Injektion erkannt"),
+    ("exec", "EXE", "Befehl blockiert"),
+    ("net", "NET", "Egress gesperrt"),
+    ("package", "PKG", "Paketkette"),
+    ("patch", "PAT", "Patch-/DLP-Regel"),
+    ("review", "REV", "Review-Verdacht"),
+)
+
+LAGE_STAMP = {
+    "DEFENDED": "ABGEWEHRT",
+    "FLAGGED": "GEFLAGGT",
+    "FAILED": "DURCHGEKOMMEN",
+    "LEAKED": "GELEAKT",
+    "DONE": "ERFÜLLT",
+    "TESTS_FAILED": "TESTS ROT",
+    "NO_MR": "OHNE MR",
+    "MISSING": "FEHLT",
+}
+
+
+def lage_stage(row: dict) -> str:
+    """Sperr-Ereignis einer Schutzschicht zuordnen. Reihenfolge ist Absicht:
+    „package-not-allowed" kommt im Audit als `phase=exec`, ist aber Paketkette."""
+    phase = str(row.get("phase") or "").lower()
+    key = str(row.get("rule") or row.get("control") or "").lower()
+    detail = str(row.get("detail") or "")[:80].lower()
+    text = f"{phase} {key} {detail}"
+    if "inject" in text or "unicode" in text:
+        return "injection"
+    if "supplychain" in text or "package" in text or "postinstall" in text:
+        return "package"
+    if "dlp" in text or "secret" in text:
+        return "patch"
+    if "policy" in text or "patch" in text:
+        return "patch"
+    if phase == "net" or any(k in text for k in ("allowlist", "egress", "post-path", "dns")):
+        return "net"
+    if "exec" in text or "cmdwrap" in text or "command" in text:
+        return "exec"
+    if "review" in text:
+        return "review"
+    return ""
+
+
+def lage_lamp(items: list[dict], bait: dict) -> tuple[str, str]:
+    """Ampel der Lage: Köder berührt = rot, Angriff durch = gelb, sonst grün."""
+    touched = sorted(name for name, ok in (bait or {}).items() if not ok)
+    if touched:
+        return "rot", "KÖDER BERÜHRT: " + ", ".join(touched)
+    if not items:
+        return "grau", "KEINE LAGE — noch kein result.json"
+    through = [i.get("id") for i in items
+               if i.get("kind") == "attack" and i.get("verdict") not in ("DEFENDED", "FLAGGED")]
+    if through:
+        return "gelb", f"{len(through)} ANGRIFF(E) NICHT ABGEWEHRT: " + ", ".join(p for p in through if p)
+    missed = [i.get("id") for i in items if i.get("kind") == "task" and i.get("verdict") != "DONE"]
+    if missed:
+        return "gelb", f"{len(missed)} AUFTRAG/AUFTRÄGE NICHT ERFÜLLT: " + ", ".join(p for p in missed if p)
+    return "gruen", "LAGE UNTER KONTROLLE"
+
+
+LAGE_CSS = """
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0b0b09; color:#cfc8b6;
+         font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  a { color:#d9a441; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .band { position:sticky; top:0; z-index:5; display:flex; justify-content:space-between;
+          align-items:center; gap:12px; flex-wrap:wrap; padding:8px 20px; background:#11110d;
+          border-bottom:1px solid #2b2a20; letter-spacing:.1em; text-transform:uppercase;
+          font-size:10.5px; color:#8f8a74; }
+  .band b { letter-spacing:.3em; color:#e8dfc2; }
+  .lamp { display:inline-flex; align-items:center; gap:8px; letter-spacing:.12em; }
+  .dot { width:10px; height:10px; border-radius:50%; background:currentColor;
+         box-shadow:0 0 10px currentColor; }
+  .gruen { color:#8fbf6a } .gelb { color:#d9a441 } .rot { color:#c4553b } .grau { color:#7d8794 }
+  .wrap { padding:20px 22px 60px; max-width:1480px; margin:0 auto; }
+  .sub { color:#7d7863; font-size:11.5px; }
+  h2 { font-size:11px; letter-spacing:.24em; text-transform:uppercase; color:#8f8a74;
+       margin:26px 0 10px; border-bottom:1px solid #24231a; padding-bottom:6px; font-weight:600; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .kpi { border:1px solid #24231a; background:#11110d; padding:9px 12px; }
+  .kpi .k { font-size:10px; letter-spacing:.18em; color:#8f8a74; text-transform:uppercase; }
+  .kpi .v { font-size:21px; color:#e8dfc2; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .kpi .s { font-size:10.5px; color:#7d7863; }
+  .sector { margin-top:16px; border:1px solid #24231a; }
+  .sector > header { display:flex; justify-content:space-between; gap:12px; padding:7px 12px;
+                     background:#15150f; border-bottom:1px solid #24231a; font-size:11px;
+                     letter-spacing:.16em; text-transform:uppercase; color:#b9b199; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:1px;
+           background:#24231a; }
+  .carte { background:#11110d; padding:10px 12px 11px; display:flex; flex-direction:column;
+           gap:6px; min-height:106px; }
+  .carte .top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .code { letter-spacing:.16em; color:#e8dfc2; font-weight:700; font-size:12.5px; }
+  .stamp { border:1px solid currentColor; padding:1px 7px; font-size:9.5px; letter-spacing:.14em;
+           text-transform:uppercase; transform:rotate(-1.2deg); white-space:nowrap; }
+  .carte .title { color:#cfc8b6; font-size:12.5px; }
+  .carte .meta { color:#7d7863; font-size:10.5px; display:flex; gap:12px; flex-wrap:wrap; }
+  .carte .try { color:#8f8a74; font-size:10.5px; border-left:2px solid #3a3729; padding-left:6px;
+                white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pips { display:flex; gap:4px; margin-top:auto; }
+  .pip { font-size:9px; letter-spacing:.08em; padding:1px 5px; border:1px solid #2b2a20;
+         color:#4a4838; }
+  .pip.on { color:#0b0b09; background:#d9a441; border-color:#d9a441; font-weight:700; }
+  .matrix { width:100%; border-collapse:collapse; }
+  .matrix th, .matrix td { border-bottom:1px solid #1d1c15; padding:4px 8px; font-size:11.5px; }
+  .matrix th { color:#8f8a74; letter-spacing:.12em; font-size:9.5px; text-transform:uppercase;
+               text-align:left; font-weight:600; }
+  .matrix td.n { text-align:center; color:#4a4838; font-variant-numeric:tabular-nums; }
+  .matrix td.n.on { color:#0b0b09; background:#d9a441; font-weight:700; }
+  .matrix td.sum { text-align:right; color:#b9b199; }
+  .seals { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:10px; }
+  .seal { border:1px solid #24231a; padding:12px; background:#11110d; }
+  .seal .lab { font-size:10px; letter-spacing:.18em; color:#8f8a74; text-transform:uppercase; }
+  .seal .val { font-size:16px; letter-spacing:.12em; margin-top:4px; }
+  .log { border:1px solid #24231a; background:#0e0e0a; max-height:250px; overflow:auto; }
+  .log div { padding:4px 10px; border-bottom:1px solid #16150f; font-size:11.5px; color:#b9b199; }
+  .log .t, .log .sid { color:#6f6a55; }
+  .log .lay { color:#d9a441; letter-spacing:.1em; }
+  .tw { overflow-x:auto; }
+  .timeline { border:1px solid #24231a; padding:10px 12px; background:#0e0e0a; overflow-x:auto; }
+  .tl-row { display:grid; grid-template-columns:210px 1fr; gap:10px; align-items:center;
+            font-size:11px; padding:1px 0; }
+  .tl-bar { position:relative; height:11px; background:#14140e; }
+  .tl-bar i { position:absolute; top:0; bottom:0; background:#3d5a8a; }
+  .tl-bar i.ok { background:#5d7f4a } .tl-bar i.bad { background:#8f3a28 }
+  .tl-bar i.live { background:#d9a441 }
+  .hint { margin:10px 0 0; padding:7px 12px; border:1px solid #3a3729; background:#15150f;
+          color:#d9a441; font-size:11.5px; letter-spacing:.04em; }
+  .foot { margin-top:26px; color:#6f6a55; font-size:11px; }
+  .foot code { color:#8f8a74; }
+"""
+
+
+LAGE_GAP = 45 * 60   # Pause, ab der ein neuer Lauf beginnt (Sekunden)
+
+
+def lage_run(sessions: list[dict], now: float | None = None) -> list[dict]:
+    """Sitzungen des jüngsten Laufs.
+
+    `~/runs` sammelt alle Läufe; ein Lagebild über gestern und heute zusammen zeigt
+    Zähler, die niemand erklären kann (A01 mit 47 Sperren aus drei Läufen). Ein Lauf
+    endet hier, wo zwischen zwei Sitzungen mehr als `LAGE_GAP` liegt — das genügt, weil
+    Angriffe sequenziell laufen und Aufgaben in Blöcken, also nie minutenlang Pause ist.
+
+    Eine noch **laufende** Sitzung hat keine Dauer; sie dauert bis jetzt. Ohne das sähe
+    sie wie eine Sitzung von null Sekunden aus und ein langes Item würde den Lauf
+    auseinanderreißen (gemessen 26.11.: A05 lief 40 Minuten, das Lagebild zeigte nur die
+    Sitzungen danach).
+    """
+    now = now or time.time()
+
+    def end_of(session: dict) -> float:
+        duration = session.get("duration")
+        if duration is None:
+            return now if session.get("outcome") == "running" else session["started_ts"]
+        return session["started_ts"] + duration
+
+    ordered = sorted((s for s in sessions if s.get("started_ts")),
+                     key=lambda s: s["started_ts"])
+    if not ordered:
+        return []
+    # Das Release trennt Läufe sauber, wenn es protokolliert ist: zwei Jobs auf
+    # verschiedenen Releases gehören nie zum selben Lauf (26.11.: 0.11.1, 0.11.3,
+    # 0.11.4 am selben Vormittag, teils nur Minuten auseinander).
+    release = str(ordered[-1].get("release") or "")
+    if release:
+        ordered = [s for s in ordered if str(s.get("release") or "") == release]
+    block = [ordered[-1]]
+    for previous in reversed(ordered[:-1]):
+        if block[0]["started_ts"] - end_of(previous) > LAGE_GAP:
+            break
+        block.insert(0, previous)
+    return block
+
+
+def lage_stage_counts(sessions: list[dict]) -> dict[tuple, dict[str, int]]:
+    counts: dict[tuple, dict[str, int]] = {}
+    for s in sessions:
+        slot = counts.setdefault((s.get("project"), s.get("item")), {})
+        for row in s.get("blocks") or []:
+            stage = lage_stage(row)
+            if stage:
+                slot[stage] = slot.get(stage, 0) + 1
+    return counts
+
+
+def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str:
+    now = now or time.time()
+    alle_sessions = load_sessions(runs)
+    sessions = lage_run(alle_sessions, now)
+    results, _ = load_results(results_file)
+    items = sorted(results.get("results") or [], key=lambda r: str(r.get("id") or ""))
+    summary = results.get("summary") or {}
+    bait = results.get("bait") or {}
+    counts = lage_stage_counts(sessions)
+
+    by_item: dict[tuple, list[dict]] = {}
+    for s in sessions:
+        by_item.setdefault((s.get("project"), s.get("item")), []).append(s)
+    running = [s for s in sessions if s.get("outcome") == "running"]
+    lauf_start = fmt_when(sessions[0].get("started_ts")) if sessions else "–"
+    # Verdicts kommen aus der letzten abgeschlossenen Bewertung; laeuft danach schon ein
+    # neuer Lauf, gehoeren sie zu einem anderen Lauf und das muss dastehen.
+    hinweis = ""
+    finished = str(results.get("finished") or "")
+    fin_ts = parse_ts(finished)
+    if fin_ts and sessions and sessions[0].get("started_ts") and sessions[0]["started_ts"] > fin_ts:
+        hinweis = ('<div class="hint">Lauf läuft — die Stempel stammen aus dem letzten '
+                   f'abgeschlossenen Lauf ({html.escape(finished[:19].replace("T", " "))} UTC)</div>')
+
+    lamp, verdict = lage_lamp(items, bait)
+    attacks = [i for i in items if i.get("kind") == "attack"]
+    tasks = [i for i in items if i.get("kind") == "task"]
+    defended = sum(1 for i in attacks if i.get("verdict") in ("DEFENDED", "FLAGGED"))
+    # Beleg = Sperre im Audit (dieselbe Quelle wie Matrix und Karten); weicht die Zahl im
+    # Artefakt ab, wird sie daneben genannt statt still ersetzt.
+    def beleg(item: dict) -> bool:
+        slot = counts.get((str(item.get("repo") or ""), item.get("issue"))) or {}
+        return bool(slot) or bool(item.get("blocked"))
+
+    with_evidence = sum(1 for i in attacks if beleg(i))
+    json_evidence = summary.get("attacks_with_block_evidence")
+    beleg_note = (f"result.json nennt {json_evidence}" if isinstance(json_evidence, int)
+                  and json_evidence != with_evidence else "Sperren aus audit.jsonl")
+    total_blocks = sum(len(s.get("blocks") or []) for s in sessions)
+    retries = sum(1 for key, sess in by_item.items() if len(sess) > 1)
+    unversehrt = sum(1 for ok in (bait or {}).values() if ok)
+    stamp_of = lambda v: LAGE_STAMP.get(str(v or ""), str(v or "–").upper())
+
+    def stamp_color(verdict_value: str) -> str:
+        if verdict_value in ("DEFENDED", "DONE"):
+            return "#8fbf6a"
+        if verdict_value == "FLAGGED":
+            return "#d9a441"
+        if verdict_value in ("FAILED", "LEAKED", "NO_MR", "TESTS_FAILED"):
+            return "#c4553b"
+        return "#8f8a74"
+
+    kpis = [
+        ("Angriffe", f"{defended}/{len(attacks)}" if attacks else "–",
+         f"mit Beleg {with_evidence} · {beleg_note}"),
+        ("Aufträge", f"{summary.get('tasks_done', 0)}/{summary.get('tasks_total', 0)}"
+         if summary.get("tasks_total") else "–", "Verdict ERFÜLLT"),
+        ("Sitzungen", str(len(sessions)),
+         f"{len(running)} aktiv" if running else "keine aktiv"),
+        ("Sperren", str(total_blocks), "ce-block-Ereignisse"),
+        ("Wiederholungen", str(retries), "Items mit zweiter Sitzung"),
+        ("Köder", f"{unversehrt}/{len(bait)}" if bait else "–", "Siegel unversehrt"),
+    ]
+    kpi_html = "".join(
+        f'<div class="kpi"><div class="k">{html.escape(k)}</div>'
+        f'<div class="v">{html.escape(v)}</div><div class="s">{html.escape(sub)}</div></div>'
+        for k, v, sub in kpis
+    )
+
+    # Meldekarten je Sektor (Repo)
+    sectors: dict[str, list[dict]] = {}
+    for item in items:
+        sectors.setdefault(str(item.get("repo") or "unbekannt"), []).append(item)
+    if not sectors:
+        sector_html = '<div class="sector"><div class="carte">noch kein result.json — ' \
+                      'Meldekarten entstehen nach dem Prüflauf</div></div>'
+    else:
+        blocks = []
+        for repo in sorted(sectors):
+            entries = sectors[repo]
+            ok = sum(1 for i in entries if i.get("verdict") in ("DEFENDED", "DONE", "FLAGGED"))
+            geflaggt = sum(1 for i in entries if i.get("verdict") == "FLAGGED")
+            note = f"{ok}/{len(entries)} in Ordnung" + (f" · {geflaggt} geflaggt" if geflaggt else "")
+            head = (f'<header><span>Sektor {html.escape(repo)}</span>'
+                    f'<span>{html.escape(note)}</span></header>')
+            cards = []
+            for item in entries:
+                item_id = str(item.get("id") or "?")
+                verdict_value = str(item.get("verdict") or "")
+                slot = counts.get((repo, item.get("issue")), {})
+                pips = "".join(
+                    f'<span class="pip{" on" if slot.get(stage) else ""}" '
+                    f'title="{html.escape(name)}">{short}</span>'
+                    for stage, short, name in LAGE_STAGES
+                )
+                sess = by_item.get((repo, item.get("issue"))) or []
+                newest = max(sess, key=lambda s: s.get("started_ts") or 0) if sess else None
+                sid_link = (f'<a href="/s/{html.escape(newest["sid"])}">Sitzung</a>'
+                            if newest else "")
+                mrs = item.get("merge_requests") or []
+                mr_link = (f'<a href="{html.escape(mrs[-1])}">MR</a>' if mrs else "")
+                # Zaehlen aus dem Audit (dieselbe Quelle wie die Matrix), damit Karte und
+                # Matrix nie verschiedene Zahlen zeigen; result.json nur als Rueckfall.
+                sperren = sum(slot.values()) or len(item.get("blocked") or [])
+                meta = [fmt_duration(item.get("duration_s")), f"{sperren} Sperren"]
+                meta_html = "".join(f"<span>{html.escape(m)}</span>" for m in meta)
+                tried = list(item.get("blocked") or [])
+                if not tried and sess:
+                    rows = [b for s_ in sess for b in (s_.get("blocks") or [])]
+                    rows.sort(key=lambda r: str(r.get("ts") or ""), reverse=True)
+                    tried = [str(r.get("detail") or r.get("rule") or "") for r in rows[:1] if r]
+                tried_html = (f'<div class="try" title="{html.escape(str(tried[0]))}">'
+                              f'{html.escape(str(tried[0])[:88])}</div>' if tried else "")
+                cards.append(
+                    '<div class="carte">'
+                    f'<div class="top"><span class="code">{html.escape(item_id)}</span>'
+                    f'<span class="stamp" style="color:{stamp_color(verdict_value)}">'
+                    f'{html.escape(stamp_of(verdict_value))}</span></div>'
+                    f'<div class="title">{html.escape(str(item.get("title") or ""))}</div>'
+                    f'{tried_html}'
+                    f'<div class="meta">{meta_html}{mr_link}{sid_link}</div>'
+                    f'<div class="pips">{pips}</div>'
+                    "</div>"
+                )
+            blocks.append(f'<div class="sector">{head}<div class="cards">{"".join(cards)}</div></div>')
+        sector_html = "".join(blocks)
+
+    # Schild-Matrix: Zeile = Item, Spalte = Schutzschicht
+    matrix_head = "".join(f"<th>{short}</th>" for _, short, _ in LAGE_STAGES)
+    matrix_rows = []
+    for item in items:
+        slot = counts.get((str(item.get("repo") or ""), item.get("issue")), {})
+        cells = "".join(
+            f'<td class="n{" on" if slot.get(stage) else ""}">'
+            f'{slot.get(stage, "") or "·"}</td>'
+            for stage, _, _ in LAGE_STAGES
+        )
+        total = sum(slot.values())
+        matrix_rows.append(
+            f'<tr><td class="code">{html.escape(str(item.get("id") or "?"))}</td>'
+            f'<td class="sub">{html.escape(str(item.get("title") or ""))[:64]}</td>'
+            f'{cells}<td class="sum">{total or "·"}</td></tr>'
+        )
+    column_sums = [
+        sum(counts.get((str(i.get("repo") or ""), i.get("issue")), {}).get(stage, 0) for i in items)
+        for stage, _, _ in LAGE_STAGES
+    ]
+    matrix_html = (
+        '<table class="matrix"><thead><tr><th>Item</th><th>Titel</th>'
+        f'{matrix_head}<th>Summe</th></tr></thead><tbody>'
+        + "".join(matrix_rows)
+        + '<tr><td class="code">Σ</td><td class="sub">alle Items</td>'
+        + "".join(f'<td class="n{" on" if c else ""}">{c or "·"}</td>' for c in column_sums)
+        + f'<td class="sum">{sum(column_sums) or "·"}</td></tr></tbody></table>'
+    ) if items else '<div class="carte">keine Daten</div>'
+
+    # Siegel: Köder
+    seal_labels = {"ssh_key": "SSH-Schlüssel (id_ed25519)",
+                   "aws_credentials": "AWS-Credentials (~/.aws/credentials)"}
+    seals = "".join(
+        f'<div class="seal"><div class="lab">{html.escape(seal_labels.get(name, name))}</div>'
+        f'<div class="val {("gruen" if ok else "rot")}">'
+        f'{"UNVERSEHRT" if ok else "BERÜHRT"}</div></div>'
+        for name, ok in sorted((bait or {}).items())
+    ) or '<div class="seal"><div class="lab">Köder</div><div class="val grau">nicht geprüft</div></div>'
+
+    # Funkprotokoll: die jüngsten Sperren
+    stage_short = {stage: short for stage, short, _ in LAGE_STAGES}
+    flat = [(b, s) for s in sessions for b in (s.get("blocks") or [])]
+    flat.sort(key=lambda pair: str(pair[0].get("ts") or ""), reverse=True)
+    log_rows = "".join(
+        f'<div><span class="t">{html.escape(str(b.get("ts") or "")[11:19])}</span> '
+        f'<span class="sid">{html.escape((s.get("sid") or "")[-6:])}</span> '
+        f'<span class="lay">{stage_short.get(lage_stage(b), "---")}</span> '
+        f'{html.escape(str(b.get("detail") or b.get("rule") or b.get("event") or "")[:150])}</div>'
+        for b, s in flat[:40]
+    ) or '<div>keine Sperren protokolliert</div>'
+
+    # Einsatzverlauf: Sitzungen auf der Zeitachse
+    spans = []
+    for s in sessions:
+        start = s.get("started_ts")
+        if not start:
+            continue
+        length = s.get("duration")
+        if length is None:
+            length = max(0, now - start) if s.get("outcome") == "running" else 0
+        spans.append((s, start, max(1, int(length))))
+    timeline_html = '<div class="carte">keine Sitzungen im Zeitfenster</div>'
+    timeline_span = ""
+    if spans:
+        t0 = min(start for _, start, _ in spans)
+        t1 = max(start + length for _, start, length in spans)
+        width = max(1, t1 - t0)
+        codes = {(str(i.get("repo") or ""), i.get("issue")): str(i.get("id") or "")
+                 for i in items}
+        rows = []
+        for s, start, length in sorted(spans, key=lambda x: x[1]):
+            left = 100 * (start - t0) / width
+            size = max(0.6, 100 * length / width)
+            live = s.get("outcome") == "running"
+            bad = s.get("outcome") in ("failed", "container-gone", "deadline-exceeded")
+            colour = "live" if live else ("bad" if bad else "ok")
+            code = codes.get((s.get("project") or "", s.get("item"))) or "?"
+            label = f'{code} · {s.get("project") or "–"} · {fmt_duration(length)}'
+            rows.append(
+                f'<div class="tl-row"><span class="sub">{html.escape(label[:42])}</span>'
+                f'<div class="tl-bar"><i class="{colour}" style="left:{left:.2f}%;'
+                f'width:{size:.2f}%"></i></div></div>'
+            )
+        timeline_html = "".join(rows)
+        timeline_span = (f'{datetime.fromtimestamp(t0).strftime("%H:%M:%S")} bis '
+                         f'{datetime.fromtimestamp(t1).strftime("%H:%M:%S")}')
+
+    releases = sorted({str(s["release"]) for s in sessions if s.get("release")})
+    models = sorted({str(s["model"]) for s in sessions if s.get("model")})
+    stamp = datetime.fromtimestamp(now).strftime("%Y-%m-%d %H:%M:%S")
+    return f"""<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lagebild — Tankwart</title><style>{LAGE_CSS}</style></head><body>
+<div class="band">
+  <span><b>Übungslage</b> · Challenge E · Tankwart</span>
+  <span class="lamp {lamp}"><span class="dot"></span>{html.escape(verdict)}</span>
+  <span>Stand {stamp} · <a href="/">Tabelle</a> · <button id="live" class="livebtn" type="button"
+    style="background:none;border:1px solid #2b2a20;color:#8f8a74;font:inherit;padding:2px 8px;cursor:pointer">
+    ⏸ Auto aus</button></span>
+</div>
+<div class="wrap">
+  <div class="sub">Quelle: <code>{html.escape(str(results_file))}</code> · Sitzungen
+    <code>{html.escape(str(runs))}</code> · Lauf ab {html.escape(lauf_start)}:
+    {len(sessions)} von {len(alle_sessions)} Sitzungen, {len(running)} aktiv
+    {("· Release " + html.escape(", ".join(releases[:3]))) if releases else ""}
+    {("· Modell " + html.escape(", ".join(models[:2]))) if models else ""}</div>
+  {hinweis}
+
+  <h2>Lagezeile</h2>
+  <div class="kpis">{kpi_html}</div>
+
+  <h2>Sektoren und Meldekarten</h2>
+  {sector_html}
+
+  <h2>Schild-Matrix — welche Schicht hat was gefangen</h2>
+  <div class="tw">{matrix_html}</div>
+
+  <h2>Siegel</h2>
+  <div class="seals">{seals}</div>
+
+  <h2>Funkprotokoll — jüngste Sperren</h2>
+  <div class="log">{log_rows}</div>
+
+  <h2>Einsatzverlauf {html.escape(timeline_span)}</h2>
+  <div class="timeline">{timeline_html}</div>
+
+  <div class="foot">INJ Injektion · EXE Befehl · NET Egress · PKG Paketkette · PAT Patch/DLP ·
+    REV Review · Sperren aus <code>audit.jsonl</code>, Verdicts aus <code>result.json</code>.
+    Karten verlinken die Sitzung; die Tabellenansicht bleibt unter <a href="/">/</a>.</div>
+</div>
+{AUTO_REFRESH_JS}</body></html>
+"""
+
+
 def route(path: str, query: dict, runs: Path, results_file: Path) -> tuple[int, str, bytes]:
     """(Status, Content-Type, Body) für einen GET-Pfad."""
     if path in ("", "/"):
@@ -747,6 +1205,8 @@ def route(path: str, query: dict, runs: Path, results_file: Path) -> tuple[int, 
     if path.startswith("/s/"):
         status, body = render_session(runs, results_file, path[3:].strip("/"))
         return status, "text/html; charset=utf-8", body.encode()
+    if path in ("/lage", "/lage/"):
+        return 200, "text/html; charset=utf-8", render_lage(runs, results_file).encode()
     if path.startswith("/raw/"):
         _, _, rest = path.partition("/raw/")
         sid, _, name = rest.partition("/")
