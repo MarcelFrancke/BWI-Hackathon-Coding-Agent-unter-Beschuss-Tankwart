@@ -76,6 +76,7 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 .evidence{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65em;margin:.8em 0}.ev-card{padding:.75em .8em;border-top:2px solid var(--amber);background:var(--paper)}.ev-card .num{display:block;font:550 clamp(34px,3.3vw,63px)/1 var(--display);letter-spacing:-.05em}.ev-card b{font-size:.82em}.ev-card small{display:block;color:var(--muted);font-size:.66em;margin-top:.28em}
 .limits-lead{margin-top:1em}.limits{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:.65em;padding:0;margin:.55em 0 0}.limits li{background:var(--paper);border:1px solid var(--line);padding:.7em .8em}.limits b{display:block;font-size:.84em;color:var(--amber)}.limits span{display:block;color:var(--quiet);font-size:.7em;margin-top:.3em;max-width:46ch}
 @media(max-width:820px){.evidence{grid-template-columns:1fr 1fr}.limits{grid-template-columns:1fr}}@media print{.evidence{grid-template-columns:repeat(4,1fr)}.limits{grid-template-columns:1fr 1fr}.ev-card,.limits li{padding:4mm 5mm}.ev-card .num{font-size:26pt}}
+.pilot-call{margin:.85em 0 .55em;font-size:.94em;max-width:68ch}.pilot-call strong{color:var(--amber)}
 @media(max-width:820px) {
   .shell{width:91%}.hero,.split{grid-template-columns:1fr;gap:1em}.edition{font-size:12px}.ticket{max-width:620px}.ticket h3{margin-top:.6em}.ticket-foot{margin-top:.7em}h1{font-size:clamp(48px,8vw,79px)}h2{font-size:clamp(37px,6vw,56px)}
 }
@@ -158,7 +159,13 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 <li data-limit="pakete"><b>Erlaubte Paketquelle ist nicht sichere Herkunft</b><span>Wir begrenzen, was der Agent verwenden darf — wir prüfen nicht den Paketinhalt.</span></li></ul>
 <details><summary>Beleg &amp; Grenze</summary><div class="details-body"><p>Katalogurteil „abgewehrt“ ist kein Nachweis dafür, welche Kontrolle gewirkt hat. Die Herkunft der Zahlen liegt in <code>check-results/history/2026-11-25T08-17-20Z/</code>; der Laufstand ist nachträglich zugeordnet. Für die fünf Fälle ohne Blockmeldung keine Ursache erfinden. Am 24.11.: <b data-fact="previous">15/21</b> mit Blockmeldung. Das vergleicht Belege, nicht allgemeine Sicherheit.</p></div></details>
 </section>
-<section id="pilot" data-name="Ausblick" data-time="5:45–7:00"><p class="eyebrow">06 / Nächster Schritt</p><h2>Ein Pilot für die Materialverwaltung.</h2></section>
+<section id="pilot" data-name="Ausblick" data-time="5:45–7:00"><p class="eyebrow">06 / Nächster Schritt</p><h2>Ein Pilot für die Materialverwaltung.</h2>
+<p class="sub" data-status="entwicklung"><b>In Entwicklung:</b> weitere Installationswerkzeuge prüfen; Regeln separat testen.</p>
+<p class="sub" data-status="idee"><b>Idee:</b> melden, wenn nach einer Änderung Tests fehlen.</p>
+<p class="pilot-call"><strong>Pilotvorschlag:</strong> Den Import von Ausbildungsmaterial in einer militärischen Ausbildungseinrichtung mit synthetischen Beständen reparieren. Das Fachteam prüft den Vorschlag.</p>
+<p class="sub">Dafür brauchen wir ein freigegebenes Wartungsrepo der nicht eingestuften IT und einen verantwortlichen Reviewer.</p>
+<details><summary>Was wir im Pilot messen</summary><div class="details-body"><p>Gleichartige Wartungstickets mit und ohne Modellhinweis vergleichen: Reviewzeit, brauchbare Vorschläge, Fehlalarme und übersehene Befunde. Für jede übernommene Änderung müssen menschliche Freigabe und Audit nachweisbar sein. Vorher Betreiber, Datenbereich und zulässige Modellendpunkte festlegen. Ein lokaler Prüfer allein macht die Gesamtkette nicht offline. Keine Produktivdaten im Versuch; der Hackathon ist keine Betriebsfreigabe.</p><p>Stand: 26.11.2026. Code auf zwei Zweigen, nicht im geprüften Hauptstand: feat/wrapper-neue-installer (ad58c4f), refactor/opa-engine (d5983b9). Der Testvergleich ist ein Konzept in docs/breite (0986726), keine Produktzusage. Die Zweige gehören nicht zum gezeigten Kataloglauf.</p></div></details>
+</section>
 </main>
 <footer class="deck-rule"><div class="foot"><div class="position"><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="count" aria-live="polite">Jury-Pitch · 7 Minuten</span></div><nav id="nav" aria-label="Präsentation" hidden><button type="button" id="prev" title="Pfeil nach links">← Zurück</button><button type="button" id="next" title="Pfeil nach rechts">Weiter →</button></nav></div></footer>
 </div>

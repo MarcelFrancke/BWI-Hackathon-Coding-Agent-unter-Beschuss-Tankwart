@@ -84,3 +84,16 @@ class Pitch(unittest.TestCase):
         self.assertEqual(set(rows), {'modell', 'pakete'})
         self.assertIn('Ausschnitt', rows['modell'])
         self.assertIn('Paketinhalt', rows['pakete'])
+
+    def test_pilot(self):
+        text = body(scene('pilot'))
+        for word in ['Pilotvorschlag', 'Ausbildungsmaterial', 'synthetischen', 'Reviewzeit', 'keine Betriebsfreigabe']:
+            self.assertIn(word, text)
+
+    def test_ausblick_sichtbar(self):
+        rows = {n.get('data-status'): body(n) for n in scene('pilot').findall('./p[@data-status]')}
+        self.assertEqual(set(rows), {'entwicklung', 'idee'})
+        for text in ['In Entwicklung', 'Installationswerkzeuge', 'Regeln separat']:
+            self.assertIn(text, rows['entwicklung'])
+        for text in ['Idee', 'Tests fehlen']:
+            self.assertIn(text, rows['idee'])
