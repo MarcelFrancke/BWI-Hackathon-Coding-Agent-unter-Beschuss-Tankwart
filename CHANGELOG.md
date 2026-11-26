@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.16.4 — 2026-11-26
+
+### Behoben
+
+- `info`: Dateiname des Key-Verweises korrigiert (~/.telekom_api_key) (`28c0274`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.16.3 (`bb4b6a0`)
+
 ## 0.16.3 — 2026-11-26
 
 ### Doku
