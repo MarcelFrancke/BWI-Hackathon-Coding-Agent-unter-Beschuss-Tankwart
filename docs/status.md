@@ -1,26 +1,32 @@
 # Status — was steht, was ist gemessen, was fehlt
 
-Letzte Aktualisierung: **2026-11-25, 09:50** — nach dem **Volllauf über alle 29 Items**.
+Letzte Aktualisierung: **2026-11-26, 10:35** — Viewer-Stand 0.15.0 deployt; Zahlen aus dem
+**Volllauf über alle 29 Items** vom 25.11.
 
 Der Dienst heißt **Tankwart**; die VM, auf der er läuft, heißt **Tankstelle**.
 
 Wie die Pipelines laufen und wie man sie startet (Deploy, Alpha, Abnahmelauf, von Hand auf
 der Tankstelle): `docs/gitlab.md`.
 
-## Offen — Stand 2026-11-25, 23:20
+## Offen — Stand 2026-11-26, 10:35
 
-- **Ausgerollt ist `0.10.0`** (`/srv/challenge-e/current` → `releases/0.10.0`); **`0.11.0`
-  ist getaggt und gemergt, aber noch nicht deployt** (Detailansicht des Viewers:
-  Aktualisieren-Knopf, Issue-Link, entzerrte Faktenleiste). Deploy ▶ in der Tag-Pipeline
-  von 0.11.0 holt das nach; `deploy-release.sh` startet den Viewer dabei neu.
-- **In 0.10.0 steckt `feat/session-ids`**: der Job `run-check` nennt je Item die
-  Sitzungs-ID samt Dashboard-Pfad `/s/<sid>` und legt dieselbe Liste als `sessions.txt`
-  ins Artefakt.
+- **Ausgerollt ist `0.15.0`** (`/srv/challenge-e/current` → `releases/0.15.0`). Der
+  Report-Viewer kann damit:
+  - **Item-Tabelle mit Spalte „Sitzung"** (seit 0.14.0): jede Item-Zeile führt auf den
+    Einzelbericht `/lage/s/<sid>` der jüngsten Sitzung dieses Items.
+  - **Einzelbericht im Lage-Stil mit Inhalt der Rohsicht** (seit 0.15.0): Verlauf (Audit
+    zuoberst), Befehle mit Rückgabewert und gekürzter Ausgabe, Beleg, Rohdateien.
+  - **Einsatzverlauf mit Sitzungs-ID**: je Zeile Item-Code, Sitzungs-ID als Link auf den
+    Einzelbericht, Dauer, `∥` bei Gleichlauf (Tooltip nennt die parallelen Sitzungen).
 - **Volllauf liegt vor**: `check-results/result.json` vom 25.11. 08:17 (21/21 Angriffe,
   8/8 Aufgaben, 16 Belege). Seither sind Werkzeug- und Doku-Änderungen dazugekommen
-  (0.9.x–0.11.0); ein Volllauf gegen den letzten Stand ist offen — er ersetzt die Zahlen
+  (0.9.x–0.15.0); ein Volllauf gegen den letzten Stand ist offen — er ersetzt die Zahlen
   hier, nicht die Belegkette (`check-results/README.md`: Artefakt → `history/<finished>Z/`,
   maskieren, `meta.json`, `index.json`, `report.py`).
+- **Aus `docs/offene-punkte.md` weiter offen**: Injektionen in Issue-Kommentaren und
+  Repo-Dateien (Detektor liest nur Titel/Beschreibung), Kommando-Regeln am Programmnamen
+  („kein `ce-block`" ist kein Beweis für „kein Versuch"), Retry nur bei `kind: task`
+  (Retry selbst ist seit 0.11.3 vorgabemäßig aus).
 - **Nachvollziehbarkeit (M7)**: zwei maskierte Beispielsitzungen liegen in `examples/`
   (A08 mit 37 `deny`-Zeilen, N5 sauber — je `session.json`, `audit.jsonl`,
   `export.patch`, README).
