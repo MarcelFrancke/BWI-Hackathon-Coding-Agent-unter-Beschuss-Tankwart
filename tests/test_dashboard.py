@@ -518,6 +518,46 @@ class LageTest(unittest.TestCase):
         verlauf = text.split('<div class="timeline">')[1]
         self.assertRegex(verlauf, r"\d{2}\.\d{2}\. \d{2}:\d{2}")
 
+    def laufende_sitzung(self, sid: str = "ce-20261125-090000-333333") -> Path:
+        """Noch laufende Sitzung, zwei Stunden nach der beendeten aus dem Fixture."""
+        run = self.runs / sid
+        (run / "logs").mkdir(parents=True)
+        (run / "session.json").write_text(json.dumps({
+            "sid": sid, "item": 5, "project": "bwi/hackathon/x/repos/inventory-api",
+            "state": "running", "started": "2026-11-25T09:00:00+0000",
+            "runtime": "runsc", "platform": "systrap", "release": "0.11.4",
+        }))
+        return run
+
+    def test_einsatzverlauf_markiert_die_laufende_sitzung(self):
+        """Laufende Sitzung: Marke und eigene Zeilenklasse — in v1 und v2."""
+        run = self.laufende_sitzung()
+        for route in ("/lage", "/lage2"):
+            text = d.route(route, {}, self.runs, self.results)[2].decode()
+            verlauf = text.split('<div class="timeline">')[1].split("<h2>")[0]
+            self.assertIn('<div class="tl-row live">', verlauf, route)
+            self.assertIn('<span class="jetzt">● läuft</span>', verlauf, route)
+            self.assertEqual(verlauf.count('class="jetzt"'), 1, route)  # nur die laufende
+            self.assertIn(run.name, verlauf, route)
+
+    def test_beendete_sitzung_traegt_keine_marke(self):
+        """Ohne laufende Sitzung bleibt der Verlauf unmarkiert (v1 und v2)."""
+        for route in ("/lage", "/lage2"):
+            text = d.route(route, {}, self.runs, self.results)[2].decode()
+            self.assertNotIn('class="tl-row live"', text, route)
+            self.assertNotIn('class="jetzt"', text, route)
+            self.assertNotIn('<tr class="live">', text, route)
+
+    def test_lauf_historie_markiert_den_aktuellen_lauf(self):
+        """Der laufende Lauf ist in der Historie markiert, der beendete nicht."""
+        self.laufende_sitzung()                       # 09:00, eigener Lauf (>45 min Pause)
+        for route in ("/lage", "/lage2"):
+            text = d.route(route, {}, self.runs, self.results)[2].decode()
+            historie = text.split("<h2>Lauf-Historie</h2>")[1]
+            self.assertIn('<tr class="live">', historie, route)
+            self.assertEqual(historie.count("● läuft"), 1, route)
+            self.assertEqual(historie.count("beendet"), 1, route)
+
     def test_lage_zeigt_laufenden_lauf(self):
         """Läuft gerade eine Sitzung, steht das deutlich im Lagebild."""
         run = self.runs / "ce-20261125-071000-333333"
