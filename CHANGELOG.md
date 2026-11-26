@@ -8,6 +8,17 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.20.1 — 2026-11-26
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.20.0 (`e2e5666`)
+- `tests`: Testzahl nach den Markierungs-Tests auf 65 (`698a94b`)
+
+### Tests
+
+- `dashboard`: Markierung von laufender Sitzung und aktuellem Lauf (`7306e6a`)
+
 ## 0.20.0 — 2026-11-26
 
 ### Neu
