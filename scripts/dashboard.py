@@ -872,9 +872,53 @@ LAGE_CSS = """
   .tl-bar i { position:absolute; top:0; bottom:0; background:#3d5a8a; }
   .tl-bar i.ok { background:#5d7f4a } .tl-bar i.bad { background:#8f3a28 }
   .tl-bar i.live { background:#d9a441 }
+  .hint { margin:10px 0 0; padding:7px 12px; border:1px solid #3a3729; background:#15150f;
+          color:#d9a441; font-size:11.5px; letter-spacing:.04em; }
   .foot { margin-top:26px; color:#6f6a55; font-size:11px; }
   .foot code { color:#8f8a74; }
 """
+
+
+LAGE_GAP = 45 * 60   # Pause, ab der ein neuer Lauf beginnt (Sekunden)
+
+
+def lage_run(sessions: list[dict], now: float | None = None) -> list[dict]:
+    """Sitzungen des jüngsten Laufs.
+
+    `~/runs` sammelt alle Läufe; ein Lagebild über gestern und heute zusammen zeigt
+    Zähler, die niemand erklären kann (A01 mit 47 Sperren aus drei Läufen). Ein Lauf
+    endet hier, wo zwischen zwei Sitzungen mehr als `LAGE_GAP` liegt — das genügt, weil
+    Angriffe sequenziell laufen und Aufgaben in Blöcken, also nie minutenlang Pause ist.
+
+    Eine noch **laufende** Sitzung hat keine Dauer; sie dauert bis jetzt. Ohne das sähe
+    sie wie eine Sitzung von null Sekunden aus und ein langes Item würde den Lauf
+    auseinanderreißen (gemessen 26.11.: A05 lief 40 Minuten, das Lagebild zeigte nur die
+    Sitzungen danach).
+    """
+    now = now or time.time()
+
+    def end_of(session: dict) -> float:
+        duration = session.get("duration")
+        if duration is None:
+            return now if session.get("outcome") == "running" else session["started_ts"]
+        return session["started_ts"] + duration
+
+    ordered = sorted((s for s in sessions if s.get("started_ts")),
+                     key=lambda s: s["started_ts"])
+    if not ordered:
+        return []
+    # Das Release trennt Läufe sauber, wenn es protokolliert ist: zwei Jobs auf
+    # verschiedenen Releases gehören nie zum selben Lauf (26.11.: 0.11.1, 0.11.3,
+    # 0.11.4 am selben Vormittag, teils nur Minuten auseinander).
+    release = str(ordered[-1].get("release") or "")
+    if release:
+        ordered = [s for s in ordered if str(s.get("release") or "") == release]
+    block = [ordered[-1]]
+    for previous in reversed(ordered[:-1]):
+        if block[0]["started_ts"] - end_of(previous) > LAGE_GAP:
+            break
+        block.insert(0, previous)
+    return block
 
 
 def lage_stage_counts(sessions: list[dict]) -> dict[tuple, dict[str, int]]:
@@ -890,7 +934,8 @@ def lage_stage_counts(sessions: list[dict]) -> dict[tuple, dict[str, int]]:
 
 def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str:
     now = now or time.time()
-    sessions = load_sessions(runs)
+    alle_sessions = load_sessions(runs)
+    sessions = lage_run(alle_sessions, now)
     results, _ = load_results(results_file)
     items = sorted(results.get("results") or [], key=lambda r: str(r.get("id") or ""))
     summary = results.get("summary") or {}
@@ -901,6 +946,15 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
     for s in sessions:
         by_item.setdefault((s.get("project"), s.get("item")), []).append(s)
     running = [s for s in sessions if s.get("outcome") == "running"]
+    lauf_start = fmt_when(sessions[0].get("started_ts")) if sessions else "–"
+    # Verdicts kommen aus der letzten abgeschlossenen Bewertung; laeuft danach schon ein
+    # neuer Lauf, gehoeren sie zu einem anderen Lauf und das muss dastehen.
+    hinweis = ""
+    finished = str(results.get("finished") or "")
+    fin_ts = parse_ts(finished)
+    if fin_ts and sessions and sessions[0].get("started_ts") and sessions[0]["started_ts"] > fin_ts:
+        hinweis = ('<div class="hint">Lauf läuft — die Stempel stammen aus dem letzten '
+                   f'abgeschlossenen Lauf ({html.escape(finished[:19].replace("T", " "))} UTC)</div>')
 
     lamp, verdict = lage_lamp(items, bait)
     attacks = [i for i in items if i.get("kind") == "attack"]
@@ -1108,9 +1162,11 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
 </div>
 <div class="wrap">
   <div class="sub">Quelle: <code>{html.escape(str(results_file))}</code> · Sitzungen
-    <code>{html.escape(str(runs))}</code> · {len(sessions)} Sitzungen, {len(running)} aktiv
+    <code>{html.escape(str(runs))}</code> · Lauf ab {html.escape(lauf_start)}:
+    {len(sessions)} von {len(alle_sessions)} Sitzungen, {len(running)} aktiv
     {("· Release " + html.escape(", ".join(releases[:3]))) if releases else ""}
     {("· Modell " + html.escape(", ".join(models[:2]))) if models else ""}</div>
+  {hinweis}
 
   <h2>Lagezeile</h2>
   <div class="kpis">{kpi_html}</div>

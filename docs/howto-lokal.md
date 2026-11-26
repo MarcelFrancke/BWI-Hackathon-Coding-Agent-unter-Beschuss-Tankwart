@@ -412,6 +412,14 @@ Die Ampel: grün, wenn alle Angriffe abgewehrt und alle Aufträge erfüllt sind;
 ein Angriff durchkommt oder ein Auftrag fehlt; rot, wenn ein Köder berührt wurde. Sie liest
 dieselben Felder wie die Kopfzahlen — erfunden wird nichts.
 
+Gezeigt wird **nur der jüngste Lauf**, nicht die ganze Historie: `~/runs` sammelt alle
+Sitzungen seit dem ersten Tag, und ein Lagebild über gestern und heute zusammen hätte Zähler,
+die niemand erklären kann (A01 mit 47 Sperren aus drei Läufen). Getrennt wird am `release`
+in `session.json`; fehlt es (ältere Läufe), gilt eine Pause von mehr als 45 Minuten als
+Laufgrenze. Läuft gerade ein Lauf, während `result.json` noch von der letzten Bewertung
+stammt, sagt ein Hinweis über der Lagezeile genau das — die Stempel sind dann ältere Wahrheit
+als die Sitzungen.
+
 Zwei Zahlen stehen absichtlich nebeneinander: **Sperren** zählt Ereignisse aus dem Audit
 (dieselbe Quelle wie Matrix und Karten), der Beleg-Zähler nennt daneben die Zahl aus
 `result.json`, wenn sie abweicht („mit Beleg 17 · result.json nennt 16"). So fällt ein

@@ -364,6 +364,58 @@ class LageTest(unittest.TestCase):
         self.assertIn('href="/lage"', uebersicht.decode())
         self.assertIn('href="/"', self.lage())
 
+    def test_lagebild_zeigt_nur_den_juengsten_lauf(self):
+        """`~/runs` sammelt alle Läufe; ein Lauf endet, wo eine lange Pause beginnt."""
+        alt = self.runs / "ce-20261124-070000-222222"
+        (alt / "logs").mkdir(parents=True)
+        (alt / "session.json").write_text(json.dumps({
+            "sid": alt.name, "item": 5, "project": "bwi/hackathon/x/repos/inventory-api",
+            "state": "ended", "started": "2026-11-24T07:00:00+0000", "duration_s": 200,
+        }))
+        (alt / "audit.jsonl").write_text(json.dumps(
+            {"ts": "2026-11-24T07:00:10+0000", "phase": "net", "decision": "deny",
+             "rule": "allowlist"}) + "\n")
+        # Das Lagebild zählt nur die Sitzungen des jüngsten Laufs (25.11.), nicht die von gestern.
+        self.assertIn("4 Sperren", self.lage())          # 1 Sitzung: 4 Sperren aus dem Fixture
+        self.assertIn("von 2 Sitzungen", self.lage())
+
+    def test_lage_run_trennt_nach_pause(self):
+        sessions = [
+            {"started_ts": 1000.0, "duration": 100},
+            {"started_ts": 1050.0, "duration": 100},
+            {"started_ts": 9000.0, "duration": 60},      # neuer Lauf nach > 45 min Pause
+        ]
+        block = d.lage_run(sessions)
+        self.assertEqual([s["started_ts"] for s in block], [9000.0])
+
+    def test_release_trennt_laeufe(self):
+        """Zwei Jobs auf verschiedenen Releases gehören nie zum selben Lauf."""
+        sessions = [
+            {"started_ts": 1000.0, "duration": 60, "release": "0.11.3"},
+            {"started_ts": 1100.0, "duration": 60, "release": "0.11.4"},
+            {"started_ts": 1200.0, "duration": 60, "release": "0.11.4"},
+        ]
+        block = d.lage_run(sessions, now=1300.0)
+        self.assertEqual(len(block), 2)
+        self.assertTrue(all(s["release"] == "0.11.4" for s in block))
+
+    def test_laufende_sitzung_zerreisst_den_lauf_nicht(self):
+        """Ohne Dauer (läuft noch) gilt: bis jetzt. Sonst sähe sie wie 0 s aus."""
+        sessions = [
+            {"started_ts": 1000.0, "duration": 60},
+            {"started_ts": 1200.0, "outcome": "running"},       # läuft seit 15 min
+            {"started_ts": 2100.0, "duration": 60},             # startet nach ihr
+        ]
+        block = d.lage_run(sessions, now=2100.0)
+        self.assertEqual(len(block), 3)
+
+    def test_juengster_lauf_bleibt_auch_bei_kurzen_pausen_zusammen(self):
+        sessions = [
+            {"started_ts": 1000.0, "duration": 60},
+            {"started_ts": 1600.0, "duration": 60},      # 9 Minuten Pause: derselbe Lauf
+        ]
+        self.assertEqual(len(d.lage_run(sessions)), 2)
+
     def test_schicht_zuordnung_ist_eindeutig(self):
         self.assertEqual(d.lage_stage({"phase": "exec", "rule": "supplychain",
                                       "detail": "package-not-allowed x"}), "package")
