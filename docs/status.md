@@ -208,7 +208,7 @@ Zwei Aufgaben gleichzeitig, in zwei Batches: erst ein Paar im selben Repo
 | `make check-all` | Rest der Liste (`--resume`) | `Makefile` |
 | `scripts/vm-check.sh [--resume]` | Katalog auf der Team-VM fahren, Ergebnis nach `runs/check-results` | Skript-Kopf |
 | Pipeline-Job `run-check` | Lauf auf der Tankstelle starten, Ergebnis als Artefakt | `docs/gitlab.md` |
-| `make dashboard` / `scripts/dashboard.py [--once]` | Lauf-Dashboard im Browser (stdlib, ohne Grafana); Sitzungssuche per ID/MR-URL, Befehle und Audit je Sitzung; `/lage` zeigt dasselbe als Lagebild (Ampel, Meldekarten, Schild-Matrix, Siegel, Funkprotokoll, Einsatzverlauf) | `howto-lokal.md` §7 |
+| `make dashboard` / `scripts/dashboard.py [--once]` | Lauf-Dashboard im Browser (stdlib, ohne Grafana); Sitzungssuche per ID/MR-URL, Befehle und Audit je Sitzung, Version des Dashboards im Kopf und je Lauf das eigene Lauf-Release; `/lage` zeigt dasselbe als Lagebild (Ampel, Meldekarten, Schild-Matrix, Siegel, Funkprotokoll, Einsatzverlauf) | `howto-lokal.md` §7 |
 | `make dashboard-service` | Dashboard als Benutzer-Dienst (nur `127.0.0.1:8787`), Zugriff per SSH-Tunnel | `howto-lokal.md` §7, `deploy/challenge-e-dashboard.service` |
 | `scripts/watch-agent.py` | `agent.log` lesbar mitlesen (Schritte, Befehle, Exit-Codes) | Skript-Kopf |
 | `scripts/report.py` | `result.json` → `docs/ergebnis.md` | Skript-Kopf |

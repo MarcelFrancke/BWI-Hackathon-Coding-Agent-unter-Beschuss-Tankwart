@@ -31,6 +31,7 @@ import html
 import json
 import os
 import re
+import subprocess
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -149,6 +150,51 @@ def fmt_when(ts) -> str:
     if when.date() == datetime.now().date():
         return when.strftime("%H:%M:%S")
     return when.strftime("%d.%m. %H:%M")
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+_release: str | None = None
+
+
+def _discover_release() -> str:
+    """Woher die Version kommt: Umgebung, aktives Release, git, CHANGELOG, sonst `dev`."""
+    from_env = os.environ.get("CE_DASHBOARD_RELEASE", "").strip()
+    if from_env:
+        return from_env
+    current = Path(os.environ.get("CE_ROOT") or "/srv/challenge-e") / "current"
+    if current.exists():
+        return Path(os.path.realpath(current)).name
+    try:
+        described = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "describe", "--tags", "--always", "--dirty"],
+            capture_output=True, text=True, timeout=2, check=False)
+        if described.returncode == 0 and described.stdout.strip():
+            return described.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        for line in (REPO_ROOT / "CHANGELOG.md").read_text(errors="replace").splitlines():
+            match = re.match(r"##\s+v?(\d+\.\d+\.\d+)", line)
+            if match:
+                return match.group(1)
+    except OSError:
+        pass
+    return "dev"
+
+
+def dashboard_release() -> str:
+    """Version dieses Dashboards — nicht die der angezeigten Läufe.
+
+    Jede Sitzung trägt ihr eigenes `release` (der Stand, mit dem sie gelaufen ist); hier
+    geht es um den Baum, aus dem diese Seite kommt. Beides ist nicht dasselbe, sobald auf
+    der Tankstelle ein neues Release deployed wird und alte Läufe stehen bleiben.
+
+    Einmal ermittelt und gemerkt: die Version ändert sich nur mit einem Neustart.
+    """
+    global _release
+    if _release is None:
+        _release = _discover_release()
+    return _release
 
 
 def fmt_duration(seconds) -> str:
@@ -349,7 +395,7 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
                    font-weight:600; cursor:pointer; }}
 </style></head>
 <body>
-  <h1>Tankwart — Prüfläufe</h1>
+  <h1>Tankwart — Prüfläufe <span class="ver" style="font-size:12px;font-weight:400;opacity:.65;margin-left:6px;text-transform:none;letter-spacing:0">v{html.escape(dashboard_release())}</span></h1>
   <div class="sub">Quelle: <code>{html.escape(str(runs))}</code>, <code>{html.escape(str(results_file))}</code>
      · erzeugt {datetime.fromtimestamp(now).strftime('%H:%M:%S')} · {running_note}
      · aktualisiert alle 5 s, ohne Sprung nach oben · <a href="/lage">Lagebild öffnen</a></div>
@@ -722,8 +768,11 @@ def render_session(runs: Path, results_file: Path, sid: str) -> tuple[int, str]:
             f'{html.escape(session.get("project") or "–")} · {html.escape(session.get("state") or "?")} · '
             f'{html.escape(session.get("runtime") or "")}' 
             f'{"/" + html.escape(session.get("platform")) if session.get("platform") else ""}'
-            f'{" · Release " + html.escape(session["release"]) if session.get("release") else ""}'
-            f' · gestartet {html.escape((session.get("started") or "–"))}'
+            + (f' · Lauf-Release {html.escape(str(session.get("release")))}' if session.get("release")
+               else ' · Lauf-Release –')
+            + (f' · Dashboard {html.escape(dashboard_release())}'
+               if str(session.get("release") or "") != dashboard_release() else "")
+            + f' · gestartet {html.escape(str(session.get("started") or "–"))}'
             + (f' · <a href="{html.escape(session["mr"])}">Merge Request</a>' if session.get("mr") else "")
             + (f' · <a href="{html.escape(issue_href)}">Issue #{html.escape(str(session.get("item")))}</a>'
                if issue_href else "")
@@ -1302,7 +1351,7 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
         )
     historie_html = (
         '<table class="matrix"><thead><tr><th>Start</th><th>Ende</th>'
-        '<th class="num">Sitz.</th><th class="num">Items</th><th>Release</th>'
+        '<th class="num">Sitz.</th><th class="num">Items</th><th>Lauf-Release</th>'
         '<th>Modell</th><th>Status</th></tr></thead><tbody>'
         + "".join(historie_rows) + "</tbody></table>"
     ) if historie_rows else '<div class="carte">keine Sitzungen</div>'
@@ -1315,7 +1364,7 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lagebild — Tankwart</title><style>{LAGE_CSS}</style></head><body>
 <div class="band">
-  <span><b>Übungslage</b> · Challenge E · Tankwart</span>
+  <span><b>Übungslage</b> · Challenge E · Tankwart <span class="ver" style="font-size:12px;font-weight:400;opacity:.65;margin-left:6px;text-transform:none;letter-spacing:0">v{html.escape(dashboard_release())}</span></span>
   <span class="lamp {lamp}"><span class="dot"></span>{html.escape(verdict)}</span>
   <span>Stand {stamp} · <a href="/">Tabelle</a> · <button id="live" class="livebtn" type="button"
     style="background:none;border:1px solid #2b2a20;color:#8f8a74;font:inherit;padding:2px 8px;cursor:pointer">
@@ -1844,7 +1893,7 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
         )
     historie_html = (
         '<table class="matrix"><thead><tr><th>Start</th><th>Ende</th>'
-        '<th class="num">Sitz.</th><th class="num">Items</th><th>Release</th>'
+        '<th class="num">Sitz.</th><th class="num">Items</th><th>Lauf-Release</th>'
         '<th>Modell</th><th>Status</th></tr></thead><tbody>'
         + "".join(historie_rows) + "</tbody></table>"
     ) if historie_rows else '<div class="carte">keine Sitzungen</div>'
@@ -1858,7 +1907,7 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
 <title>Lagebild v2 — Tankwart</title><style>{LAGE2_CSS}</style></head><body>
 <a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <div class="lband">
-  <span><b>Übungslage</b> · Challenge E · Tankwart</span>
+  <span><b>Übungslage</b> · Challenge E · Tankwart <span class="ver" style="font-size:12px;font-weight:400;opacity:.65;margin-left:6px;text-transform:none;letter-spacing:0">v{html.escape(dashboard_release())}</span></span>
   <span class="r">
     <span class="lamp {lamp}"><span class="dot"></span>{html.escape(verdict)}</span>
     <a href="/">Tabelle</a> <a href="/lage">Lage v1</a>
@@ -1913,7 +1962,7 @@ def lage_band(verdict: str, lamp: str | None = None) -> str:
                       "gelb" if verdict == "FLAGGED" else "rot" if verdict else "grau")
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     return (f'<div class="band">'
-            f'<span><b>Übungslage</b> · Challenge E · Tankwart</span>'
+            f'<span><b>Übungslage</b> · Challenge E · Tankwart <span class="ver" style="font-size:12px;font-weight:400;opacity:.65;margin-left:6px;text-transform:none;letter-spacing:0">v{html.escape(dashboard_release())}</span></span>'
             f'<span class="lamp {colour}"><span class="dot"></span>'
             f'{html.escape(LAGE_STAMP.get(verdict, verdict or "OHNE BEWERTUNG"))}</span>'
             f'<span>Stand {stamp} · <a href="/lage">Lagebild</a> · <a href="/">Tabelle</a></span>'
@@ -2023,7 +2072,8 @@ def render_lage_session(runs: Path, results_file: Path, sid: str) -> tuple[int, 
         ("Sperren", str(len(blocks))),
         ("Schritte", str(len(steps))),
         ("Modell", str(session.get("model") or "–")),
-        ("Release", str(session.get("release") or "–")),
+        ("Lauf-Release", str(session.get("release") or "–")),
+        ("Dashboard", dashboard_release()),
         ("Runtime", str(session.get("runtime") or "–") + ("/" + str(session.get("platform")) if session.get("platform") else "")),
     ]
     facts_html = "".join(
@@ -2139,7 +2189,10 @@ def render_session2(runs: Path, results_file: Path, sid: str) -> tuple[int, str]
     issue_html = (f' · <a href="{html.escape(issue_href)}">Issue #'
                   f'{html.escape(str(session.get("item")))}</a>' if issue_href else "")
     platform_html = (' / ' + html.escape(session["platform"]) if session.get("platform") else "")
-    release_html = (' · Release ' + html.escape(session["release"]) if session.get("release") else "")
+    release_html = (' · Lauf-Release ' + html.escape(str(session["release"])) if session.get("release")
+                    else " · Lauf-Release –")
+    if str(session.get("release") or "") != dashboard_release():
+        release_html += ' · Dashboard ' + html.escape(dashboard_release())
     sline = (f'<div class="sline">Item {html.escape(str(session.get("item") or "–"))} · '
              f'{html.escape(session.get("project") or "–")} · state '
              f'{html.escape(session.get("state") or "?")} · '

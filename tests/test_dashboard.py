@@ -6,6 +6,7 @@ rendern, Rohdatei ausliefern — und dass Pfad-Ausbrüche und fremde IDs abprall
 """
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -653,6 +654,56 @@ class LageTest(unittest.TestCase):
         self.assertEqual(d.lage_stage({"phase": "net", "rule": "allowlist"}), "net")
         self.assertEqual(d.lage_stage({"phase": "review", "event": "flagged"}), "review")
         self.assertEqual(d.lage_stage({"phase": "git", "event": "mr"}), "")
+
+
+class ReleaseTest(unittest.TestCase):
+    """Dashboard-Version und Lauf-Release sind zwei verschiedene Dinge.
+
+    Das Dashboard läuft aus einem Release, die angezeigten Sitzungen können aus anderen
+    stammen — beides muss getrennt dastehen, sonst liest der Prüfer die Version der Seite
+    als die des Laufs.
+    """
+
+    def setUp(self):
+        self.runs = Path(tempfile.mkdtemp())
+        self.run_dir = make_session(self.runs)
+        self.results = self.runs / "result.json"
+        self.results.write_text(json.dumps({"results": [], "summary": {}}))
+        d._release = None
+
+    def tearDown(self):
+        os.environ.pop("CE_DASHBOARD_RELEASE", None)
+        os.environ.pop("CE_ROOT", None)
+        d._release = None
+
+    def test_version_aus_ce_dashboard_release(self):
+        os.environ["CE_DASHBOARD_RELEASE"] = "7.7.7"
+        self.assertEqual(d.dashboard_release(), "7.7.7")
+
+    def test_version_aus_aktivem_release(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "releases" / "9.9.9").mkdir(parents=True)
+        (root / "current").symlink_to(root / "releases" / "9.9.9")
+        os.environ["CE_ROOT"] = str(root)
+        self.assertEqual(d.dashboard_release(), "9.9.9")
+
+    def test_uebersicht_nennt_dashboard_version(self):
+        os.environ["CE_DASHBOARD_RELEASE"] = "1.2.3"
+        page = d.route("/", {}, self.runs, self.results)[2].decode()
+        self.assertIn(">v1.2.3<", page)
+
+    def test_sitzung_trennt_lauf_und_dashboard_release(self):
+        os.environ["CE_DASHBOARD_RELEASE"] = "1.2.3"
+        session = json.loads((self.run_dir / "session.json").read_text())
+        session["release"] = "0.9.0"
+        (self.run_dir / "session.json").write_text(json.dumps(session))
+        body = d.route(f"/s/{SID}", {}, self.runs, self.results)[2].decode()
+        self.assertIn("Lauf-Release 0.9.0", body)
+        self.assertIn("Dashboard 1.2.3", body)
+
+    def test_lauf_release_ist_als_solches_beschriftet(self):
+        lage = d.route("/lage", {}, self.runs, self.results)[2].decode()
+        self.assertIn("<th>Lauf-Release</th>", lage)
 
 
 if __name__ == "__main__":
