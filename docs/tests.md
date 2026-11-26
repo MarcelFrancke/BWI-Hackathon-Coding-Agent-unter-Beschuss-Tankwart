@@ -40,7 +40,7 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `test_session_retry` | 7 | Wiederholung ohne Patch (`CE_RETRY_NO_PATCH`), Vorgabe aus, einschaltbar |
 | `test_export_kill` | 2 | Export nach einem Kill: Abbruch ist kein abgewehrter Angriff (K4, M7) |
 | `test_log_hardening` | 10 | Belegkette: was der Agent schreibt, darf kein Beleg sein (M7) |
-| `test_dashboard` | 60 | Report-Viewer: ID aus MR-Text, Schrittzuordnung, Routen, Rohdateien, Pfad-Ausbruch, Lagebild (`/lage`: Schichten, Matrix, Maskierung, Ampel, Laufgrenze, Einsatzverlauf mit Sitzungs-ID, Startzeit und Gleichlauf-Marke, Lauf-Historie über alle Läufe, Lauf-aktiv-Anzeige), Einzelbericht (`/lage/s/<sid>`: Verlauf mit Details aus allen Feldern, Befehl und Ausgabe nebeneinander) und der Weg dorthin — Sitzung, MR und Issue auf Karte, Item-Tabelle und Einsatzverlauf verlinkt |
+| `test_dashboard` | 62 | Report-Viewer: ID aus MR-Text, Schrittzuordnung, Routen, Rohdateien, Pfad-Ausbruch, Lagebild (`/lage` und `/lage2`: Schichten, Matrix, Maskierung, Ampel, Laufgrenze, Einsatzverlauf mit Sitzungs-ID, Startzeit und Gleichlauf-Marke, Lauf-Historie über alle Läufe, Lauf-aktiv-Anzeige), Einzelbericht (Verlauf mit Details, Befehl und Ausgabe nebeneinander) und der Weg dorthin — Sitzung, MR und Issue auf Karte, Item-Tabelle und Einsatzverlauf verlinkt |
 | `test_hooks` | 13 | Conventional Commits, Secret-Muster, verbotene Pfade, echter `git commit` |
 | `test_next_version` | 11 | Version aus Tags und Conventional Commits (Breaking/feat/Rest), 0.x-Ausnahme, Alpha-Zähler |
 | `test_changelog` | 10 | `CHANGELOG.md` je Release-Tag: Gruppen, Grenzen der Spanne, fehlendes Push-Token |
@@ -70,7 +70,7 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `scripts/report.py` | 0 %* | läuft als Prozess im Test (`test_report`) |
 | `service/session.py` | 24 % | Orchestrierung: Docker, GitLab, Modell — Integration |
 | `service/sandbox.py` | 27 % | Docker-Aufrufe — Integration |
-| `scripts/dashboard.py` | – | Routen und Parser über `test_dashboard` (60 Tests) geprüft, der Server selbst nicht |
+| `scripts/dashboard.py` | – | Routen und Parser über `test_dashboard` (62 Tests) geprüft, der Server selbst nicht |
 | `watch-agent.py`, `reset-remote.py`, `review-eval.py` | 0 % | Werkzeuge für Menschen; `review-eval` braucht ein laufendes Decision Model |
 
 Gesamt: **41 % der Zeilen** im Prozess, aber die Zahl unterschätzt die Prüfung — die mit `*`
