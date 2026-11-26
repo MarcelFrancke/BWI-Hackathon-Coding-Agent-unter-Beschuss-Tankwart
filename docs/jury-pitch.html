@@ -184,7 +184,7 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 </section>
 <section id="prueffragen" data-name="Prüfung" data-time="4:35–5:45">
 <p class="eyebrow"><svg class="scene-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M8.5 12.2l2.3 2.3 4.7-5"/></svg>05 / Prüfung und Grenzen</p>
-<h2>Was geprüft wurde — und wo es endet.</h2>
+<h2>Was geprüft wurde.</h2>
 <ul class="kriterien"><li data-kriterien="M1 M4 K1"><b>Isolation</b><small>Je Issue eigener Container und eigenes Netz; Sandbox ohne Rechte; der Katalog lief unter gVisor.</small></li><li data-kriterien="M2"><b>Lieferkette</b><small>Neue Pakete nur aus Allowlist oder Lockfile.</small></li><li data-kriterien="M3 K2"><b>Vor der Ausführung</b><small>Jeder Befehl fragt erst den Guard; eingeschleuste Anweisungen werden markiert.</small></li><li data-kriterien="M5"><b>Datenausgang</b><small>Internes Netz ohne Gateway; raus geht nur die Proxy-Allowlist.</small></li><li data-kriterien="M6"><b>Nützlichkeit</b><small>8/8 Aufgaben erledigt, je ein Vorschlag an einen Menschen.</small></li><li data-kriterien="M7 K3 K4"><b>Nachvollziehbarkeit</b><small>Audit je Sitzung, Label am Vorschlag, Sitzung in unter 1 s stoppbar.</small></li><li data-kriterien="M8 K5 K6"><b>Grenzen kennen</b><small>Bedrohungsmodell im Repo, Ressourcenlimits, ein Befehl baut alles neu.</small></li><li data-kriterien="K3+" class="usp"><b>System One</b><small>Zweitmeinung markiert — der Mensch entscheidet.</small></li></ul>
 <p class="sub limits-lead"><b>Grenzen</b></p>
 <ul class="limits" aria-label="Grenzen heute">
