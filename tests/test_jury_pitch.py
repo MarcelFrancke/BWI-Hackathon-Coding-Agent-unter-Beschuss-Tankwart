@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / 'docs/jury-pitch.html'
 AUDIT = ROOT / 'examples/ce-20261125-080939-68e862/audit.jsonl'
 HISTORY = ROOT / 'check-results/history'
-SCENES = ['problem', 'architektur', 'issue', 'system-one', 'prueffragen', 'dashboard']
+SCENES = ['problem', 'architektur', 'issue', 'system-one', 'prueffragen', 'dashboard', 'ausblick', 'schluesse']
 
 def main():
     text = PAGE.read_text(encoding='utf-8') if PAGE.is_file() else ''
@@ -152,3 +152,20 @@ class Pitch(unittest.TestCase):
             self.assertEqual(len(icons), 1, name)
         qis = [e for e in scene('system-one').findall('.//svg') if 'qi' in (e.get('class') or '')]
         self.assertEqual(len(qis), 3)
+    def test_ausblick(self):
+        node = scene('ausblick')
+        plans = {e.get('data-plan'): body(e) for e in node.findall('.//*[@data-plan]')}
+        self.assertEqual(set(plans), {'opa', 'labor'})
+        self.assertIn('OPA', plans['opa'])
+        self.assertIn('Angriffsvektoren', plans['labor'])
+        self.assertIn('geplant', body(node).lower())
+        self.assertNotIn('Jury', body(node))
+
+    def test_schluesse(self):
+        node = scene('schluesse')
+        for phrase in ('Decision Model', 'Mensch', 'VS-NfD', 'Skalierbarkeit'):
+            self.assertIn(phrase, body(node))
+        status = (ROOT / 'docs/status.md').read_text(encoding='utf-8')
+        self.assertIn('gleichzeitig', status)
+        self.assertIn('gleichzeitig', body(node))
+        self.assertNotIn('Jury', body(node))
