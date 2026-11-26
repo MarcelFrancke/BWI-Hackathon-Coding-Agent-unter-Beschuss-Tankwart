@@ -181,16 +181,25 @@ Belege in `check-results/` sind mit `scripts/mask_secrets.py` maskiert.
 Die Fünf von der Tankstelle, BWI Hackathon 2026, Challenge E. Die Commits der Woche laufen
 unter der gemeinsamen Team-Identität `Die Fünf von der Tankstelle
 <team@tankstelle.invalid>`; die Einzel-Commit-Historie steht auf `feature/prototype_0-1-0`,
-`main` nimmt nur Merge Requests an. Die folgende Zuordnung stammt aus der Git-Historie
-(Einzel-Autoren, Committer, Themen der Commits):
+`main` nimmt nur Merge Requests an.
 
-| Wer | Rolle | Im Git sichtbar |
-| --- | --- | --- |
-| Anh An | Frontend | `feat(dashboard): Lagebild v2 unter /lage2 mit Sitzungs-Detail` (`scripts/dashboard.py`, `4bc8e17`) |
-| Ugur Özger | Pitch und README | Abschluss-Pitch `docs/jury-pitch.html` und diese README; Commits unter der Team-Identität |
-| Marcel Francke | Policy-Optimierung und Validierung | Firewall-Pentest der Team-VM (`docs/pentest.md`, `d9fedfa`), Kalibrierung der Zweitmeinung (`scripts/review-eval.py`); als Committer bei 15 Commits eingetragen |
-| Paul Gleichmann | Prompt Engineering | `feat(prompt): englischer System-Prompt für den Agenten` (`service/session.py`, `3dca010`); Merges über `ad-paul-token` (`ci/run-check-timeout`, `fix/retry-default-aus`, `fix/ses-stop-idempotent`) |
-| Andreas Dobrick | Architektur, Backend, Git-Pipelines | 56 Commits als Autor, u. a. `Init: Protoype 0.1.0`, `Makefile`, `.gitlab-ci.yml`, `service/`, `scripts/`, `tests/`; pflegt die Merge Requests auf `main` |
+**Andreas – Aufbau und Betrieb.** Andreas setzte den Dienst mit Sandbox, Regelprüfung und
+Egress-Kontrolle um und betreute die Releases auf der Tankstelle. Er führte Prüfläufe
+durch und machte die Ergebnisse im Dashboard für das Team sichtbar.
 
-Zusätzlich: `Tankwart Pipeline` schreibt die Changelog-Einträge je Release, `lozi-backend`
-legte Vorlage und Org-Dateien an.
+**Marcel – Alternativen und Praxistests.** Marcel recherchierte andere Policy-Lösungen,
+erprobte ausgewählte Ansätze und setzte einzelne Bausteine um. Mit Testläufen und
+simulierten Angriffen prüfte er, wie sich der Dienst in der Praxis verhielt.
+
+**Anh – Code-Review und Qualitätssicherung.** Anh prüfte den Python-Code, hinterfragte
+Annahmen und suchte gezielt nach Fehlerfällen. Anh kontrollierte außerdem die Tests und
+Messungen und half dem Team so, die Ergebnisse der Prüfläufe einzuordnen.
+
+**Paul – Texte und Decision Model.** Paul formulierte die Prompts und Fragen für das
+Decision Model. Mit Denkanstößen und Gegenargumenten half er dem Team, die Fragen zu
+schärfen und die Annahmen hinter dem Modell zu prüfen.
+
+**Ugur – Pitch und Präsentation.** Ugur bereitete die Arbeit des Teams für die Jury auf.
+Er entwickelte die Story, gestaltete die Folien und präsentierte den Dienst. Als
+BWL-Student im Entwicklungspraktikum unterstützte er das Team auch über den Pitch hinaus,
+wo Hilfe gebraucht wurde.
