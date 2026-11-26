@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.18.0 — 2026-11-26
+
+### Neu
+
+- `dashboard`: Lage: Lauf-aktiv-Anzeige, Lauf-Historie, Startzeit (`caa6b11`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.17.0 (`c36ca79`)
+
 ## 0.17.0 — 2026-11-26
 
 ### Neu
