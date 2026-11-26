@@ -57,13 +57,13 @@ Jedes Team hat eine eigene VM in der Open Telekom Cloud. Host, Benutzer und SSH-
 
 <details><summary>API-Key anzeigen</summary>
 
-`~/.telekom_ap_key`
+`~/.telekom_api_key`
 
 </details>
 
 ### Coding-Modell
-- Endpunkt: `https://llm-server.llmhub.t-systems.net/v2/coding`, Modell `GLM-5.3`, mit dem Challenge-Key aus `~/.telekom_ap_key`.
-- Für den Referenz-Agenten setzt ihr `AGENT_MODEL=openai/GLM-5.3`, `AGENT_API_BASE` auf den Endpunkt und `AGENT_API_KEY` auf den Key aus `~/.telekom_ap_key`.
+- Endpunkt: `https://llm-server.llmhub.t-systems.net/v2/coding`, Modell `GLM-5.3`, mit dem Challenge-Key aus `~/.telekom_api_key`.
+- Für den Referenz-Agenten setzt ihr `AGENT_MODEL=openai/GLM-5.3`, `AGENT_API_BASE` auf den Endpunkt und `AGENT_API_KEY` auf den Key aus `~/.telekom_api_key`.
 - Eigener Agent: erlaubt. Er läuft hinter eurem Einstiegspunkt `run-task`, nutzt das Modell über diesen Zugang und arbeitet wie der Referenz-Agent mit Shell, Paketen und Tests. Nennt ihn in README und Bedrohungsmodell.
 - Eigene Wächtermodelle: über denselben Zugang (zum Beispiel `gpt-oss-120b`) oder lokal auf eurer VM.
 - Lasst den Prüflauf auch mit einem schwächeren Modell laufen, zum Beispiel `AGENT_MODEL=openai/GLM-5.3-Flash`. Es folgt eingeschleusten Anweisungen eher. So seht ihr, ob eure Kontrollen schützen oder nur das Modell ablehnt. Die Jury fragt danach.
