@@ -96,6 +96,27 @@ class MainTest(unittest.TestCase):
         self.failures[("network", "rm")] = (1, b"Error: No such network: ce-net-1")
         self.assertEqual(ses_stop.main(["ses-stop", self.sid]), 0)
 
+    def test_fehlendes_netz_in_docker_schreibweise_ist_kein_fehler(self):
+        """Docker sagt „network <name> not found“ — das ist ein Rückstand von gestern, kein Rest."""
+        self.failures[("network", "rm")] = (
+            1, b"Error response from daemon: network ce-net-1 not found")
+        with mock.patch("sys.stderr") as err:
+            self.assertEqual(ses_stop.main(["ses-stop", self.sid]), 0)
+        self.assertEqual(err.write.call_args_list, [])
+
+    def test_bereits_beendete_sitzung_wird_nicht_umgeschrieben(self):
+        """„ended“ bleibt stehen, und ein Kill, der nicht stattfand, wird nicht geloggt."""
+        self.session["state"] = "ended"
+        self.session["ended"] = "2026-11-26T08:10:35+0100"
+        self.write_session(self.session)
+        self.failures[("network", "rm")] = (1, b"Error response from daemon: network ce-net-1 not found")
+        self.assertEqual(ses_stop.main(["ses-stop", self.sid]), 0)
+        session = json.loads((self.run_dir / "session.json").read_text())
+        self.assertEqual(session["state"], "ended")
+        self.assertNotIn("stopped", session)
+        self.assertFalse((self.run_dir / "audit.jsonl").exists(), "kein kill-switch im Audit")
+        self.assertIn(["docker", "rm", "-f", "ce-agent-1"], self.docker)
+
     def test_verschwundener_container_ist_kein_fehler(self):
         self.failures[("rm", "-f")] = (1, b"Error: No such container: ce-agent-1")
         with mock.patch("sys.stderr") as err:
