@@ -8,6 +8,13 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.20.3 — 2026-11-26
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.20.2 (`8f14547`)
+- `firewall`: Kopf und Trockenlauf nennen den offenen Egress (`18c8c23`)
+
 ## 0.20.2 — 2026-11-26
 
 ### Doku
