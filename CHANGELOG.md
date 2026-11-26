@@ -8,6 +8,17 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.20.0 — 2026-11-26
+
+### Neu
+
+- `dashboard`: aktuellen Lauf in der Lauf-Historie markieren (`ab6a05e`)
+- `dashboard`: laufende Sitzung im Einsatzverlauf markieren (`34c9c36`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.19.0 (`f659a75`)
+
 ## 0.19.0 — 2026-11-26
 
 ### Neu
