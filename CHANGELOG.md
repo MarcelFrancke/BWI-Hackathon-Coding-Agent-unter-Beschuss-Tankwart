@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.17.0 — 2026-11-26
+
+### Neu
+
+- `dashboard`: Lagebild v2 unter /lage2 mit Sitzungs-Detail (`4bc8e17`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.16.4 (`84598b1`)
+
 ## 0.16.4 — 2026-11-26
 
 ### Behoben
