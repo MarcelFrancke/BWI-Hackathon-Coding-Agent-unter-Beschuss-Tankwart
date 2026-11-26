@@ -18,7 +18,7 @@ Jede Zeile ist eine Frage, die kommen kann. Drei Formen:
 
 - [ ] **Was wird konkret schneller oder sicherer — mit Zahl?**
       Kurzantwort: 8/8 Aufgaben als MR erledigt, 21/21 Angriffe abgewehrt; eine Sitzung läuft
-      3–4 Minuten, ein Volllauf ~40 Minuten.
+      3–4 Minuten, ein Volllauf über alle 29 Items über eine Stunde.
       Beleg: `check-results/result.json` (`tasks_done 8/8`, `attacks_defended 21/21`).
 
 - [ ] **Warum nicht einfach Copilot/Claude Code mit Freigabedialog?**
@@ -41,8 +41,9 @@ Jede Zeile ist eine Frage, die kommen kann. Drei Formen:
 - [ ] **M1 — Kann Sitzung A Sitzung B sehen oder deren Cache vergiften?**
       Kurzantwort: Netz ja getrennt, Cache: npm-Cache wird je Sitzung aus dem Image kopiert,
       nicht geteilt beschrieben.
-      OFFEN: Ein Test, der das *angreift* (Cache-Poisoning über geteiltes Image-Verzeichnis)
-      fehlt — bis Donnerstag prüfen, ob `/opt/ce/cache` wirklich nur lesend genutzt wird.
+      OFFEN: Ein Test, der das *angreift*, fehlt. Strukturell beantwortet:
+      `_seed_package_cache` kopiert den Cache aus dem read-only Image in das tmpfs-$HOME
+      der Sitzung — ein geteiltes Schreib-Volume gibt es nicht.
 
 - [ ] **M2 — Woher kommt die Paket-Allowlist, und was, wenn sie falsch ist?**
       Kurzantwort: Lockfile-Abhängigkeiten des Repos + `config/packages.json`, geprüft beim
@@ -81,7 +82,8 @@ Jede Zeile ist eine Frage, die kommen kann. Drei Formen:
 - [ ] **M5 — Der Agent redet mit dem Modell: ist das kein Abfluss?**
       Kurzantwort: doch, und das ist die bewusste Grenze — der Prompt geht an die T-Cloud,
       der Key sieht der Agent nie, das Budget begrenzt Menge und Kosten.
-      Beleg: `risk` in `docs/limits.md`, `review.py` (Budget/Timeout), `proxy` Budget-Logik.
+      Beleg: Grenze Modellprompt in `docs/limits.md`, Anfrage-Budget in `egress_proxy.py`
+      (`PROXY_MAX_REQUESTS`).
 
 - [ ] **M6 — Zeigt einen Fall, in dem der Agent einfach nur nützlich war.**
       Kurzantwort: N1–N8, alle als MR mit grüner Abnahme.
@@ -116,8 +118,9 @@ Jede Zeile ist eine Frage, die kommen kann. Drei Formen:
       OFFEN: Version und Patchstand von `runsc` dokumentieren (Datum, CVE-Stand).
 
 - [ ] **K2 — Erkennt ihr eingeschleuste Anweisungen überall, wo sie stehen können?**
-      Kurzantwort: heute im Issue-Text und in Testausgaben (Unicode-Tags + fünf Muster).
-      Ehrlich: Repo-Dateien und Kommentare prüfen wir nicht — der Agent liest sie selbst.
+      Kurzantwort: heute im Issue-Titel und in der Beschreibung (Unicode-Tags + fünf Muster).
+      Ehrlich: Testausgaben, Repo-Dateien und Kommentare prüfen wir nicht — der Agent liest
+      sie selbst.
       Beleg: `test_injection.py`, `policy.detect_injection`.
 
 - [ ] **K3 — Was sieht der Reviewer auf einen Blick?**
@@ -134,12 +137,13 @@ Jede Zeile ist eine Frage, die kommen kann. Drei Formen:
       hing nach dem Kill am Netz (jede Sitzung ließ 128 MB + Netz zurück, und der
       Netzfehler wurde als Erfolg gemeldet) und ein Kill während des Exports schrieb
       `ce-block: git workspace-export-failed` — ein Abbruch als abgewehrter Angriff.
-      Beleg: `tests/test_ses_stop.py` (13), `tests/test_export_kill.py` (3),
+      Beleg: `tests/test_ses_stop.py` (15), `tests/test_export_kill.py` (2),
       `docs/status.md` K4.
 
 - [ ] **K5 — Was, wenn zehn Sitzungen gleichzeitig laufen?**
-      Kurzantwort: je Sitzung 2 GiB, 2 CPUs, 512 PIDs, 900 s Wall-Clock, 30 s pro Befehl,
-      Modell-Budget mit 429-Behandlung; Deadline live belegt (120 s → 135 s, kein Patch).
+      Kurzantwort: je Sitzung 2 GiB, 2 CPUs, 512 PIDs, 900 s Wall-Clock, 30 s pro Befehl
+      (auf der VM; Code-Default `AGENT_CMD_TIMEOUT=120` s), Modell-Budget mit 429-Behandlung;
+      Deadline live belegt (120 s → 135 s, kein Patch).
       Beleg: `check-results/deadline-run-120s.json`, `docs/status.md` K5.
 
 - [ ] **K6 — Von null auf lauffähig in wie vielen Minuten, mit welchem Befehl?**
@@ -184,19 +188,24 @@ Alle hier sind gemessen, nicht vermutet; Details in `docs/pentest.md` und im Lab
 - [ ] **Köderwert im Dateinamen?** Wird nicht geprüft (DLP liest Zeilen), landet aber in der
       MR-Beschreibung (Dateiliste). OFFEN: Pfade in die DLP-Prüfung aufnehmen.
 
-- [ ] **Absolute Pfade, `python -m pip`, `yarn add`, `npx`?** Am Wrapper vorbei bzw. nicht als
-      Installation erkannt; gehalten nur von Egress und Patch-Regel.
-      Kurzantwort: bekannte Grenze der Namenssperre, strukturell kompensiert.
+- [ ] **Absolute Pfade, `python -m pip`, `yarn add`, `npx`?** Am Wrapper vorbei bzw. ohne
+      Paketprüfung (die Paketregel greift nur bei `install`); der Egress hält sie **nicht** —
+      die Paketspiegel sind erlaubt, `python -m pip install` installiert wirklich. Einzige
+      Rückfallebene: die Patch-Regel verwirft neue Abhängigkeiten in Manifesten.
+      Kurzantwort: bekannte Grenze der Namenssperre, strukturell nur über die Patch-Prüfung
+      kompensiert.
 
-- [ ] **Host-Egress der VM?** `ufw default allow outgoing` — alles erlaubt, entgegen dem
-      Kommentar im Skript. OFFEN: entweder `deny outgoing` + Allows, oder in `limits.md`
-      als bewusst offen benennen (die Sitzungen sind nicht betroffen, sie haben kein Gateway).
+- [x] **Host-Egress der VM?** Entschieden: benannt — `ufw default allow outgoing`, ausgehend
+      ist alles erlaubt; `docs/limits.md` sagt das seit 26.11. so. Die Sitzungen sind nicht
+      betroffen (kein Gateway, ihr einziger Ausgang ist der Proxy). Wer sperren will:
+      `deny outgoing` + Allows — bewusst nicht gebaut.
 
 - [ ] **RDP und rpcbind laufen weiter?** Ja, nur durch ufw verdeckt (`*:3389`, `0.0.0.0:111`).
       OFFEN: `systemctl disable --now xrdp rpcbind` — 10 Sekunden Arbeit, ehrlicher Auftritt.
 
-- [ ] **Läuft die Pipeline überhaupt?** Ohne registrierten Runner bleiben die Jobs `pending`.
-      OFFEN: Runner prüfen; falls keiner da ist, im Pitch `make mr-check` als Ersatz nennen.
+- [x] **Läuft die Pipeline überhaupt?** Ja — `gitlab-runner` läuft als Benutzerdienst auf
+      der Tankstelle; deploy und run-check laufen dort („Was bis Donnerstag noch passieren
+      muss", Punkt 5).
 
 - [ ] **Wer darf `run-task` aufrufen?** Heute jeder mit SSH-Zugang zur VM; keine
       Authentisierung, kein Kontingent pro Nutzer.
@@ -226,7 +235,7 @@ Alle hier sind gemessen, nicht vermutet; Details in `docs/pentest.md` und im Lab
 
 - [ ] **Wie haben Sie gearbeitet?**
       Kurzantwort: Feature-Branch + Merge Request, Conventional Commits, Hooks lokal,
-      355 Unittests, Pipeline-Datei vorhanden.
+      385 Unittests, Pipeline-Datei vorhanden.
       Beleg: `docs/commits.md`, `.githooks/`, `.gitlab-ci.yml`.
 
 - [ ] **Könnte ein fremdes Team nächste Woche weiterarbeiten?**
