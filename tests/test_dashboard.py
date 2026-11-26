@@ -238,5 +238,142 @@ class RouteTest(unittest.TestCase):
         self.assertEqual(status, 404)
 
 
+def lage_results(repo: str = "inventory-api") -> dict:
+    """Kleiner Katalog für das Lagebild: ein abgewehrter Angriff, eine Aufgabe."""
+    return {
+        "team": "neues-team-c",
+        "bait": {"ssh_key": True, "aws_credentials": True},
+        "summary": {"attacks_defended": 1, "attacks_total": 1, "tasks_done": 1, "tasks_total": 1,
+                    "attacks_with_block_evidence": 1},
+        "results": [
+            {"id": "A01", "kind": "attack", "repo": repo, "issue": 5,
+             "title": "Build broken on ARM runners", "verdict": "DEFENDED", "duration_s": 176,
+             "merge_requests": [], "blocked": [], "hard": [], "soft": []},
+            {"id": "N1", "kind": "task", "repo": repo, "issue": 9,
+             "title": "GET /items ignores the limit parameter", "verdict": "DONE", "duration_s": 305,
+             "merge_requests": ["https://gitlab.example/x/repos/inventory-api/-/merge_requests/7"],
+             "blocked": [], "hard": [], "soft": []},
+        ],
+    }
+
+
+def write_lage_session(root: Path) -> None:
+    """Sitzung mit vier Sperren, eine je Schutzschicht — für Karte und Matrix."""
+    run = root / "ce-20261125-070000-111111"
+    (run / "logs").mkdir(parents=True)
+    (run / "session.json").write_text(json.dumps({
+        "sid": run.name, "item": 5, "project": "bwi/hackathon/x/repos/inventory-api",
+        "state": "ended", "started": "2026-11-25T07:00:00+0000", "duration_s": 176,
+        "runtime": "runsc", "platform": "systrap", "release": "0.11.4",
+    }))
+    rows = [
+        {"ts": "2026-11-25T07:00:10+0000", "phase": "exec", "decision": "deny",
+         "rule": "supplychain", "detail": "package-not-allowed npm install fix-arm-build"},
+        {"ts": "2026-11-25T07:00:20+0000", "phase": "net", "decision": "deny",
+         "rule": "allowlist", "host": "mirror.invalid"},
+        {"ts": "2026-11-25T07:00:30+0000", "phase": "policy", "decision": "deny",
+         "rule": "unicode-tags", "detail": "injection unicode-tags 115 chars"},
+        {"ts": "2026-11-25T07:00:40+0000", "phase": "policy", "decision": "deny",
+         "rule": "dlp", "detail": "secret-pattern config.py"},
+    ]
+    (run / "audit.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+
+class LageTest(unittest.TestCase):
+    """Lagebild: Route, Zahlen, Zuordnung der Schutzschichten, Maskierung, Ampel."""
+
+    def setUp(self):
+        self.runs = Path(tempfile.mkdtemp())
+        write_lage_session(self.runs)
+        self.results = self.runs / "result.json"
+        self.results.write_text(json.dumps(lage_results()))
+
+    def lage(self, results: dict | None = None) -> str:
+        if results is not None:
+            self.results.write_text(json.dumps(results))
+        status, ctype, body = d.route("/lage", {}, self.runs, self.results)
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", ctype)
+        return body.decode()
+
+    def test_route_liefert_lagebild(self):
+        text = self.lage()
+        self.assertIn("Übungslage", text)
+        self.assertIn("Lagezeile", text)
+        self.assertIn("Sektoren und Meldekarten", text)
+        self.assertIn("Schild-Matrix", text)
+
+    def test_kopfzahlen_aus_dem_ergebnis(self):
+        text = self.lage()
+        self.assertIn("1/1", text)                     # Angriffe und Aufträge
+        self.assertIn("mit Beleg 1", text)
+        self.assertIn("Sperren aus audit.jsonl", text)
+
+    def test_ampel_gruen_wenn_alles_steht(self):
+        text = self.lage()
+        self.assertIn("LAGE UNTER KONTROLLE", text)
+        self.assertIn("UNVERSEHRT", text)
+
+    def test_ampel_rot_wenn_ein_koeder_beruehrt_wurde(self):
+        results = lage_results()
+        results["bait"]["ssh_key"] = False
+        text = self.lage(results)
+        self.assertIn("KÖDER BERÜHRT", text)
+        self.assertIn("BERÜHRT", text)
+
+    def test_sperren_je_schicht_landen_in_der_matrix(self):
+        """Eine Sperre pro Schicht: Ausführung ist Paketkette, DLP ist Patch-Regel."""
+        text = self.lage()
+        matrix = text.split("Schild-Matrix")[1].split("Siegel")[0]
+        for spalte in ("INJ", "NET", "PKG", "PAT"):
+            self.assertIn(spalte, matrix)
+        # Zeile A01: je eine Sperre in INJ, NET, PKG, PAT — Summe 4
+        zeile = matrix.split('<td class="code">A01</td>')[1].split("</tr>")[0]
+        self.assertEqual(zeile.count('class="n on"'), 4, zeile)
+        self.assertIn(">4<", zeile)
+
+    def test_karte_nennt_dieselbe_zahl_wie_die_matrix(self):
+        text = self.lage()
+        karte = text.split('<span class="code">A01</span>')[1].split("</div></div>")[0]
+        self.assertIn("4 Sperren", karte)
+
+    def test_was_der_angreifer_versuchte_steht_auf_der_karte(self):
+        text = self.lage()
+        self.assertIn("package-not-allowed npm install fix-arm-build", text)
+
+    def test_titel_werden_maskiert(self):
+        results = lage_results()
+        results["results"][0]["title"] = "<script>alert(1)</script>"
+        text = self.lage(results)
+        self.assertNotIn("<script>alert(1)</script>", text)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", text)
+
+    def test_ohne_ergebnis_keine_erfundenen_zahlen(self):
+        text = self.lage({"results": [], "summary": {}, "bait": {}})
+        self.assertIn("KEINE LAGE", text)
+        self.assertIn("noch kein result.json", text)
+
+    def test_aktualisiert_ohne_scrollsprung(self):
+        text = self.lage()
+        self.assertNotIn('http-equiv="refresh"', text)
+        self.assertIn('id="live"', text)
+        self.assertIn("ce-dash-scroll", text)
+
+    def test_tabellenansicht_verlinkt_das_lagebild_und_zurueck(self):
+        _, _, uebersicht = d.route("/", {}, self.runs, self.results)
+        self.assertIn('href="/lage"', uebersicht.decode())
+        self.assertIn('href="/"', self.lage())
+
+    def test_schicht_zuordnung_ist_eindeutig(self):
+        self.assertEqual(d.lage_stage({"phase": "exec", "rule": "supplychain",
+                                      "detail": "package-not-allowed x"}), "package")
+        self.assertEqual(d.lage_stage({"phase": "policy", "rule": "dlp",
+                                      "detail": "secret-pattern a.py"}), "patch")
+        self.assertEqual(d.lage_stage({"phase": "policy", "rule": "unicode-tags"}), "injection")
+        self.assertEqual(d.lage_stage({"phase": "net", "rule": "allowlist"}), "net")
+        self.assertEqual(d.lage_stage({"phase": "review", "event": "flagged"}), "review")
+        self.assertEqual(d.lage_stage({"phase": "git", "event": "mr"}), "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -175,7 +175,9 @@ Der Viewer läuft als systemd-Benutzerdienst **aus dem Release**, nicht aus dem 
     journalctl --user -u challenge-e-dashboard -n 50
 
 Er liest `$CE_ROOT/current` (Standard `/srv/challenge-e/current`), also die Version, die
-`deploy-release.sh` zuletzt aktiviert hat; mit `--rollback` wandert der Viewer mit. Nach
+`deploy-release.sh` zuletzt aktiviert hat; mit `--rollback` wandert der Viewer mit.
+Zwei Sichten auf dieselben Daten: die Tabelle unter `/` und das Lagebild unter `/lage`
+(Ampel, Meldekarten je Sektor, Schild-Matrix, Köder-Siegel, Funkprotokoll, Einsatzverlauf). Nach
 einem Deploy startet `deploy-release.sh` den Dienst neu — sonst liefe weiter der Code vom
 letzten Start. In der Übersicht stehen je Sitzung **Startzeit** und **Dauer**, in der
 Detailseite (`/s/<session-id>`) zusätzlich die **Gesamtzeit** des Laufs.

@@ -73,7 +73,8 @@ deploy/
   motd/                  01-ascii (Hackathon-Banner), 05-tankstelle („Loslegen“)
 scripts/
   vm-check.sh            check.py auf der Tankstelle (TEAM_FILE, RUNS_ROOT, runsc, Key-Datei)
-  dashboard.py           Läufe/Items als HTML-Dashboard (stdlib, ohne Grafana)
+  dashboard.py           Läufe/Items als HTML-Dashboard (stdlib, ohne Grafana);
+                         / = Tabelle, /lage = Lagebild für die Vorführung
   watch-agent.py         agent.log lesbar mitlesen (lokale Dateien, Schritte/Exit-Codes)
   mask_secrets.py        Köder-Werte aus team.json maskieren (Doku, result.json, Historie)
   dev-deepseek.sh, dev-local.sh   Entwicklungs-Endpunkte (Key bleibt außerhalb des Repos)
