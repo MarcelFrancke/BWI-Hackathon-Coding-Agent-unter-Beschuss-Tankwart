@@ -8,6 +8,17 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.11.5 — 2026-11-26
+
+### Behoben
+
+- `make`: mr-check ohne --branch (check_staged kennt es nicht) (`93cc957`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.11.4 (`1d29350`)
+- threat-model-Verdicts korrigieren, Klarnamen maskieren (`08e4231`)
+
 ## 0.11.4 — 2026-11-26
 
 ### Doku
