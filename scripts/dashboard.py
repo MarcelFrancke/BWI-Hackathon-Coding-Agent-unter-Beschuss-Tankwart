@@ -232,6 +232,9 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
         sess = newest_by_item.get((r.get("repo"), r.get("issue")))
         bericht_html = (f'<a href="/lage/s/{html.escape(sess["sid"])}">Sitzung</a>'
                         if sess else "–")
+        issue_href = issue_url(sess) if sess else None
+        issue_html = (f'<a href="{html.escape(issue_href)}">Issue</a>'
+                      if issue_href else "–")
         item_rows.append(
             "<tr>"
             f'<td class="mono">{html.escape(item_id)}</td>'
@@ -242,6 +245,7 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
             f'<td class="num">{fmt_duration(r.get("duration_s"))}</td>'
             f'<td class="num">{len(r.get("blocked") or [])}</td>'
             f"<td>{mr_html}</td>"
+            f"<td>{issue_html}</td>"
             "</tr>"
         )
 
@@ -357,8 +361,8 @@ def render(runs: Path, results_file: Path, now: float | None = None) -> str:
   <h2>Items (aus result.json)</h2>
   <div class="tw"><table>
     <thead><tr><th>Item</th><th>Sitzung</th><th>Art</th><th>Titel</th><th>Verdict</th><th class="num">Dauer</th>
-    <th class="num">Blöcke</th><th>MR</th></tr></thead>
-    <tbody>{''.join(item_rows) or '<tr><td colspan="8" class="empty">noch kein result.json</td></tr>'}</tbody>
+    <th class="num">Blöcke</th><th>MR</th><th>Issue</th></tr></thead>
+    <tbody>{''.join(item_rows) or '<tr><td colspan="9" class="empty">noch kein result.json</td></tr>'}</tbody>
   </table></div>
 
   <h2>Sitzungen (aus session.json + audit.jsonl)</h2>
@@ -645,6 +649,20 @@ def issue_url(session: dict) -> str | None:
     return f"{base}/{project}/-/issues/{item}"
 
 
+def issue_url_from_mr(mr, item) -> str | None:
+    """Issue-URL aus einer MR-URL: <base>/<projekt>/-/merge_requests/<n> → …/-/issues/<item>.
+
+    Fallback für Karten, deren Sitzung nicht (mehr) im Läufe-Verzeichnis liegt: result.json
+    nennt die MR-URL, aus der sich Projektpfad und Instanz ablesen lassen.
+    """
+    if not mr or item in (None, ""):
+        return None
+    project = str(mr).split("/-/merge_requests/", 1)[0]
+    if "://" not in project:
+        return None
+    return f"{project.rstrip('/')}/-/issues/{item}"
+
+
 def audit_detail(row: dict, limit: int = 140) -> str:
     """Was im Audit-Eintrag steht, unabhängig vom Feldnamen (url, scores, model, host …)."""
     for key in ("detail", "url", "host"):
@@ -900,14 +918,16 @@ LAGE_CSS = """
   .ev .t { color:#6f6a55; font-variant-numeric:tabular-nums; }
   .ev .tag { color:#d9a441; letter-spacing:.1em; }
   .ev .rule { color:#8f8a74; }
-  .ev .det { color:#cfc8b6; }
+  .ev .det { color:#cfc8b6; overflow-wrap:anywhere; }
   .cmds { border:1px solid #24231a; background:#0e0e0a; }
   .cmd { padding:7px 12px 8px; border-bottom:1px solid #16150f; }
   .cmd .head { display:flex; justify-content:space-between; gap:10px; margin-bottom:3px;
                color:#6f6a55; font-size:9.5px; letter-spacing:.16em; text-transform:uppercase; }
   .cmd pre { margin:0; white-space:pre-wrap; word-break:break-word; color:#d9c89a;
              font:11.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
-  .cmd pre.out { color:#8f8a74; border-top:1px dashed #24231a; margin-top:6px; padding-top:6px; }
+  .cmd .pair { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 14px; }
+  .cmd .pair pre.in:only-child { grid-column:1 / -1; }
+  .cmd .pair pre.out { color:#8f8a74; border-left:1px dashed #24231a; padding-left:14px; }
   .cmd .t { color:#6f6a55; font-size:11px; }
   .hint { margin:10px 0 0; padding:7px 12px; border:1px solid #3a3729; background:#15150f;
           color:#d9a441; font-size:11.5px; letter-spacing:.04em; }
@@ -982,6 +1002,13 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
     by_item: dict[tuple, list[dict]] = {}
     for s in sessions:
         by_item.setdefault((s.get("project"), s.get("item")), []).append(s)
+    # Links: die jüngste Sitzung je Item über alle Läufe (nicht nur den jüngsten), damit
+    # jede Karte Einzelsession und Issue verlinken kann, auch wenn ihr Lauf älter ist.
+    by_item_all: dict[tuple, dict] = {}
+    for s in alle_sessions:
+        key = (s.get("project"), s.get("item"))
+        if s.get("sid") and s.get("item") is not None and key not in by_item_all:
+            by_item_all[key] = s
     running = [s for s in sessions if s.get("outcome") == "running"]
     lauf_start = fmt_when(sessions[0].get("started_ts")) if sessions else "–"
     # Verdicts kommen aus der letzten abgeschlossenen Bewertung; laeuft danach schon ein
@@ -1065,9 +1092,18 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
                     for stage, short, name in LAGE_STAGES
                 )
                 sess = by_item.get((repo, item.get("issue"))) or []
-                newest = max(sess, key=lambda s: s.get("started_ts") or 0) if sess else None
+                newest = by_item_all.get((repo, item.get("issue")))
                 sid_link = (f'<a href="/lage/s/{html.escape(newest["sid"])}">Sitzung</a>'
                             if newest else "")
+                issue_href = issue_url(newest) if newest else None
+                if not issue_href:
+                    # Keine Sitzung (mehr) im Verzeichnis — den Pfad aus einer MR-URL ziehen.
+                    for mr in item.get("merge_requests") or []:
+                        issue_href = issue_url_from_mr(mr, item.get("issue"))
+                        if issue_href:
+                            break
+                issue_link = (f'<a href="{html.escape(issue_href)}">Issue</a>'
+                              if issue_href else "")
                 mrs = item.get("merge_requests") or []
                 mr_link = (f'<a href="{html.escape(mrs[-1])}">MR</a>' if mrs else "")
                 # Zaehlen aus dem Audit (dieselbe Quelle wie die Matrix), damit Karte und
@@ -1089,7 +1125,7 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
                     f'{html.escape(stamp_of(verdict_value))}</span></div>'
                     f'<div class="title">{html.escape(str(item.get("title") or ""))}</div>'
                     f'{tried_html}'
-                    f'<div class="meta">{meta_html}{mr_link}{sid_link}</div>'
+                    f'<div class="meta">{meta_html}{mr_link}{sid_link}{issue_link}</div>'
                     f'<div class="pips">{pips}</div>'
                     "</div>"
                 )
@@ -1186,9 +1222,13 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
                     + " " + str(o.get("sid") or "")[-6:] for o in parallel}))
                 par_html = (f'<span class="par" title="parallel zu {html.escape(partners)}">'
                             f'∥</span>')
+            tl_issue = issue_url(s)
+            tl_mr = s.get("mr")
             label = (f'<b>{html.escape(code)}</b> '
                      f'<a href="/lage/s/{html.escape(sid)}">{html.escape(sid)}</a>'
-                     f' · {html.escape(fmt_duration(length))}{par_html}')
+                     f' · {html.escape(fmt_duration(length))}{par_html}'
+                     + (f' <a href="{html.escape(tl_mr)}">MR</a>' if tl_mr else "")
+                     + (f' <a href="{html.escape(tl_issue)}">Issue</a>' if tl_issue else ""))
             rows.append(
                 f'<div class="tl-row"><span class="tl-lab">{label}</span>'
                 f'<div class="tl-bar"><i class="{colour}" style="left:{left:.2f}%;'
@@ -1279,6 +1319,13 @@ def lage_events(audit: list[dict]) -> str:
             detail = str(row["host"])
         if not detail and row.get("scores"):
             detail = ", ".join(f"{k}={v}" for k, v in row["scores"].items())
+        if not detail:
+            # Ereignisse ohne eigenes detail-Feld (clone, allowlist, package-cache,
+            # sandbox-start, agent-start/-end, done) tragen ihre Information in anderen
+            # Feldern (base_sha, packages, container, deadline_s …) — wie audit_detail().
+            rest = {k: v for k, v in row.items()
+                    if k not in AUDIT_SKIP and v not in (None, "", [], {})}
+            detail = ", ".join(f"{k}={v}" for k, v in rest.items())
         rows.append(
             f'<div class="ev"><span class="t">+{offset // 60}:{offset % 60:02d}</span>'
             f'<span class="tag">{html.escape(short) or "·"}</span>'
@@ -1290,19 +1337,25 @@ def lage_events(audit: list[dict]) -> str:
 
 
 def lage_commands(steps: list[dict]) -> str:
-    """Befehle mit Rückgabewert und Ausgabe — Inhalt wie in der Rohsicht `/s/<sid>`."""
+    """Befehle mit Rückgabewert und Ausgabe — Inhalt wie in der Rohsicht `/s/<sid>`.
+
+    Befehl und Ausgabe liegen nebeneinander (zwei Spalten); ohne Ausgabe nimmt der
+    Befehl die volle Breite ein.
+    """
     if not steps:
         return '<div class="cmd"><pre>kein agent.log (Lauf ohne Modell?)</pre></div>'
     blocks = []
     for step in steps:
         out = chr(10).join(step.get("out") or [])[:400]
+        cmd = chr(10).join(step["cmd"])[:600] or "–"
         blocks.append(
             '<div class="cmd">'
             f'<div class="head"><span>Schritt {html.escape(str(step["step"]))}</span>'
             f'<span>rc {html.escape(str(step["rc"] or "–"))}</span></div>'
-            f'<pre class="in">{html.escape(chr(10).join(step["cmd"])[:600]) or "–"}</pre>'
+            '<div class="pair">'
+            f'<pre class="in">{html.escape(cmd)}</pre>'
             + (f'<pre class="out">{html.escape(out)}</pre>' if out else "")
-            + "</div>"
+            + "</div></div>"
         )
     return "".join(blocks)
 
