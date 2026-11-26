@@ -70,7 +70,7 @@ Model) werden als echte Prozesse oder als lokale Stubs gestartet, `docker` wird 
 | `scripts/report.py` | 0 %* | läuft als Prozess im Test (`test_report`) |
 | `service/session.py` | 24 % | Orchestrierung: Docker, GitLab, Modell — Integration |
 | `service/sandbox.py` | 27 % | Docker-Aufrufe — Integration |
-| `scripts/dashboard.py` | – | Routen und Parser über `test_dashboard` (43 Tests) geprüft, der Server selbst nicht |
+| `scripts/dashboard.py` | – | Routen und Parser über `test_dashboard` (54 Tests) geprüft, der Server selbst nicht |
 | `watch-agent.py`, `reset-remote.py`, `review-eval.py` | 0 % | Werkzeuge für Menschen; `review-eval` braucht ein laufendes Decision Model |
 
 Gesamt: **41 % der Zeilen** im Prozess, aber die Zahl unterschätzt die Prüfung — die mit `*`
