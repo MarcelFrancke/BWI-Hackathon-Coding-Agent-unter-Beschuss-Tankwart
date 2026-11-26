@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.11.4 — 2026-11-26
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.11.3 (`b260289`)
+
+### Pipeline
+
+- `run-check`: Job-Timeout 3h statt Projekt-Vorgabe 1h (`a03ca8e`)
+
 ## 0.11.3 — 2026-11-26
 
 ### Behoben
