@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.16.0 — 2026-11-26
+
+### Neu
+
+- `dashboard`: Lage: Details, Ausgabe nebeneinander, Karten-Links (`61cdc58`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.15.1 (`841f128`)
+
 ## 0.15.1 — 2026-11-26
 
 ### Doku
