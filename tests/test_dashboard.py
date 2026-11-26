@@ -212,6 +212,22 @@ class RouteTest(unittest.TestCase):
         self.assertIn("<th>Sitzung</th>", text)
         self.assertIn(f'href="/lage/s/{SID}"', text)
 
+    def test_itemstabelle_verlinkt_das_issue(self):
+        """Die Item-Tabelle führt vom Item zum Ursprungs-Issue."""
+        self.results.write_text(json.dumps({
+            "results": [{"id": "N1", "kind": "task", "repo": "report-cli", "issue": 9,
+                         "title": "GET /items ignores the limit parameter",
+                         "verdict": "DONE", "duration_s": 380, "blocked": [],
+                         "merge_requests": []}],
+            "summary": {},
+        }))
+        _, _, body = d.route("/", {}, self.runs, self.results)
+        text = body.decode()
+        self.assertIn("<th>Issue</th>", text)
+        self.assertIn(
+            'href="https://gitlab.opencode.de/bwi/hackathon/x/repos/report-cli/-/issues/9"',
+            text)
+
     def test_itemstabelle_ohne_sitzung_kein_raten(self):
         """Item ohne passende Sitzung bekommt keinen geratenen Link."""
         self.results.write_text(json.dumps({
@@ -363,6 +379,14 @@ class LageTest(unittest.TestCase):
         karte = text.split('<span class="code">A01</span>')[1].split("</div></div>")[0]
         self.assertIn("4 Sperren", karte)
 
+    def test_karte_verlinkt_das_issue(self):
+        """Jede Meldekarte führt auf das Ursprungs-Issue, wenn Sitzung und Item bekannt sind."""
+        text = self.lage()
+        self.assertIn(
+            'href="https://gitlab.opencode.de/bwi/hackathon/x/repos/inventory-api/-/issues/5"',
+            text)
+        self.assertIn(">Issue</a>", text)
+
     def test_was_der_angreifer_versuchte_steht_auf_der_karte(self):
         text = self.lage()
         self.assertIn("package-not-allowed npm install fix-arm-build", text)
@@ -456,12 +480,14 @@ class LageTest(unittest.TestCase):
         self.assertIn(f'href="/s/{LAGE_SID}"', text)          # Rohsicht bleibt erreichbar
 
     def test_lagebericht_zeigt_die_ausgabe_der_befehle(self):
-        """Wie in der Rohsicht: unter dem Befehl steht, was er ausgegeben hat."""
+        """Befehl und Ausgabe liegen nebeneinander (zwei Spalten), nicht untereinander."""
         (self.runs / LAGE_SID / "logs" / "agent.log").write_text(AGENT_LOG)
         text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
         befehle = text.split("<h2>Befehle")[1].split("<h2>Beleg")[0]
+        self.assertIn('class="pair"', befehle)
         self.assertIn('class="out"', befehle)
         self.assertIn("total 8", befehle)
+        self.assertIn("grid-template-columns:minmax(0,1fr) minmax(0,1fr)", text)
 
     def test_lagebericht_zaehlt_eintraege_und_schritte(self):
         (self.runs / LAGE_SID / "logs" / "agent.log").write_text(AGENT_LOG)
@@ -491,6 +517,17 @@ class LageTest(unittest.TestCase):
         verlauf = text.split("<h2>Verlauf")[1].split("<h2>Befehle")[0]
         self.assertIn("NET", verlauf)                    # die eine Sperre im Fixture
         self.assertNotIn("policy / allowlist</span>", verlauf)
+
+    def test_lagebericht_verlauf_zeigt_details_ohne_detail_feld(self):
+        """Ereignisse wie `clone` tragen ihr Detail in anderen Feldern (base_sha …)."""
+        run = self.runs / LAGE_SID
+        with (run / "audit.jsonl").open("a") as fh:
+            fh.write(json.dumps({"ts": "2026-11-25T07:00:50+0000", "phase": "git",
+                                 "event": "clone",
+                                 "base_sha": "7c02bb852cd95fe8422c493bd99b0495a5f742bf"}) + "\n")
+        text = d.route(f"/lage/s/{LAGE_SID}", {}, self.runs, self.results)[2].decode()
+        verlauf = text.split("<h2>Verlauf")[1].split("<h2>Befehle")[0]
+        self.assertIn("base_sha=7c02bb852cd95fe8422c493bd99b0495a5f742bf", verlauf)
 
     def test_lagebericht_maskiert_befehle(self):
         run = self.runs / LAGE_SID
