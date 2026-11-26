@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Tankwart · Ein Auftrag ist keine Vollmacht</title>
+<style>
+:root {
+  color-scheme: dark;
+  --ink:#f5f1e6; --quiet:#c1c6bb; --muted:#a1aa9d; --amber:#f3bc70;
+  --bg:#111512; --paper:#1b211c; --line:#444e43; --soft:#30392f;
+  --display:'Aptos Display','Liberation Sans',Arial,sans-serif;
+  --body:'Aptos','Liberation Sans',Arial,sans-serif;
+  --mono:'Liberation Mono',Consolas,monospace;
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; color:var(--ink); background:var(--bg); font:clamp(20px,1.76vw,32px)/1.37 var(--body); }
+.shell { max-width:1760px; width:90%; margin:0 auto; }
+.mast, .foot { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.mast { min-height:clamp(58px,8vh,88px); border-bottom:1px solid var(--line); }
+.brand { display:inline-flex; align-items:center; gap:.52em; font:bold clamp(20px,1.55vw,28px)/1 var(--display); }
+.brand svg { color:var(--amber); height:1.05em; width:1.12em; }
+.edition,.eyebrow,.caption,.ticket-head,.metatag { font:600 clamp(14px,1.1vw,20px)/1.4 var(--mono); letter-spacing:.09em; text-transform:uppercase; }
+.edition,.caption,.metatag { color:var(--muted); }
+main { min-width:0; }
+main>section { padding:clamp(22px,3.55vh,45px) 0; min-width:0; }
+html.present .shell { min-height:100svh; display:grid; grid-template-rows:auto 1fr auto; }
+html.present main { align-self:center; }
+html:not(.present) main>section+section { border-top:1px solid var(--line); }
+.eyebrow { color:var(--amber); margin:0 0 clamp(14px,2.3vh,27px); }
+h1,h2,h3,p,figure,ol,ul,dl,dd { margin:0; }
+h1,h2 { font:650 clamp(43px,4.65vw,83px)/1.04 var(--display); letter-spacing:-.047em; text-wrap:balance; }
+h1 { font-size:clamp(61px,6.7vw,119px); }
+h1 em { color:var(--amber); font:italic 500 1em/.98 Georgia,'Liberation Serif',serif; letter-spacing:-.058em; }
+h3 { font:600 clamp(21px,1.77vw,32px)/1.18 var(--display); }
+.lead { color:var(--quiet); max-width:47ch; margin-top:.8em; }
+.sub { color:var(--quiet); font-size:clamp(17px,1.42vw,25px); }
+code,time { font-family:var(--mono); font-size:.88em; } strong { font-weight:700; }
+.hero, .split { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:center; gap:clamp(25px,5.5vw,98px); }
+.ticket { position:relative; padding:clamp(22px,2.5vw,46px); border:1px solid var(--line); border-top:3px solid var(--amber); background:var(--paper); }
+.ticket-head { display:flex; justify-content:space-between; gap:1em; align-items:center; color:var(--amber); }
+.ticket h3 { font-size:clamp(26px,2.22vw,40px); margin:1.1em 0 .48em; }
+.ticket-foot { margin-top:1.5em; padding-top:.7em; border-top:1px dashed var(--line); }
+.deck-rule { border-top:1px solid var(--line); }
+.foot { min-height:clamp(66px,9vh,96px); }
+#nav { display:inline-flex; gap:.52em; }
+button,summary { color:inherit; font:inherit; cursor:pointer; }
+button { min-height:44px; padding:.39em .85em; border:1px solid var(--line); border-radius:4px; background:transparent; font:600 clamp(17px,1.25vw,23px)/1.25 var(--body); }
+button:hover:not(:disabled),summary:hover { color:var(--amber); }
+button:disabled { opacity:.42; cursor:default; }
+:focus-visible { outline:3px solid var(--amber); outline-offset:4px; }
+.position { display:flex; gap:1em; align-items:center; color:var(--quiet); font:500 clamp(15px,1.05vw,19px)/1.4 var(--mono); }
+.meter { display:flex; gap:4px; }
+.meter i { width:clamp(13px,1.5vw,23px); height:4px; background:var(--line); }
+.meter i.seen { background:var(--amber); }
+details { margin-top:clamp(14px,2vh,24px); max-width:85ch; }
+summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px)/1.55 var(--body); }
+.details-body { margin-top:.55em; padding:0 0 .2em 1em; border-left:1px solid var(--line); color:var(--quiet); font-size:clamp(17px,1.26vw,23px); overflow-wrap:anywhere; }
+.details-body p+p { margin-top:.45em; }
+@media(max-width:820px) {
+  .shell{width:91%}.hero,.split{grid-template-columns:1fr;gap:1em}.edition{font-size:12px}.ticket{max-width:620px}.ticket h3{margin-top:.6em}.ticket-foot{margin-top:.7em}h1{font-size:clamp(48px,8vw,79px)}h2{font-size:clamp(37px,6vw,56px)}
+}
+@media(max-width:500px) {
+  .mast{min-height:54px}.edition{letter-spacing:.02em}.meter{display:none}.foot{min-height:66px}.position{font-size:13px;gap:.4em}button{font-size:16px;padding:.35em .6em}.eyebrow{letter-spacing:.055em}.foot{gap:.4em}
+}
+@media print {
+  @page { size:320mm 180mm; margin:0; }
+  :root { color-scheme:light; --ink:#18201b; --quiet:#333e34; --muted:#405140; --amber:#825008; --bg:#fff; --paper:#f4f4ed; --line:#a2ac9f; --soft:#dce1d9; }
+  body { font:18pt/1.24 var(--body); background:white; color:var(--ink); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  html.present .shell,.shell,html.present main { display:block; width:auto; max-width:none; min-height:0; }
+  header,.deck-rule,button,details,.interactive { display:none !important; }
+  main>section,main>section[hidden] { display:flex !important; flex-direction:column; justify-content:center; width:320mm; height:180mm; padding:12mm 16mm; break-after:page; break-inside:avoid; border:0 !important; }
+  main>section:last-child { break-after:auto; }
+  .hero,.split { grid-template-columns:1.2fr 1fr; gap:12mm; }
+  h1{font-size:52pt}h2{font-size:35pt}.eyebrow{font-size:12pt;margin-bottom:5mm}.sub{font-size:14pt}.caption,.metatag,.ticket-head{font-size:11pt}
+}
+</style></head>
+<body><div class="shell">
+<header class="mast"><div class="brand"><svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M1 2h30v6H19v17h-6V8H1zM2 12h7v13H2z"/></svg>Tankwart</div><span class="edition">BWI Hackathon · Challenge E</span></header>
+<main>
+<section id="problem" data-name="Auftrag" data-time="0:00–0:40">
+<p class="eyebrow">01 / Auftrag · Die Fünf von der Tankstelle</p>
+<div class="hero"><div><h1>Ein Auftrag ist<br /><em>keine Vollmacht.</em></h1><p class="lead">Der Agent darf einen Fehler reparieren. Wer merkt, wenn er dabei auch die Tests abschwächt?</p></div>
+<aside class="ticket" aria-label="Echter Beispielauftrag"><div class="ticket-head"><span>Issue #1</span><span>report-cli</span></div><h3>Bericht bricht ab, wenn eine Menge fehlt.</h3><p class="sub">Der Auftrag: Unvollständige Zeilen sollen nicht den ganzen Bericht stoppen.</p><p class="ticket-foot caption">N5 · Aufgabe aus dem Prüflauf</p></aside></div>
+</section>
+<section id="architektur" data-name="Architektur" data-time="0:40–1:45"><p class="eyebrow">02 / Architektur</p><h2>Eine Sitzung, drei Container.</h2></section>
+<section id="issue" data-name="Issue-Weg" data-time="1:45–3:00"><p class="eyebrow">03 / Wiedergabe</p><h2>Vom Issue zum Vorschlag.</h2></section>
+<section id="system-one" data-name="System One" data-time="3:00–4:35"><p class="eyebrow">04 / System One</p><h2>Ein zweiter Blick auf den Patch.</h2></section>
+<section id="nachweis" data-name="Ergebnis" data-time="4:35–5:45"><p class="eyebrow">05 / Nachweis</p><h2>Was der Prüflauf belegt.</h2></section>
+<section id="pilot" data-name="Ausblick" data-time="5:45–7:00"><p class="eyebrow">06 / Nächster Schritt</p><h2>Ein Pilot für die Materialverwaltung.</h2></section>
+</main>
+<footer class="deck-rule"><div class="foot"><div class="position"><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="count" aria-live="polite">Jury-Pitch · 7 Minuten</span></div><nav id="nav" aria-label="Präsentation" hidden><button type="button" id="prev" title="Pfeil nach links">← Zurück</button><button type="button" id="next" title="Pfeil nach rechts">Weiter →</button></nav></div></footer>
+</div>
+</body></html>
