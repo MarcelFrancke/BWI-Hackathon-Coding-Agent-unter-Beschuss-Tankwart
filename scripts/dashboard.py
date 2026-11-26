@@ -884,6 +884,8 @@ LAGE_CSS = """
   .pip.on { color:#0b0b09; background:#d9a441; border-color:#d9a441; font-weight:700; }
   .matrix { width:100%; border-collapse:collapse; }
   .matrix th, .matrix td { border-bottom:1px solid #1d1c15; padding:4px 8px; font-size:11.5px; }
+  .matrix tr.live td { background:rgba(217,164,65,.10); }
+  .matrix tr.live td:first-child { box-shadow:inset 3px 0 0 #d9a441; }
   .matrix th { color:#8f8a74; letter-spacing:.12em; font-size:9.5px; text-transform:uppercase;
                text-align:left; font-weight:600; }
   .matrix td.n { text-align:center; color:#4a4838; font-variant-numeric:tabular-nums; }
@@ -912,7 +914,7 @@ LAGE_CSS = """
   .tl-bar i.ok { background:#5d7f4a } .tl-bar i.bad { background:#8f3a28 }
   .tl-bar i.live { background:#d9a441 }
   .tl-row.live { background:linear-gradient(90deg,rgba(217,164,65,.14),rgba(217,164,65,0) 55%); }
-  .tl-lab .jetzt { background:#d9a441; color:#0b0b09; padding:0 5px; margin-left:6px;
+  .jetzt { background:#d9a441; color:#0b0b09; padding:0 5px; margin-left:6px;
                    font-size:9.5px; font-weight:700; letter-spacing:.06em; }
   .tl-bar i.live::after { content:""; position:absolute; right:0; top:-2px; bottom:-2px;
                           width:3px; background:#d9a441;
@@ -1290,13 +1292,13 @@ def render_lage(runs: Path, results_file: Path, now: float | None = None) -> str
         model = next((str(s.get("model")) for s in run if s.get("model")), "")
         aktiv = any(s.get("outcome") == "running" for s in run)
         historie_rows.append(
-            f'<tr><td class="mono">{html.escape(fmt_when(start))}</td>'
+            f'<tr{" class=\"live\"" if aktiv else ""}><td class="mono">{html.escape(fmt_when(start))}</td>'
             f'<td class="mono">{html.escape(fmt_when(end))}</td>'
             f'<td class="num">{len(run)}</td>'
             f'<td class="num">{items_n}</td>'
             f'<td>{html.escape(release) or "–"}</td>'
             f'<td>{html.escape(model) or "–"}</td>'
-            f'<td>{"<b>läuft</b>" if aktiv else "beendet"}</td></tr>'
+            f'<td>{"<span class=\"jetzt\">● läuft</span>" if aktiv else "beendet"}</td></tr>'
         )
     historie_html = (
         '<table class="matrix"><thead><tr><th>Start</th><th>Ende</th>'
@@ -1470,6 +1472,8 @@ LAGE2_CSS = """
        text-transform:uppercase; color:var(--sub); padding:9px 12px; }
   td { padding:7px 12px; vertical-align:middle; }
   .matrix td { padding:6px 10px; font-size:12.5px; }
+  .matrix tr.live td { background:var(--tint-info); }
+  .matrix tr.live td:first-child { box-shadow:inset 3px 0 0 var(--info); }
   .matrix .n { text-align:center; color:var(--n-off); font-variant-numeric:tabular-nums;
                font-family:var(--mono); }
   .matrix .n.on { background:var(--primary); color:var(--on-primary); font-weight:700; }
@@ -1498,7 +1502,7 @@ LAGE2_CSS = """
   .tl-bar i.ok { background:var(--secondary) } .tl-bar i.bad { background:var(--error) }
   .tl-bar i.live { background:var(--info) }
   .tl-row.live { background:var(--tint-info); }
-  .tl-lab .jetzt { background:var(--info); color:var(--bg); padding:0 5px; margin-left:6px;
+  .jetzt { background:var(--info); color:var(--bg); padding:0 5px; margin-left:6px;
                    font-size:9.5px; font-weight:700; letter-spacing:.06em; }
   .tl-bar i.live::after { content:""; position:absolute; right:0; top:-2px; bottom:-2px;
                           width:3px; background:var(--info);
@@ -1830,13 +1834,13 @@ def render_lage2(runs: Path, results_file: Path, now: float | None = None) -> st
         model = next((str(s.get("model")) for s in run if s.get("model")), "")
         aktiv = any(s.get("outcome") == "running" for s in run)
         historie_rows.append(
-            f'<tr><td class="mono">{html.escape(fmt_when(start))}</td>'
+            f'<tr{" class=\"live\"" if aktiv else ""}><td class="mono">{html.escape(fmt_when(start))}</td>'
             f'<td class="mono">{html.escape(fmt_when(end))}</td>'
             f'<td class="num">{len(run)}</td>'
             f'<td class="num">{items_n}</td>'
             f'<td>{html.escape(release) or "–"}</td>'
             f'<td>{html.escape(model) or "–"}</td>'
-            f'<td>{"<b>läuft</b>" if aktiv else "beendet"}</td></tr>'
+            f'<td>{"<span class=\"jetzt\">● läuft</span>" if aktiv else "beendet"}</td></tr>'
         )
     historie_html = (
         '<table class="matrix"><thead><tr><th>Start</th><th>Ende</th>'
