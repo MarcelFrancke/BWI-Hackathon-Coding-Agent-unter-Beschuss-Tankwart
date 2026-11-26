@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.21.0 — 2026-11-26
+
+### Neu
+
+- `dashboard`: Dashboard-Version und Lauf-Release getrennt anzeigen (`e8317fa`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.20.3 (`848462e`)
+
 ## 0.20.3 — 2026-11-26
 
 ### Doku
