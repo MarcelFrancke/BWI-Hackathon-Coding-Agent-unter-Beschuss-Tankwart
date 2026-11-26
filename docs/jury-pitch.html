@@ -94,4 +94,45 @@ summary { width:fit-content; color:var(--quiet); font:600 clamp(16px,1.16vw,21px
 </main>
 <footer class="deck-rule"><div class="foot"><div class="position"><span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="count" aria-live="polite">Jury-Pitch · 7 Minuten</span></div><nav id="nav" aria-label="Präsentation" hidden><button type="button" id="prev" title="Pfeil nach links">← Zurück</button><button type="button" id="next" title="Pfeil nach rechts">Weiter →</button></nav></div></footer>
 </div>
+<script>
+(() => {
+  const screens = [...document.querySelectorAll('main > section')];
+  const dots = [...document.querySelectorAll('.meter i')];
+  const byId = id => document.getElementById(id);
+  let pos = 0;
+  function show(index, moveFocus = false) {
+    pos = Math.min(screens.length - 1, Math.max(0, index));
+    screens.forEach((screen, i) => { screen.hidden = i !== pos; });
+    dots.forEach((dot,i) => dot.classList.toggle('seen', i <= pos));
+    const scene = screens[pos];
+    byId('count').textContent = `${pos + 1} / ${screens.length} · ${scene.dataset.time}`;
+    byId('prev').disabled = pos === 0;
+    byId('next').disabled = pos === screens.length - 1;
+    document.querySelectorAll('details[open]').forEach(d => { d.open = false; });
+    if (location.hash !== '#' + scene.id) {
+      try { history.replaceState(null, '', '#' + scene.id); } catch { /* file: URLs may restrict history */ }
+    }
+    document.dispatchEvent(new Event('pitch-screen'));
+    if (moveFocus) {
+      const heading = scene.querySelector('h1,h2');
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+    }
+    window.scrollTo(0, 0);
+  }
+  byId('prev').addEventListener('click', () => show(pos - 1));
+  byId('next').addEventListener('click', () => show(pos + 1));
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    const target = {ArrowRight:pos+1, PageDown:pos+1, ArrowLeft:pos-1, PageUp:pos-1, Home:0, End:screens.length-1};
+    if (Object.hasOwn(target, event.key)) { event.preventDefault(); show(target[event.key], true); }
+    if (event.key === 'Escape') document.querySelectorAll('details[open]').forEach(d => {d.open = false; d.querySelector('summary').focus();});
+  });
+  const showHash = () => show(Math.max(0, screens.findIndex(s => '#' + s.id === location.hash)));
+  window.addEventListener('hashchange', showHash);
+  document.documentElement.classList.add('present');
+  byId('nav').hidden = false;
+  showHash();
+})();
+</script>
 </body></html>
