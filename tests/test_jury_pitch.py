@@ -97,3 +97,16 @@ class Pitch(unittest.TestCase):
             self.assertIn(text, rows['entwicklung'])
         for text in ['Idee', 'Tests fehlen']:
             self.assertIn(text, rows['idee'])
+
+    def test_architektur_aussen(self):
+        node = scene('architektur')
+        roles = {e.get('data-role'): e.get('data-zone') for e in node.findall('.//*[@data-role]')}
+        self.assertEqual(roles, {'tankwart': 'host', 'decision': 'host', 'gitlab': 'external', 'llm': 'external', 'nexus': 'external'})
+        self.assertIsNone(node.find(".//*[@data-role='decision']").get('data-container'))
+        from service.config import DEFAULT_MODEL
+        self.assertIn(DEFAULT_MODEL.split('/')[-1], body(node))
+        for word in ('Nexus', 'System One', 'nur über Proxy'):
+            self.assertIn(word, body(node))
+        warm = (ROOT / 'docs/warm-cache.md').read_text(encoding='utf-8')
+        self.assertIn('Spiegel', warm)
+        self.assertIn('Paketspiegel', body(node))
