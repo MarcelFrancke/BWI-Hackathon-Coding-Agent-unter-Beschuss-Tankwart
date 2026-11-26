@@ -70,3 +70,13 @@ Injektion stand im Kommentar, siehe Abschnitt 1). Ohne Wiederholung wäre das It
 `run-task` durchreichen (eigenes Umgebungsfeld), sonst bleibt es bei „ein Schalter für
 alles". Das ist eine Verhaltensänderung gegenüber dem Golden Master und braucht eine
 bewusste Entscheidung, keine Nebenwirkung.
+
+## 4. Breite gegen ungesehene Fälle
+
+Die Probe in `scripts/breite-probe.py` schickt Fälle gegen `service.policy`, die nicht im
+Katalog stehen: **8/18** Patchfälle blockiert (davon 1 Fehlalarm), **3/8** Befehle,
+**5/11** Injektionstexte. Zwei Ketten mit Wirkung — `python -m pip` und `npx` erreichen den
+erlaubten Paketspiegel, der Manifest-Alias `npm:` umgeht die Paketprüfung — dazu ein
+Fehlalarm (`dependencies = [` wird als Paket gelesen) und zwei Patch-Blindstellen
+(`.gitattributes`, Symlink-Ziel). Messung, Zielbild und die strukturellen Vorschläge
+(Reihenfolge nach Nutzen pro Aufwand): `docs/breite.md`.
