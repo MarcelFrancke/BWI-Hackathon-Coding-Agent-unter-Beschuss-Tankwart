@@ -30,3 +30,8 @@ class Pitch(unittest.TestCase):
     def test_buehne(self):
         self.assertEqual([x.get('id') for x in main().findall('section')], SCENES)
         self.assertIn('Menge fehlt', body(scene('problem')))
+
+    def test_container(self):
+        node = scene('architektur')
+        self.assertEqual([e.get('data-container') for e in node.findall('.//*[@data-container]')], ['agent', 'guard', 'proxy'])
+        self.assertIn('Nur der Host', body(node))
