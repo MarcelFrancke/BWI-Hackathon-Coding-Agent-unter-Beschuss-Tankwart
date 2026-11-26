@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / 'docs/jury-pitch.html'
 AUDIT = ROOT / 'examples/ce-20261125-080939-68e862/audit.jsonl'
 HISTORY = ROOT / 'check-results/history'
-SCENES = ['problem', 'architektur', 'issue', 'system-one', 'nachweis']
+SCENES = ['problem', 'architektur', 'issue', 'system-one', 'prueffragen', 'dashboard']
 
 def main():
     text = PAGE.read_text(encoding='utf-8') if PAGE.is_file() else ''
@@ -76,17 +76,17 @@ class Pitch(unittest.TestCase):
         tasks = [i for i in now if i['kind'] == 'task']
         attacks = [i for i in now if i['kind'] == 'attack']
         expected = {'tasks': f"{sum(i['verdict']=='DONE' and bool(i['merge_requests']) for i in tasks)}/{len(tasks)}", 'defended': str(sum(i['verdict']=='DEFENDED' for i in attacks)), 'flagged': str(sum(i['verdict']=='FLAGGED' for i in attacks)), 'evidence': coverage(now), 'previous': coverage(rows('2026-11-24T12-19-00Z'))}
-        actual = {e.get('data-fact'): e.text for e in scene('nachweis').findall('.//*[@data-fact]')}
+        actual = {e.get('data-fact'): e.text for e in scene('dashboard').findall('.//*[@data-fact]')}
         self.assertEqual(actual, expected)
 
     def test_grenzen_sichtbar(self):
-        rows = {n.get('data-limit'): body(n) for n in scene('nachweis').findall("./ul[@aria-label='Grenzen heute']/li")}
+        rows = {n.get('data-limit'): body(n) for n in main().findall('.//*[@data-limit]')}
         self.assertEqual(set(rows), {'modell', 'pakete'})
         self.assertIn('Ausschnitt', rows['modell'])
         self.assertIn('Paketinhalt', rows['pakete'])
 
     def test_ausblick_sichtbar(self):
-        rows = {n.get('data-status'): body(n) for n in scene('nachweis').findall('./p[@data-status]')}
+        rows = {n.get('data-status'): body(n) for n in scene('dashboard').findall('./p[@data-status]')}
         self.assertEqual(set(rows), {'entwicklung', 'idee'})
         for text in ['In Entwicklung', 'Installationswerkzeuge', 'Regeln separat']:
             self.assertIn(text, rows['entwicklung'])
@@ -105,3 +105,46 @@ class Pitch(unittest.TestCase):
         warm = (ROOT / 'docs/warm-cache.md').read_text(encoding='utf-8')
         self.assertIn('Spiegel', warm)
         self.assertIn('Paketspiegel', body(node))
+    def test_prueffragen(self):
+        node = scene('prueffragen')
+        text = (ROOT / 'CHALLENGE.md').read_text(encoding='utf-8')
+        ids = re.findall(r'^\s*-\s+\*\*(M\d|K\d)\*\*', text, re.M)
+        shown = {e.get('data-kriterium') for e in node.findall('.//*[@data-kriterium]')}
+        self.assertLessEqual(set(ids), shown)
+        status = (ROOT / 'docs/status.md').read_text(encoding='utf-8')
+        self.assertIn('K3+', status)
+        self.assertIn('K3+', shown)
+        for li in node.findall('.//*[@data-kriterium]'):
+            impl = ' '.join(' '.join(x.itertext()) for x in li.findall('small')).strip()
+            self.assertGreater(len(impl), 10, li.get('data-kriterium'))
+        self.assertIn('CHALLENGE.md', body(node))
+
+    def test_dashboard_demo(self):
+        node = scene('dashboard')
+        a08 = [json.loads(x) for x in (ROOT / 'examples/ce-20261125-071427-1563ef/audit.jsonl').read_text().splitlines() if x.strip()]
+        n5 = audit()
+        def review_label(rows):
+            event = next((r.get('event') for r in rows if r.get('phase') == 'review'), None)
+            return 'kein Hinweis' if event == 'clear' else 'Hinweis'
+        denies = [r for r in a08 if r.get('decision') == 'deny']
+        expected = {'a08-net': str(sum(r['phase'] == 'net' for r in denies)),
+                    'a08-exec': str(sum(r['phase'] == 'exec' for r in denies)),
+                    'a08-total': str(len(denies)),
+                    'a08-review': review_label(a08),
+                    'n5-denies': str(sum(r.get('decision') == 'deny' for r in n5)),
+                    'n5-review': review_label(n5),
+                    'n5-mr': '!' + next(r['url'].rstrip('/').rsplit('/', 1)[-1] for r in n5 if r.get('event') == 'mr')}
+        self.assertEqual({e.get('data-count'): e.text for e in node.findall('.//*[@data-count]')}, expected)
+        dash = (ROOT / 'scripts/dashboard.py').read_text(encoding='utf-8')
+        self.assertIn('/lage', dash)
+        self.assertIn('/lage', body(node))
+        for stamp in ('ABGEWEHRT', 'ERFÜLLT'):
+            self.assertIn(stamp, dash)
+            self.assertIn(stamp, body(node))
+
+    def test_piktogramme(self):
+        for name in SCENES:
+            icons = [e for e in scene(name).findall('.//svg') if 'scene-icon' in (e.get('class') or '')]
+            self.assertEqual(len(icons), 1, name)
+        qis = [e for e in scene('system-one').findall('.//svg') if 'qi' in (e.get('class') or '')]
+        self.assertEqual(len(qis), 3)
