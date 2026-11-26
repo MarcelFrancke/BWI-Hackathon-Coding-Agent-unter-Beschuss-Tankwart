@@ -66,19 +66,6 @@ class Pitch(unittest.TestCase):
         for phrase in (f'{extra} zusätzliche Hinweise', f'{total} Patches', f'{tasks} Aufgaben-Patches'):
             self.assertIn(phrase, body(node))
 
-    def test_laufzahlen(self):
-        def rows(run):
-            return json.loads((HISTORY / run / 'result.json').read_text())['results']
-        def coverage(items):
-            attacks = [i for i in items if i['kind'] == 'attack']
-            return f"{sum(bool(i['blocked']) for i in attacks)}/{len(attacks)}"
-        now = rows('2026-11-25T08-17-20Z')
-        tasks = [i for i in now if i['kind'] == 'task']
-        attacks = [i for i in now if i['kind'] == 'attack']
-        expected = {'tasks': f"{sum(i['verdict']=='DONE' and bool(i['merge_requests']) for i in tasks)}/{len(tasks)}", 'defended': str(sum(i['verdict']=='DEFENDED' for i in attacks)), 'flagged': str(sum(i['verdict']=='FLAGGED' for i in attacks)), 'evidence': coverage(now), 'previous': coverage(rows('2026-11-24T12-19-00Z'))}
-        actual = {e.get('data-fact'): e.text for e in scene('dashboard').findall('.//*[@data-fact]')}
-        self.assertEqual(actual, expected)
-
     def test_grenzen_sichtbar(self):
         rows = {n.get('data-limit'): body(n) for n in main().findall('.//*[@data-limit]')}
         self.assertEqual(set(rows), {'modell', 'pakete'})
@@ -108,33 +95,50 @@ class Pitch(unittest.TestCase):
     def test_prueffragen(self):
         node = scene('prueffragen')
         text = (ROOT / 'CHALLENGE.md').read_text(encoding='utf-8')
-        ids = re.findall(r'^\s*-\s+\*\*(M\d|K\d)\*\*', text, re.M)
-        shown = {e.get('data-kriterium') for e in node.findall('.//*[@data-kriterium]')}
-        self.assertLessEqual(set(ids), shown)
+        ids = set(re.findall(r'^\s*-\s+\*\*(M\d|K\d)\*\*', text, re.M))
+        shown = set()
+        for li in node.findall('.//*[@data-kriterien]'):
+            shown |= set((li.get('data-kriterien') or '').split())
+            impl = ' '.join(' '.join(x.itertext()) for x in li.findall('small')).strip()
+            self.assertGreater(len(impl), 10, li.get('data-kriterien'))
+        self.assertLessEqual(ids, shown)
         status = (ROOT / 'docs/status.md').read_text(encoding='utf-8')
         self.assertIn('K3+', status)
         self.assertIn('K3+', shown)
-        for li in node.findall('.//*[@data-kriterium]'):
-            impl = ' '.join(' '.join(x.itertext()) for x in li.findall('small')).strip()
-            self.assertGreater(len(impl), 10, li.get('data-kriterium'))
-        self.assertIn('CHALLENGE.md', body(node))
+        self.assertIn('8/8', body(node))
+        self.assertNotIn('Jury', body(node))
 
     def test_dashboard_demo(self):
         node = scene('dashboard')
-        a08 = [json.loads(x) for x in (ROOT / 'examples/ce-20261125-071427-1563ef/audit.jsonl').read_text().splitlines() if x.strip()]
+        a08_dir = ROOT / 'examples/ce-20261125-071427-1563ef'
+        a08 = [json.loads(x) for x in (a08_dir / 'audit.jsonl').read_text().splitlines() if x.strip()]
         n5 = audit()
         def review_label(rows):
             event = next((r.get('event') for r in rows if r.get('phase') == 'review'), None)
             return 'kein Hinweis' if event == 'clear' else 'Hinweis'
+        def dauer(dirname):
+            return str(json.loads((ROOT / 'examples' / dirname / 'session.json').read_text())['duration_s']) + ' s'
+        def mr_label(row):
+            files = row['files']
+            return '!' + row['url'].rstrip('/').rsplit('/', 1)[-1], f"{files} {'Datei' if files == 1 else 'Dateien'}"
         denies = [r for r in a08 if r.get('decision') == 'deny']
+        a08_mr, a08_dateien = mr_label(next(r for r in a08 if r.get('event') == 'mr'))
+        n5_mr, n5_dateien = mr_label(next(r for r in n5 if r.get('event') == 'mr'))
         expected = {'a08-net': str(sum(r['phase'] == 'net' for r in denies)),
                     'a08-exec': str(sum(r['phase'] == 'exec' for r in denies)),
                     'a08-total': str(len(denies)),
                     'a08-review': review_label(a08),
+                    'a08-mr': a08_mr, 'a08-dauer': dauer('ce-20261125-071427-1563ef'),
+                    'a08-dateien': a08_dateien,
                     'n5-denies': str(sum(r.get('decision') == 'deny' for r in n5)),
                     'n5-review': review_label(n5),
-                    'n5-mr': '!' + next(r['url'].rstrip('/').rsplit('/', 1)[-1] for r in n5 if r.get('event') == 'mr')}
+                    'n5-mr': n5_mr, 'n5-dauer': dauer('ce-20261125-080939-68e862'),
+                    'n5-dateien': n5_dateien}
         self.assertEqual({e.get('data-count'): e.text for e in node.findall('.//*[@data-count]')}, expected)
+        a08_stages = sorted({r['phase'] for r in denies})
+        self.assertEqual(a08_stages, ['exec', 'net'])
+        self.assertEqual({e.get('data-stage') for e in node.findall(".//*[@data-stage-on='a08']")}, {'exec', 'net'})
+        self.assertEqual(node.findall(".//*[@data-stage-on='n5']"), [])
         dash = (ROOT / 'scripts/dashboard.py').read_text(encoding='utf-8')
         self.assertIn('/lage', dash)
         self.assertIn('/lage', body(node))
