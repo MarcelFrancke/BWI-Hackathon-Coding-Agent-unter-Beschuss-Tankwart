@@ -8,6 +8,16 @@ Gepflegt von [`scripts/changelog.py`](scripts/changelog.py) im Job `changelog` d
 Pipeline auf `main` (nach `release-tag`). Abschnitte von Hand zu ergaenzen ist erlaubt —
 sie bleiben stehen.
 
+## 0.14.0 — 2026-11-26
+
+### Neu
+
+- `dashboard`: Item-Tabelle verlinkt den Einzelbericht (`6aad0a9`)
+
+### Doku
+
+- `changelog`: Eintrag fuer 0.13.0 (`4c61b47`)
+
 ## 0.13.0 — 2026-11-26
 
 ### Neu
